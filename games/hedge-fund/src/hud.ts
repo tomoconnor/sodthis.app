@@ -21,7 +21,8 @@ export class Hud {
 
   constructor(host: HTMLElement, onRestart: () => void) {
     const root = el('div', 'hud', host);
-    const top = el('div', 'top', root);
+    const head = el('div', 'stack', root);
+    const top = el('div', 'top', head);
     const total = (side: string, label: string): Text => {
       const box = el('div', `total ${side}`, top);
       el('small', '', box).textContent = label;
@@ -33,7 +34,7 @@ export class Hud {
     again.setAttribute('aria-label', 'Restart');
     again.onclick = onRestart;
     this.red = total('red', 'Gnome horde');
-    this.hint = el('div', 'hint', root);
+    this.hint = el('div', 'hint', head);
     const health = el('div', 'health', root);
     this.bar = el('i', '', health);
     this.health = el('span', '', health);
@@ -47,7 +48,7 @@ export class Hud {
   }
 
   start(sim: Sim): void {
-    this.hint.textContent = sim.level.hint;
+    this.hint.textContent = `${sim.level.hint} Drag to aim and start.`;
     this.hint.classList.remove('gone');
     this.result.hidden = true;
     this.update(sim);
@@ -60,7 +61,7 @@ export class Hud {
     this.bar.style.transform = `scaleX(${left})`;
     this.bar.classList.toggle('low', left < 0.35);
     this.health.textContent = `Health ${count(sim.health)}`;
-    if (sim.tick > 210) this.hint.classList.add('gone');
+    if (sim.tick > 0) this.hint.classList.add('gone');
   }
 
   finish(sim: Sim): void {
@@ -69,7 +70,7 @@ export class Hud {
     const seconds = Math.round(sim.tick / 30);
     this.detail.textContent = won
       ? `${seconds} seconds, ${count(sim.health)} health left`
-      : `${count(sim.redTotal)} gnomes were left after ${seconds} seconds`;
+      : `${count(sim.redTotal)} gnomes were left after ${seconds} seconds. ${sim.level.hint}`;
     this.result.hidden = false;
   }
 }
