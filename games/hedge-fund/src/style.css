@@ -1,0 +1,41 @@
+* { box-sizing: border-box; margin: 0; }
+html, body {
+  height: 100%; overflow: hidden; overscroll-behavior: none; background: #182c20;
+  font-family: system-ui, sans-serif; color: #fff;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#app { position: relative; height: 100dvh; max-width: calc(100dvh * 0.62); margin: 0 auto; overflow: hidden; }
+canvas { display: block; touch-action: none; }
+.hud {
+  position: absolute; inset: 0; pointer-events: none;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 14px);
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.top { display: flex; gap: 8px; align-items: center; }
+.total {
+  flex: 1; padding: 5px 10px; border-radius: 10px; font-weight: 800; font-size: 20px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 6px #0005;
+}
+.total small { display: block; font-size: 11px; font-weight: 600; }
+.blue { background: #1d4fd1; }
+.red { background: #b01c25; text-align: right; }
+button {
+  pointer-events: auto; border: 0; border-radius: 10px; min-width: 46px; height: 46px; padding: 0 14px;
+  font: 700 18px system-ui, sans-serif; color: #1c2b20; background: #f4eedd; box-shadow: 0 2px 6px #0005;
+}
+.hint {
+  align-self: center; max-width: 90%; text-align: center; padding: 10px 14px; border-radius: 12px;
+  background: #14241acc; font-size: 16px; line-height: 1.35; transition: opacity .6s;
+}
+.gone { opacity: 0; }
+.health { position: relative; height: 24px; border-radius: 12px; background: #14241acc; overflow: hidden; }
+.health i { position: absolute; inset: 3px; border-radius: 9px; background: #57c84d; transform-origin: left; }
+.health i.low { background: #ffb020; }
+.health span { position: absolute; inset: 0; text-align: center; font: 700 13px/24px system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+.result {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center;
+  justify-content: center; text-align: center; background: #0f1d15b8; padding: 24px;
+}
+.result h1 { font-size: 34px; }
+.result p { font-size: 17px; line-height: 1.4; }
+[hidden] { display: none !important; }
