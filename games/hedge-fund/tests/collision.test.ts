@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/levels';
+import { SLICE } from './fixtures/slice';
 import { Sim } from '../src/sim/sim';
 import { HEDGE } from '../src/sim/terrain';
 import { countInsideSolids, makeLevel } from './helpers';
 
 describe('collision', () => {
   it('keeps everyone out of railings and hedges for a whole level', () => {
-    const sim = new Sim(LEVELS[0]);
+    const sim = new Sim(SLICE);
     while (sim.status === 'playing') {
       sim.aim(sim.tick % 200 < 100 ? 7 : 8.5);
       sim.step();

@@ -9,9 +9,12 @@ import { EventType } from '../sim/events';
 import type { Sim } from '../sim/sim';
 import { HEDGE } from '../sim/terrain';
 import { bankerGeometry, cannonModel, flat, gnomeGeometry, railGeometry, tuftGeometry, type CannonModel } from './models';
+import { BLUE, LEAF, Particles, PUFF, RED } from './particles';
+import { Quality } from './quality';
 import { gateColor, gateTexture, pavingTexture } from './textures';
 
 const HEDGE_HEIGHT = 1.5;
+const COMPACT = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 0 });
 const PITCH = 0.95; // radians below the horizon
 
 /** Draws a Sim. Reads its state and never changes it. Sim (x, y) is world (x - width / 2, 0, -y). */
@@ -29,23 +32,40 @@ export class View {
   private banners: Mesh[] = [];
   private bannerGlow = new Float32Array(0);
   private kick = 0;
+  private readonly particles = new Particles();
+  private readonly quality = new Quality();
+  private readonly pops: { el: HTMLElement; gate: number; sum: number; age: number; shift: string }[] = [];
+  /** Cuts bobbing, particles, recoil and banner bounce. */
+  reducedMotion = false;
   private time = 0;
   private sim: Sim;
 
   constructor(private readonly host: HTMLElement, sim: Sim) {
     this.sim = sim;
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    this.applyQuality();
     host.append(this.renderer.domElement);
     this.scene.background = new Color('#23402f');
     this.scene.fog = new Fog('#23402f', 70, 130);
     this.scene.add(new AmbientLight('#dfe8ff', 1.5));
     const sun = new DirectionalLight('#fff1d6', 2.4);
     sun.position.set(-6, 14, 8);
-    this.scene.add(sun, this.level, this.cannon.root);
+    this.scene.add(sun, this.level, this.cannon.root, this.particles.mesh);
     this.blueMesh = this.soldiers(bankerGeometry(), sim.blue.cap);
     this.redMesh = this.soldiers(gnomeGeometry(), sim.red.cap);
+    const layer = document.createElement('div');
+    layer.className = 'pops';
+    host.append(layer);
+    for (let i = 0; i < 12; i++) {
+      const el = document.createElement('b');
+      layer.append(el);
+      this.pops.push({ el, gate: -1, sum: 0, age: 9, shift: '0' });
+    }
     this.load(sim);
+  }
+
+  private applyQuality(): void {
+    this.renderer.setPixelRatio(Math.min(this.quality.settings.pixelRatio, window.devicePixelRatio));
   }
 
   get canvas(): HTMLCanvasElement {
@@ -128,6 +148,8 @@ export class View {
     this.level.add(this.hedgeMesh);
     this.drawHedges();
     this.kick = 0;
+    this.particles.clear();
+    for (const p of this.pops) p.age = 9;
     this.resize();
   }
 
@@ -179,16 +201,71 @@ export class View {
   /** Call once after each sim step, before its events are replaced. */
   consumeEvents(): void {
     const e = this.sim.events;
+    const mid = this.sim.terrain.width / 2;
+    const amount = this.reducedMotion ? 0 : this.quality.settings.particles;
     for (let i = 0; i < e.count; i++) {
-      if (e.type[i] === EventType.Fire) this.kick = 1;
-      else if (e.type[i] === EventType.Gate) this.bannerGlow[e.a[i]] = 1;
+      const x = e.x[i] - mid;
+      const z = -e.y[i];
+      switch (e.type[i]) {
+        case EventType.Fire:
+          this.kick = 1;
+          if (Math.random() < amount) this.particles.burst(x, 1.3, z + 0.3, PUFF, 2, 2);
+          break;
+        case EventType.Gate:
+          this.bannerGlow[e.a[i]] = 1;
+          this.pop(e.a[i], e.b[i]);
+          break;
+        case EventType.Hit:
+          if (Math.random() < amount * 0.3) this.particles.burst(x, 0.6, z, Math.random() < 0.5 ? BLUE : RED, 2, 4);
+          break;
+        case EventType.HedgeHit:
+          if (Math.random() < amount * 0.06) this.particles.burst(x, 1, z, LEAF, 1, 3);
+          break;
+        case EventType.HedgeBreak:
+          if (amount > 0) this.particles.burst(x, 0.8, z, LEAF, Math.ceil(5 * amount), 4.5);
+          break;
+        case EventType.Breach:
+          if (amount > 0) this.particles.burst(x, 0.5, z, RED, Math.ceil(4 * amount), 5);
+          break;
+      }
     }
   }
 
-  /** alpha: how far between the last two sim ticks to draw. */
-  draw(alpha: number, dt: number): void {
+  /** Show soldiers gained beside a gate, clear of its label; a busy gate keeps adding to one number. */
+  private pop(gate: number, gained: number): void {
+    let p = this.pops.find((q) => q.gate === gate && q.age < 0.5);
+    if (!p) {
+      p = this.pops.reduce((a, b) => (b.age > a.age ? b : a));
+      p.gate = gate;
+      p.sum = 0;
+      const g = this.sim.gates[gate];
+      const mid = this.sim.terrain.width / 2;
+      const left = g.x + g.w / 2 < mid - 0.1;
+      const at = new Vector3((left ? g.x : g.x + g.w) - mid, 1.35, -g.y).project(this.camera);
+      p.el.style.left = `${((at.x + 1) / 2) * 100}%`;
+      p.el.style.top = `${((1 - at.y) / 2) * 100}%`;
+      p.shift = left ? '-100%' : '0';
+    }
+    p.age = Math.min(p.age, 0.15);
+    p.sum += gained;
+    p.el.textContent = `+${COMPACT.format(p.sum)}`;
+  }
+
+  /** alpha: how far between the last two sim ticks to draw. moving: false freezes all animation. */
+  draw(alpha: number, dt: number, moving: boolean): void {
     const { sim } = this;
-    this.time += dt;
+    if (this.quality.frame(dt)) {
+      this.applyQuality();
+      this.resize();
+    }
+    this.time += moving ? dt : 0;
+    if (moving) this.particles.update(dt);
+    for (const p of this.pops) {
+      if (moving) p.age += dt;
+      const t = Math.min(1, p.age / 0.8);
+      p.el.style.opacity = String(1 - t * t);
+      p.el.style.transform = `translate(${p.shift}, -50%) translateY(${this.reducedMotion ? 0 : -14 * t}px)`;
+    }
     this.drawCrowd(this.blueMesh, sim.blue, alpha, 11);
     this.drawCrowd(this.redMesh, sim.red, alpha, 8);
     this.drawHedges();
@@ -196,12 +273,13 @@ export class View {
     this.kick = Math.max(0, this.kick - dt * 8);
     const x = sim.prevCannonX + (sim.cannonX - sim.prevCannonX) * alpha;
     this.cannon.root.position.set(x - sim.terrain.width / 2, 0, -LINE_Y + 0.4);
-    this.cannon.barrel.position.z = -0.1 + this.kick * 0.3;
+    this.cannon.barrel.position.z = -0.1 + (this.reducedMotion ? 0 : this.kick * 0.4);
 
     for (let g = 0; g < this.banners.length; g++) {
       this.bannerGlow[g] = Math.max(0, this.bannerGlow[g] - dt * 5);
-      const s = 1 + this.bannerGlow[g] * 0.08;
-      this.banners[g].scale.set(1, s, 1);
+      const glow = this.bannerGlow[g];
+      (this.banners[g].material as MeshBasicMaterial).color.setScalar(1 + glow * (this.reducedMotion ? 0.25 : 0.7));
+      this.banners[g].scale.y = this.reducedMotion ? 1 : 1 + glow * 0.12;
     }
     this.renderer.render(this.scene, this.camera);
   }
@@ -210,7 +288,7 @@ export class View {
     const m = mesh.instanceMatrix.array;
     const mid = this.sim.terrain.width / 2;
     for (let i = 0, o = 0; i < c.count; i++, o += 16) {
-      const bob = Math.abs(Math.sin(this.time * pace + c.id[i] * 1.7));
+      const bob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * pace + c.id[i] * 1.7));
       // Agents worth more soldiers are drawn a little larger.
       const s = Math.min(1.9, 1 + 0.14 * Math.log10(c.strength[i]));
       m[o] = s;

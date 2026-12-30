@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/levels';
+import { SLICE } from './fixtures/slice';
 import { Sim } from '../src/sim/sim';
 import { expectBalanced, makeLevel } from './helpers';
 
 describe('strength accounting', () => {
   it.each([3000, 137, 20])('balances on every tick of a full level with a cap of %i', (agentCap) => {
-    const sim = new Sim(LEVELS[0], { agentCap });
+    const sim = new Sim(SLICE, { agentCap });
     expectBalanced(sim);
     while (sim.status === 'playing') {
       sim.aim(sim.tick < 240 ? 4 : 12);

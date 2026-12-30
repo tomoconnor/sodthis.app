@@ -1,0 +1,22 @@
+{
+  "id": "two-lanes",
+  "name": "Cut Your Way In",
+  "hint": "The open lane alone is too weak. Cut through the hedge on the right for ×5 and then ×20.",
+  "seed": 104,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 100 },
+  "horde": { "size": 5000, "speed": 0.7, "frontY": 31 },
+  "rails": [
+    { "x": 9.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 10, "y": 9, "w": 6, "h": 3, "health": 12 },
+    { "x": 0, "y": 26, "w": 16, "h": 4, "health": 60 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 9.5, "multiplier": 5 },
+    { "x": 10, "y": 14, "w": 6, "multiplier": 5 },
+    { "x": 10, "y": 17, "w": 6, "multiplier": 20 }
+  ]
+}

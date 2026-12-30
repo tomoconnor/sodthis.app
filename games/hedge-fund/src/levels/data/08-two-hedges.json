@@ -1,0 +1,27 @@
+{
+  "id": "two-hedges",
+  "name": "Double Hedged",
+  "hint": "One lane has two hedges to cut. The other has one, and pays less.",
+  "seed": 108,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 900 },
+  "horde": { "size": 50000, "speed": 0.8, "frontY": 30 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 2, "health": 69 },
+    { "x": 0, "y": 14, "w": 5, "h": 2, "health": 1035 },
+    { "x": 11, "y": 9, "w": 5, "h": 4, "health": 80 }
+  ],
+  "gates": [
+    { "x": 0, "y": 12.5, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 17, "w": 5, "multiplier": 99 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 5 },
+    { "x": 5.5, "y": 10.5, "w": 5, "multiplier": 20 },
+    { "x": 11, "y": 15, "w": 5, "multiplier": 20 },
+    { "x": 11, "y": 18, "w": 5, "multiplier": 20 }
+  ]
+}

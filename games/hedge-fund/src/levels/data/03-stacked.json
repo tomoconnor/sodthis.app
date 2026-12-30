@@ -1,0 +1,20 @@
+{
+  "id": "stacked",
+  "name": "Stacked Gates",
+  "hint": "Gates in a row multiply together: ×2, ×2 and ×5 make 20.",
+  "seed": 103,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 4 },
+  "player": { "health": 100 },
+  "horde": { "size": 2400, "speed": 0.9, "frontY": 32 },
+  "rails": [
+    { "x": 7.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [],
+  "gates": [
+    { "x": 0, "y": 14, "w": 7.5, "multiplier": 5 },
+    { "x": 8, "y": 12, "w": 8, "multiplier": 2 },
+    { "x": 8, "y": 14.5, "w": 8, "multiplier": 2 },
+    { "x": 8, "y": 17, "w": 8, "multiplier": 5 }
+  ]
+}

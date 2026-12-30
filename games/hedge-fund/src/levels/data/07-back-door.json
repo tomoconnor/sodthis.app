@@ -1,0 +1,28 @@
+{
+  "id": "back-door",
+  "name": "The Back Door",
+  "hint": "The ×99 hedge is thinner on one side. Pick your spot, then hold the middle while they cut.",
+  "seed": 107,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 200 },
+  "horde": { "size": 17835, "speed": 0.8, "frontY": 31 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 4, "health": 65 },
+    { "x": 11, "y": 9, "w": 2.5, "h": 4, "health": 79 },
+    { "x": 13.5, "y": 9, "w": 2.5, "h": 5, "health": 187 },
+    { "x": 0, "y": 27, "w": 16, "h": 2, "health": 60 }
+  ],
+  "gates": [
+    { "x": 0, "y": 15, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 18, "w": 5, "multiplier": 5 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 20 },
+    { "x": 5.5, "y": 10.5, "w": 5, "multiplier": 2 },
+    { "x": 11, "y": 16, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 18, "w": 5, "multiplier": 5 }
+  ]
+}

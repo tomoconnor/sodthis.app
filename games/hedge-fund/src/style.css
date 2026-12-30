@@ -33,10 +33,28 @@ button {
 .health i { position: absolute; inset: 3px; border-radius: 9px; background: #57c84d; transform-origin: left; }
 .health i.low { background: #ffb020; }
 .health span { position: absolute; inset: 0; text-align: center; font: 700 13px/24px system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
-.result {
-  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center;
-  justify-content: center; text-align: center; background: #0f1d15b8; padding: 24px;
+.hint strong { display: block; }
+.hint em { font-style: normal; font-weight: 700; color: #ffd98a; }
+.pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pops b {
+  position: absolute; opacity: 0; padding: 0 3px; font-size: 14px; font-weight: 900; white-space: nowrap;
+  font-variant-numeric: tabular-nums; text-shadow: 0 0 4px #10203a, 0 2px 3px #10203a;
 }
-.result h1 { font-size: 34px; }
-.result p { font-size: 17px; line-height: 1.4; }
+.panel {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 16px; align-items: center;
+  justify-content: safe center; text-align: center; background: #0f1d15c9; overflow-y: auto;
+  padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);
+}
+.panel h1 { font-size: 34px; line-height: 1.1; }
+.panel p { font-size: 17px; line-height: 1.4; max-width: 22em; }
+.actions { display: flex; flex-direction: column; gap: 10px; width: min(240px, 100%); }
+.row { display: flex; gap: 8px; }
+button.quiet { background: #ffffff22; color: #fff; font-size: 14px; box-shadow: none; }
+.levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(380px, 100%); }
+.levels button { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 10px; font-size: 14px; text-align: left; }
+.levels b { font-size: 19px; min-width: 1.2em; text-align: center; }
+.levels span { flex: 1; line-height: 1.15; }
+.levels i { font-style: normal; color: #1d7a35; font-size: 18px; }
+.levels .done { background: #cfe8c4; }
+.still * { transition: none !important; }
 [hidden] { display: none !important; }

@@ -1,5 +1,7 @@
 import type { Level } from '../sim/level';
 import { parseLevel } from './loader';
-import slice from './slice.json';
 
-export const LEVELS: readonly Level[] = [slice].map(parseLevel);
+const files = import.meta.glob<unknown>('./data/*.json', { eager: true, import: 'default' });
+
+/** In play order, which is file-name order. */
+export const LEVELS: readonly Level[] = Object.keys(files).sort().map((k) => parseLevel(files[k]));

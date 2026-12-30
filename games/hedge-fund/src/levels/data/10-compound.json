@@ -1,0 +1,31 @@
+{
+  "id": "compound",
+  "name": "Compound Interest",
+  "hint": "Three ×99 gates turn one banker into 970,299. Survive long enough to reach them.",
+  "seed": 110,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 60000 },
+  "horde": { "size": 4136000, "speed": 0.806, "frontY": 31 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 2, "y": 19, "w": 3.5, "h": 0.5 },
+    { "x": 10.5, "y": 19, "w": 3.5, "h": 0.5 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 4, "health": 58 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 39 },
+    { "x": 0, "y": 27, "w": 16, "h": 2, "health": 30000 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 16, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 18, "w": 5, "multiplier": 99 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 99 },
+    { "x": 5.5, "y": 10.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 13, "w": 5, "multiplier": 20 },
+    { "x": 11, "y": 15, "w": 5, "multiplier": 5 },
+    { "x": 11, "y": 17, "w": 5, "multiplier": 2 }
+  ]
+}

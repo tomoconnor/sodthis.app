@@ -26,6 +26,12 @@ Different silhouettes as well as colours; nothing is taken from the reference ga
 8. At the agent cap the cannon keeps firing: two neighbouring blue agents with identical gate history are
    fused to free a slot. A little headroom is kept so gates cannot starve the cannon.
 
+## Changed after playing it
+- The clock waits for the first touch, and a new touch always takes over the cannon.
+- "Winnable" means winnable by the clumsy bot (late, shaky aim) on every seed, not by one perfect script.
+- Launched soldiers cannot spill round the end of a railing into another lane, however jammed the lane is.
+- All levels are open from the start; wins are only ticked off.
+
 ## Sim
 - 30 ticks/s fixed step, rendered with interpolation. Ground plane, y = 0 at the bottom, 0.5-unit cells.
 - Only + - * / and sqrt are used on floats, so hashes should match between browsers and Node.
