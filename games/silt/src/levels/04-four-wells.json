@@ -1,6 +1,7 @@
 {
   "id": "four-wells",
   "name": "Four Wells",
+  "tier": "easy",
   "seed": 766,
   "grid": { "cols": 7, "rows": 7 },
   "walls": [

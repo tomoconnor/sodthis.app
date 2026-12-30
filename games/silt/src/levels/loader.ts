@@ -1,5 +1,5 @@
 import { COLORS, GRAINS_PER_CELL as G } from '../sim/constants';
-import type { BlockDef, LevelDef, TrayDef } from '../sim/types';
+import { TIERS, type BlockDef, type LevelDef, type TrayDef } from '../sim/types';
 
 /** A level file that cannot be played as written. The message says what is wrong. */
 export class LevelError extends Error {
@@ -112,6 +112,7 @@ export function parseLevel(json: unknown): LevelDef {
   const o = object(json, 'level');
   const id = text(o.id, 'id');
   const name = text(o.name, 'name');
+  const tier = TIERS.find((t) => t === o.tier) ?? fail('tier', `expected one of ${TIERS.join(', ')}`);
   const seed = integer(o.seed, 'seed', 0, 0xffffffff);
   const grid = object(o.grid, 'grid');
   const cols = integer(grid.cols, 'grid.cols', 1, 16);
@@ -167,5 +168,5 @@ export function parseLevel(json: unknown): LevelDef {
     });
   });
 
-  return { id, name, seed, cols, rows, walls, trays, blocks };
+  return { id, name, tier, seed, cols, rows, walls, trays, blocks };
 }

@@ -26,7 +26,7 @@ npm run preview    # serves dist/ locally
 ```
 npm test           # everything, including every saved solution and a tick benchmark
 npm run typecheck
-npm run levels     # loads every level and replays its saved solutions
+npm run levels     # checks every level's saved solutions and rates its difficulty
 ```
 
 ## Rules worth knowing
@@ -59,6 +59,7 @@ Add a file to `src/levels`. File names set the order. Positions and sizes are in
 {
   "id": "example",
   "name": "Example",
+  "tier": "easy",
   "seed": 107,
   "grid": { "cols": 4, "rows": 6 },
   "walls": [{ "x": 0, "y": 5, "w": 1, "h": 1 }],
@@ -72,12 +73,22 @@ Add a file to `src/levels`. File names set the order. Positions and sizes are in
 }
 ```
 
+- `tier` is `easy`, `medium`, `hard` or `insane`, and groups the level in the menu.
 - Colours: `clay`, `ochre`, `moss`, `slate`, `plum`, `chalk`.
 - Sand regions are measured from their tray's top left. They may use fractions that land on whole grains (1/18 of a cell), so 0.5 is fine.
 - Capacities are not written down. Each colour's grains are shared between its blocks by area, with leftovers going to the largest remainders and then the earliest block.
 - The loader rejects overlaps, anything out of bounds, a colour with sand but no block or a block but no sand, and says where the problem is.
 
 **Design tip:** sand empties cleanly when a block is as wide as the tray above it. Narrower blocks, or different colours side by side in one tray, mix the sand and leave strays to chase. `npm run levels` shows how many moves each solution spends on the last 4%.
+
+## Difficulty
+
+There are ten levels each of easy, medium, hard and insane. `npm run levels` rates them on two things that say more than move count:
+
+- **Plans N ahead:** the longest run of moves in the saved solution during which nothing pours.
+- **Casual wins:** how often a player who takes any pour going, and otherwise shuffles blocks at random, wins within 80 moves.
+
+Both are estimates. The first depends on the saved solution, so solve a new level with a few `--move-cost` values (try 4 and 8) before trusting it. A better route can turn a hard-looking level into an easy one.
 
 ## Solver
 

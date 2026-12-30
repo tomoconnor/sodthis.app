@@ -3,7 +3,7 @@ import { vibrate } from './audio/vibrate';
 import { attachDrag } from './input/drag';
 import { LEVELS } from './levels';
 import { Renderer } from './render/renderer';
-import { History, Sim, TICKS_PER_SECOND, type SimListener } from './sim';
+import { History, Sim, TICKS_PER_SECOND, TIERS, type SimListener, type Tier } from './sim';
 import { load, save } from './storage';
 
 const TICK = 1 / TICKS_PER_SECOND;
@@ -68,9 +68,9 @@ function open(index: number): void {
 
 function showWon(): void {
   const next = LEVELS[game.index + 1];
-  element('won-text').textContent = next ? 'All clear' : 'That was the last one';
+  element('won-text').textContent = !next ? 'That was the last one' : next.tier === game.level.tier ? 'All clear' : `${TIER_NAMES[game.level.tier]} finished`;
   element('next').hidden = !next;
-  if (next) element('next').textContent = `Next: ${next.name}`;
+  if (next) element('next').textContent = next.tier === game.level.tier ? `Next: ${next.name}` : `On to ${TIER_NAMES[next.tier]}: ${next.name}`;
   won.hidden = false;
   if (!saved.done.includes(game.level.id)) {
     saved.done.push(game.level.id);
@@ -90,26 +90,52 @@ function restart(): void {
   rewound();
 }
 
+const TIER_NAMES: Record<Tier, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', insane: 'Insane' };
+
+function levelButton(index: number): HTMLElement {
+  const level = LEVELS[index];
+  const button = document.createElement('button');
+  button.type = 'button';
+  const number = document.createElement('span');
+  number.className = 'number';
+  number.textContent = String(index + 1);
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = level.name;
+  button.append(number, name);
+  if (index === game.index) button.setAttribute('aria-current', 'true');
+  if (saved.done.includes(level.id)) {
+    button.insertAdjacentHTML(
+      'beforeend',
+      '<svg viewBox="0 0 24 24" role="img" aria-label="Cleared"><path d="M5 13l4.5 4.5L19 7" /></svg>',
+    );
+  }
+  button.addEventListener('click', () => {
+    sheet.close();
+    open(index);
+  });
+  const item = document.createElement('li');
+  item.append(button);
+  return item;
+}
+
+/** One collapsible group per tier, with the current level's group open. */
 function buildLevelList(): void {
   element('levels').replaceChildren(
-    ...LEVELS.map((level, i) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      const number = document.createElement('span');
-      number.className = 'number';
-      number.textContent = String(i + 1);
-      button.append(number, level.name);
-      if (i === game.index) button.setAttribute('aria-current', 'true');
-      if (saved.done.includes(level.id)) {
-        button.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" role="img" aria-label="Cleared"><path d="M5 13l4.5 4.5L19 7" /></svg>');
-      }
-      button.addEventListener('click', () => {
-        sheet.close();
-        open(i);
-      });
-      const item = document.createElement('li');
-      item.append(button);
-      return item;
+    ...TIERS.map((tier) => {
+      const indexes = LEVELS.flatMap((l, i) => (l.tier === tier ? [i] : []));
+      const cleared = indexes.filter((i) => saved.done.includes(LEVELS[i].id)).length;
+      const group = document.createElement('details');
+      group.name = 'tier';
+      group.open = tier === game.level.tier;
+      const heading = document.createElement('summary');
+      const count = document.createElement('span');
+      count.textContent = `${cleared} of ${indexes.length}`;
+      heading.append(TIER_NAMES[tier], count);
+      const list = document.createElement('ol');
+      list.append(...indexes.map(levelButton));
+      group.append(heading, list);
+      return group;
     }),
   );
 }

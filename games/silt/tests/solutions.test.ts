@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, Sim } from '../src/sim';
+import { applyMove, Sim, TIERS } from '../src/sim';
 import { levelFiles, loadLevel, loadSolutions, MODES } from '../tools/files';
 
 describe.each(levelFiles())('%s', (file) => {
@@ -27,7 +27,8 @@ describe.each(levelFiles())('%s', (file) => {
   });
 });
 
-it('ships ten levels with unique ids', () => {
-  const ids = levelFiles().map((f) => loadLevel(f).id);
-  expect(new Set(ids).size).toBe(10);
+it('ships ten levels per tier, in order, with unique ids', () => {
+  const levels = levelFiles().map(loadLevel);
+  expect(new Set(levels.map((l) => l.id)).size).toBe(40);
+  expect(levels.map((l) => l.tier)).toEqual(TIERS.flatMap((tier) => Array(10).fill(tier)));
 });

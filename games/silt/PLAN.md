@@ -32,6 +32,10 @@ Capacities add up to exactly the number of grains, so the last block of a colour
 - Levels lean on trays that match their blocks' widths. Landslide is the deliberately messy one.
 - **Decided at the stage 3 review:** exact is the default. An optional "sweep" setting lets a colour's last block, once 95% full, call in its remaining grains. Popping early was rejected.
 
+## Difficulty tiers
+
+The first ten levels took about five minutes to finish, so they became the easy tier. Medium, hard and insane were made by generating boards, solving them, and choosing by how far ahead a player has to plan rather than by move count. All levels are open from the start.
+
 ## Design
 
 - `src/sim`: typed-array state, seeded PRNG, 120 Hz tick. Drag positions are integers (1/1024 cell), so collision has no rounding error. A settled sim does not advance its tick or PRNG, so idle time cannot change a result.

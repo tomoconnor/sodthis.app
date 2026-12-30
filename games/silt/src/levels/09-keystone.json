@@ -1,6 +1,7 @@
 {
   "id": "keystone",
   "name": "Keystone",
+  "tier": "easy",
   "seed": 655,
   "grid": { "cols": 6, "rows": 7 },
   "walls": [

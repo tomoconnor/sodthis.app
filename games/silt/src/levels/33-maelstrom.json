@@ -1,0 +1,43 @@
+{
+  "id": "maelstrom",
+  "name": "Maelstrom",
+  "tier": "insane",
+  "seed": 7187,
+  "grid": { "cols": 6, "rows": 7 },
+  "walls": [
+    { "x": 0, "y": 0, "w": 3, "h": 1 },
+    { "x": 5, "y": 0, "w": 1, "h": 1 },
+    { "x": 1, "y": 1, "w": 2, "h": 1 },
+    { "x": 2, "y": 2, "w": 1, "h": 1 }
+  ],
+  "trays": [
+    {
+      "x": 0, "y": 1, "w": 1, "h": 2,
+      "sand": [
+        { "color": "slate", "x": 0, "y": 0, "w": 1, "h": 0.5 },
+        { "color": "moss", "x": 0, "y": 0.5, "w": 1, "h": 0.5 },
+        { "color": "plum", "x": 0, "y": 1, "w": 1, "h": 0.5 },
+        { "color": "slate", "x": 0, "y": 1.5, "w": 1, "h": 0.5 }
+      ]
+    },
+    {
+      "x": 3, "y": 0, "w": 2, "h": 2,
+      "sand": [
+        { "color": "slate", "x": 0, "y": 0.5, "w": 2, "h": 0.5 },
+        { "color": "moss", "x": 0, "y": 1, "w": 2, "h": 0.5 },
+        { "color": "plum", "x": 0, "y": 1.5, "w": 2, "h": 0.5 }
+      ]
+    }
+  ],
+  "blocks": [
+    { "color": "moss", "x": 4, "y": 5, "w": 2, "h": 2 },
+    { "color": "moss", "x": 2, "y": 5, "w": 2, "h": 2 },
+    { "color": "plum", "x": 0, "y": 3, "w": 2, "h": 2 },
+    { "color": "slate", "x": 5, "y": 3, "w": 1, "h": 2 },
+    { "color": "plum", "x": 0, "y": 6, "w": 2, "h": 1 },
+    { "color": "moss", "x": 3, "y": 4, "w": 2, "h": 1 },
+    { "color": "slate", "x": 3, "y": 2, "w": 1, "h": 2 },
+    { "color": "moss", "x": 4, "y": 3, "w": 1, "h": 1 },
+    { "color": "slate", "x": 5, "y": 1, "w": 1, "h": 1 }
+  ]
+}

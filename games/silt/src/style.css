@@ -204,12 +204,45 @@ dialog::backdrop {
 }
 
 #levels {
+  margin-bottom: 4px;
+}
+
+#levels details {
+  border-top: 1.5px solid #d8ccb8;
+}
+
+#levels summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+#levels summary::-webkit-details-marker {
+  display: none;
+}
+
+#levels summary span {
+  font-weight: 500;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+#levels ol {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-bottom: 12px;
-  padding: 0;
+  padding: 0 0 14px;
   list-style: none;
+}
+
+#levels .name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 
 #levels button {

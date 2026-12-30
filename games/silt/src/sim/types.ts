@@ -17,9 +17,13 @@ export interface BlockDef {
   readonly capacity: number;
 }
 
+export const TIERS = ['easy', 'medium', 'hard', 'insane'] as const;
+export type Tier = (typeof TIERS)[number];
+
 export interface LevelDef {
   readonly id: string;
   readonly name: string;
+  readonly tier: Tier;
   readonly seed: number;
   readonly cols: number;
   readonly rows: number;

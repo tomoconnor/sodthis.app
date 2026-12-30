@@ -16,6 +16,7 @@ export interface Spec {
 export const levelJson = (s: Spec) => ({
   id: 'test',
   name: 'Test',
+  tier: 'easy',
   seed: s.seed ?? 1,
   grid: { cols: s.cols, rows: s.rows },
   walls: s.walls ?? [],

@@ -1,6 +1,7 @@
 {
   "id": "switchback",
   "name": "Switchback",
+  "tier": "easy",
   "seed": 519,
   "grid": { "cols": 7, "rows": 9 },
   "walls": [

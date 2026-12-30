@@ -1,6 +1,7 @@
 {
   "id": "first-pour",
   "name": "First Pour",
+  "tier": "easy",
   "seed": 107,
   "grid": { "cols": 4, "rows": 6 },
   "walls": [],

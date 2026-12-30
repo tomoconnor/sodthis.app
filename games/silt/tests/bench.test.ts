@@ -13,7 +13,7 @@ it('ticks 10,000 moving grains in under 4 ms', () => {
     sand[at] = 1 + (placed++ % 4);
   }
   const level = {
-    id: 'bench', name: 'Bench', seed: 1, cols: 8, rows: 9, walls: new Uint8Array(72),
+    id: 'bench', name: 'Bench', tier: 'easy' as const, seed: 1, cols: 8, rows: 9, walls: new Uint8Array(72),
     trays: [{ x: 0, y: 0, w: 8, h: 8, sand }],
     blocks: [{ color: 1, x: 0, y: 8, w: 8, h: 1, capacity: 2500 }],
   };

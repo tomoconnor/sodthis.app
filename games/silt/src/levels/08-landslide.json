@@ -1,6 +1,7 @@
 {
   "id": "landslide",
   "name": "Landslide",
+  "tier": "easy",
   "seed": 4107,
   "grid": { "cols": 6, "rows": 10 },
   "walls": [

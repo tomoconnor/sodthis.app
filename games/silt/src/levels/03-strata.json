@@ -1,6 +1,7 @@
 {
   "id": "strata",
   "name": "Strata",
+  "tier": "easy",
   "seed": 322,
   "grid": { "cols": 5, "rows": 6 },
   "walls": [

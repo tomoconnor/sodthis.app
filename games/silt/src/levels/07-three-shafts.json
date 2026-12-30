@@ -1,6 +1,7 @@
 {
   "id": "three-shafts",
   "name": "Three Shafts",
+  "tier": "easy",
   "seed": 544,
   "grid": { "cols": 8, "rows": 8 },
   "walls": [

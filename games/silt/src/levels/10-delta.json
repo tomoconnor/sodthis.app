@@ -1,6 +1,7 @@
 {
   "id": "delta",
   "name": "Delta",
+  "tier": "easy",
   "seed": 988,
   "grid": { "cols": 8, "rows": 8 },
   "walls": [

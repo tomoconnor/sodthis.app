@@ -1,6 +1,7 @@
 {
   "id": "mixed",
   "name": "Mixed (test fixture)",
+  "tier": "easy",
   "seed": 4107,
   "grid": { "cols": 6, "rows": 10 },
   "walls": [

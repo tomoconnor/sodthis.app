@@ -1,0 +1,35 @@
+{
+  "id": "sandbar",
+  "name": "Sandbar",
+  "tier": "medium",
+  "seed": 2607,
+  "grid": { "cols": 5, "rows": 7 },
+  "walls": [
+    { "x": 1, "y": 0, "w": 4, "h": 2 },
+    { "x": 2, "y": 2, "w": 1, "h": 1 },
+    { "x": 4, "y": 2, "w": 1, "h": 1 },
+    { "x": 0, "y": 6, "w": 1, "h": 1 },
+    { "x": 4, "y": 6, "w": 1, "h": 1 }
+  ],
+  "trays": [
+    {
+      "x": 0, "y": 0, "w": 1, "h": 3,
+      "sand": [
+        { "color": "moss", "x": 0, "y": 0, "w": 1, "h": 1 },
+        { "color": "ochre", "x": 0, "y": 1, "w": 1, "h": 1 },
+        { "color": "clay", "x": 0, "y": 2, "w": 1, "h": 1 }
+      ]
+    }
+  ],
+  "blocks": [
+    { "color": "moss", "x": 4, "y": 3, "w": 1, "h": 2 },
+    { "color": "ochre", "x": 1, "y": 3, "w": 1, "h": 2 },
+    { "color": "clay", "x": 3, "y": 3, "w": 1, "h": 2 },
+    { "color": "ochre", "x": 0, "y": 3, "w": 1, "h": 2 },
+    { "color": "ochre", "x": 3, "y": 5, "w": 1, "h": 1 },
+    { "color": "moss", "x": 1, "y": 2, "w": 1, "h": 1 },
+    { "color": "clay", "x": 2, "y": 3, "w": 1, "h": 1 },
+    { "color": "ochre", "x": 2, "y": 5, "w": 1, "h": 1 },
+    { "color": "clay", "x": 2, "y": 4, "w": 1, "h": 1 }
+  ]
+}

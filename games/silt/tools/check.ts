@@ -1,7 +1,8 @@
 import { levelFiles, loadLevel, loadSolutions, MODES } from './files';
+import { rate } from './difficulty';
 import { replay } from './solver';
 
-/** Loads every shipped level and replays its saved solutions. */
+/** Loads every shipped level, replays its saved solutions and rates its difficulty. */
 let failed = false;
 for (const file of levelFiles()) {
   try {
@@ -22,7 +23,9 @@ for (const file of levelFiles()) {
       const tail = left.filter((n) => n < total * 0.04).length - 1;
       return `${mode}: ${moves.length} moves, ${tail} on the last 4%`;
     });
-    console.log(`${file.padEnd(24)} ${String(total).padStart(5)} grains  ${notes.join('  |  ')}`);
+    const d = solutions.exact && rate(level, solutions.exact);
+    const rating = d ? `  |  plans ${d.quiet} ahead, casual wins ${Math.round(d.casual * 100)}%` : '';
+    console.log(`${level.tier.padEnd(6)} ${file.padEnd(24)} ${notes.join('  |  ')}${rating}`);
   } catch (error) {
     failed = true;
     console.log(`${file.padEnd(24)} ${(error as Error).message}`);

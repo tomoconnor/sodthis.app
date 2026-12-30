@@ -1,6 +1,7 @@
 {
   "id": "low-door",
   "name": "Low Door",
+  "tier": "easy",
   "seed": 433,
   "grid": { "cols": 7, "rows": 7 },
   "walls": [

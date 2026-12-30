@@ -1,6 +1,7 @@
 {
   "id": "crossover",
   "name": "Crossover",
+  "tier": "easy",
   "seed": 211,
   "grid": { "cols": 4, "rows": 6 },
   "walls": [
