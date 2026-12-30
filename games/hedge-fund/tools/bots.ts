@@ -118,6 +118,53 @@ export function clumsy(level: Level, plan: Plan): Bot {
   };
 }
 
+/** An unsteady hand and a 1 s reaction time, applied to any bot. */
+function human(level: Level, inner: Bot): Bot {
+  const queue: number[] = new Array(TICK_RATE).fill(level.cannon.startX);
+  return (sim) => {
+    queue.push(inner(sim));
+    const u = (sim.tick / TICK_RATE / 2.3) % 1;
+    return queue.shift()! + (u < 0.5 ? 3 * u - 0.75 : 2.25 - 3 * u);
+  };
+}
+
+/**
+ * First-time players who have not been told the answer. Each picks a hedged lane
+ * and has one ordinary bad habit. A level that beats these is too hard, whatever
+ * a planned run can do.
+ */
+export function novices(level: Level): { name: string; bot: () => Bot }[] {
+  const fresh = new Sim(level);
+  const options = lanes(level).sort((a, b) => worth(level, b) - worth(level, a));
+  const shut = options.filter((x) => !isOpen(fresh, x));
+  const open = options.find((x) => isOpen(fresh, x)) ?? level.field.width / 2;
+  const rich = shut[0] ?? options[0];
+  const seconds = (sim: Sim) => sim.tick / TICK_RATE;
+  const habits: { name: string; bot: () => Bot }[] = [
+    { name: 'stubborn', bot: () => () => rich },
+    { name: 'dithers 10s', bot: () => (sim) => (seconds(sim) < 10 ? open : rich) },
+    { name: 'swaps every 5s', bot: () => (sim) => (seconds(sim) % 10 < 5 ? open : rich) },
+    {
+      name: 'small team, back late',
+      bot: () => {
+        let openedAt = Infinity;
+        return (sim) => {
+          if (openedAt === Infinity && !Number.isNaN(gapNear(sim, rich))) openedAt = seconds(sim);
+          return seconds(sim) < 6 || seconds(sim) > openedAt + 5 ? rich : open;
+        };
+      },
+    },
+  ];
+  return habits.map(({ name, bot }) => ({ name, bot: () => human(level, bot()) }));
+}
+
+/** Picks the second most valuable hedged lane, if there is one, and stays. */
+export function otherLane(level: Level): Bot | null {
+  const fresh = new Sim(level);
+  const shut = lanes(level).sort((a, b) => worth(level, b) - worth(level, a)).filter((x) => !isOpen(fresh, x));
+  return shut.length > 1 ? human(level, () => shut[1]) : null;
+}
+
 export const hold = (x: number): Plan => ({ target: x, defend: x, defendFirst: 0, teamSeconds: Infinity });
 
 export const score = (o: Outcome): number => (o.won ? 10 + o.health - o.seconds / 1000 : o.killed);

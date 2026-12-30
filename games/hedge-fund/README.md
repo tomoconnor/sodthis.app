@@ -59,7 +59,9 @@ A level is rejected if a full 10-minute run through every gate could pass `Numbe
 1. Edit a level, then run `npm run balance -- 6` to try level 6 alone. This prints and writes nothing.
 2. Run `npm run balance` to rewrite `BALANCE.md` and the recorded wins, then `npm test`.
 
-A level is ready when **clumsy** wins on every seed and, from level 4 on, **centre** never wins.
+A level is ready when **novice** wins every run and, from level 4 on, **centre** never wins. **search** and
+**clumsy** only prove that a level can be won by someone who already knows how; they are not a difficulty check.
+An early version of levels 6 to 8 passed both and was still far too hard to play.
 
 What was learned while tuning:
 - Horde agents are worth `ceil(size / 3000)` soldiers. About 42 agents a second come down a 5-unit lane at speed 0.8.

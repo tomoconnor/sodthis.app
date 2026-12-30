@@ -1,18 +1,18 @@
 {
   "id": "thick-and-thin",
   "name": "Thick and Thin",
-  "hint": "A thin hedge guards ×25. A thick one guards ×99. How long have you got?",
+  "hint": "A thin hedge guards ×25. A thick one guards ×99. Either will do.",
   "seed": 105,
   "field": { "width": 16, "length": 48 },
   "cannon": { "fireRate": 6, "startX": 8.0 },
   "player": { "health": 100 },
-  "horde": { "size": 9000, "speed": 0.8, "frontY": 31 },
+  "horde": { "size": 6900, "speed": 0.8, "frontY": 31 },
   "rails": [
     { "x": 5, "y": 9, "w": 0.5, "h": 10 },
     { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
   ],
   "hedges": [
-    { "x": 0, "y": 9, "w": 5, "h": 1.5, "health": 14 },
+    { "x": 0, "y": 9, "w": 5, "h": 1.5, "health": 8 },
     { "x": 11, "y": 9, "w": 5, "h": 5, "health": 30 },
     { "x": 0, "y": 26, "w": 16, "h": 4, "health": 80 }
   ],

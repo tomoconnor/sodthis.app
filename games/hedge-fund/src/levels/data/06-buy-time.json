@@ -1,25 +1,25 @@
 {
   "id": "buy-time",
   "name": "Buy Some Time",
-  "hint": "Send a team to cut, hold the horde in the open lane, then cash in.",
+  "hint": "The open lane only slows them down. Cut through a hedge on either side to win.",
   "seed": 106,
   "field": { "width": 16, "length": 48 },
   "cannon": { "fireRate": 6, "startX": 8.0 },
   "player": { "health": 100 },
-  "horde": { "size": 11500, "speed": 0.75, "frontY": 30 },
+  "horde": { "size": 11500, "speed": 0.6, "frontY": 30 },
   "rails": [
     { "x": 5, "y": 9, "w": 0.5, "h": 10 },
     { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
   ],
   "hedges": [
-    { "x": 0, "y": 9, "w": 5, "h": 4, "health": 51 },
-    { "x": 11, "y": 9, "w": 5, "h": 4, "health": 68 }
+    { "x": 0, "y": 9, "w": 5, "h": 4, "health": 20 },
+    { "x": 11, "y": 9, "w": 5, "h": 4, "health": 27 }
   ],
   "gates": [
     { "x": 0, "y": 15, "w": 5, "multiplier": 20 },
     { "x": 0, "y": 18, "w": 5, "multiplier": 5 },
     { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 5 },
-    { "x": 5.5, "y": 10.5, "w": 5, "multiplier": 5 },
+    { "x": 5.5, "y": 10.5, "w": 5, "multiplier": 3 },
     { "x": 11, "y": 15, "w": 5, "multiplier": 20 },
     { "x": 11, "y": 18, "w": 5, "multiplier": 5 }
   ]

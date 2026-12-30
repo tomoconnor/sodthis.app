@@ -28,7 +28,9 @@ Different silhouettes as well as colours; nothing is taken from the reference ga
 
 ## Changed after playing it
 - The clock waits for the first touch, and a new touch always takes over the cannon.
-- "Winnable" means winnable by the clumsy bot (late, shaky aim) on every seed, not by one perfect script.
+- "Winnable" means won, on every seed, by novice bots that do not know the plan: stubborn, dithering, swapping
+  lanes, or sending too few soldiers. Beating a level with a planned run proves nothing about its difficulty.
+- Levels 6 to 10 therefore no longer demand defending while a team cuts. It still works; it is not required.
 - Launched soldiers cannot spill round the end of a railing into another lane, however jammed the lane is.
 - All levels are open from the start; wins are only ticked off.
 
