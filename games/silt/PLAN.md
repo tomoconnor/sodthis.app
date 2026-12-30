@@ -22,11 +22,16 @@ The name, logo, palette, bevelled art and layouts are not reused.
 6. **Dragging may be diagonal in open space.** The block can never overlap anything, so this reaches exactly the cells that horizontal and vertical steps reach.
 7. **Sand keeps moving during a drag**, and the player can move again before it settles.
 8. **Blocks start empty.** Sand that starts unsupported falls when the level opens.
-9. **Dead ends are possible.** Undo and restart are the way out; the game does not announce them.
+9. **Sand alone can never cause a dead end.** The grains left of a colour always equal the room left in its blocks. Only block geometry can trap the player; undo and restart are the way out.
 
-## Known risk
+## Known risk: the last few grains
 
-Capacities add up to exactly the number of grains, so the last block of a colour needs every last grain. A few stragglers could leave a block at 99% and make the ending fiddly. I will watch for this in level design, and it is worth judging on the phone.
+Capacities add up to exactly the number of grains, so the last block of a colour needs every last grain. Partial drains mix the colours, and the strays then have to be chased one at a time. Measured while trying out layouts for the first level:
+
+- One 43-move solution had cleared 95% of the sand by move 19. The last 5% took 23 more moves.
+- Similar small layouts needed 33 to 76 moves, most of them for stragglers.
+
+These come from quick searches, not proven shortest solutions. The rule is implemented as specified. Whether to change it is a decision for the stage 3 review.
 
 ## Design
 
