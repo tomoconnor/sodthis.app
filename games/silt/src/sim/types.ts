@@ -32,6 +32,8 @@ export interface LevelDef {
 /** Cosmetic notifications. Nothing a listener does can reach the sim. */
 export interface SimListener {
   onDrain?(block: number, tray: number, grainX: number, color: number): void;
+  /** A stray left from anywhere in a tray. `index` is its position in the tray's sand. */
+  onSweep?(block: number, tray: number, index: number, color: number): void;
   onPop?(block: number): void;
 }
 
@@ -40,6 +42,8 @@ export interface Snapshot {
   readonly tick: number;
   readonly rng: number;
   readonly settled: boolean;
+  /** The sweep setting when this was taken, which `settled` depends on. */
+  readonly sweep: boolean;
   readonly held: number;
   readonly heldX: number;
   readonly heldY: number;

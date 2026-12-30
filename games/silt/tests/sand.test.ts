@@ -155,6 +155,31 @@ describe('draining', () => {
     expect(sim.fill[0]).toBeGreaterThan(fill);
   });
 
+  it('empties a layer cleanly under a full-width block, stranding nothing', () => {
+    const sim = makeSim({
+      cols: 2,
+      rows: 5,
+      trays: [
+        {
+          x: 0, y: 0, w: 2, h: 2,
+          sand: [
+            { color: 'ochre', x: 0, y: 0, w: 2, h: 1 },
+            { color: 'clay', x: 0, y: 1, w: 2, h: 1 },
+          ],
+        },
+      ],
+      blocks: [
+        { color: 'clay', x: 0, y: 2, w: 2, h: 1 },
+        { color: 'ochre', x: 0, y: 4, w: 2, h: 1 },
+      ],
+    });
+    sim.settle();
+    expect(sim.alive[0]).toBe(0);
+    applyMove(sim, { block: 1, x: 0, y: 2 });
+    sim.settle();
+    expect(sim.isWon()).toBe(true);
+  });
+
   it('pops at exactly full, frees the cells and leaves the rest of the sand', () => {
     const sim = makeSim({
       cols: 2,

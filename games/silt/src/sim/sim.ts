@@ -1,8 +1,8 @@
-import { COLORS, DRAIN_SHIFT, GRAINS_PER_CELL as G, UNITS_PER_CELL as U } from './constants';
+import { COLORS, DRAIN_INTERVAL, GRAINS_PER_CELL as G, STRAY_FRACTION, SWEEP_SHIFT, UNITS_PER_CELL as U } from './constants';
 import { sweep, type FreeTest } from './drag';
 import type { LevelDef, SimListener, Snapshot } from './types';
 
-const DRAIN_MASK = (1 << DRAIN_SHIFT) - 1;
+const SWEEP_MASK = (1 << SWEEP_SHIFT) - 1;
 
 /**
  * The whole game state and its rules. Deterministic: the same level and the same
@@ -28,6 +28,7 @@ export class Sim {
   heldX = 0;
   heldY = 0;
 
+  private sweep = false;
   private rng: number;
   private settled = false;
   /** Cells no block may ever enter: walls and trays. */
@@ -56,6 +57,20 @@ export class Sim {
     return this.settled;
   }
 
+  /**
+   * The optional "sweep" rule. When a colour is down to its last block and that
+   * block is nearly full, the remaining grains fly to it from wherever they are.
+   * Off by default. It is a setting, not game state, so undo leaves it alone.
+   */
+  get sweeping(): boolean {
+    return this.sweep;
+  }
+
+  set sweeping(on: boolean) {
+    this.sweep = on;
+    this.settled = this.computeSettled();
+  }
+
   isWon(): boolean {
     return this.alive.every((a) => a === 0);
   }
@@ -66,7 +81,8 @@ export class Sim {
   step(listener?: SimListener): boolean {
     if (this.settled) return false;
     this.tick++;
-    const drained = this.drain(listener);
+    let drained = this.drain(listener);
+    if (this.sweep && this.sweepStrays(listener)) drained = true;
     const moved = this.fall();
     if (!drained && !moved) this.settled = this.computeSettled();
     return true;
@@ -140,31 +156,63 @@ export class Sim {
 
   /** Lets parked blocks take matching grains from the bottom row above them. */
   private drain(listener?: SimListener): boolean {
+    if (this.tick % DRAIN_INTERVAL !== 0) return false;
     let any = false;
     for (let b = 0; b < this.alive.length; b++) {
       if (!this.canCollect(b)) continue;
-      const { color, capacity } = this.level.blocks[b];
+      const { color } = this.level.blocks[b];
       for (let t = 0; t < this.sand.length && this.alive[b]; t++) {
         const span = this.overlap(b, t);
         if (!span) continue;
         const sand = this.sand[t];
         const base = sand.length - this.level.trays[t].w * G;
         for (let x = span[0]; x < span[1]; x++) {
-          if (sand[base + x] !== color || (this.random() & DRAIN_MASK) !== 0) continue;
+          if (sand[base + x] !== color) continue;
           sand[base + x] = 0;
-          this.fill[b]++;
           any = true;
           listener?.onDrain?.(b, t, x, color);
-          if (this.fill[b] === capacity) {
-            this.alive[b] = 0;
-            this.popped[color] += capacity;
-            listener?.onPop?.(b);
-            break;
-          }
+          if (this.collect(b, listener)) break;
         }
       }
     }
     return any;
+  }
+
+  /** Adds one grain to a block. Returns whether that filled it. */
+  private collect(b: number, listener?: SimListener): boolean {
+    const { color, capacity } = this.level.blocks[b];
+    if (++this.fill[b] < capacity) return false;
+    this.alive[b] = 0;
+    this.popped[color] += capacity;
+    listener?.onPop?.(b);
+    return true;
+  }
+
+  private sweepStrays(listener?: SimListener): boolean {
+    let any = false;
+    for (let b = 0; b < this.alive.length; b++) {
+      if (!this.callsStrays(b)) continue;
+      const { color } = this.level.blocks[b];
+      for (let t = 0; t < this.sand.length && this.alive[b]; t++) {
+        const sand = this.sand[t];
+        for (let i = 0; i < sand.length; i++) {
+          if (sand[i] !== color || (this.random() & SWEEP_MASK) !== 0) continue;
+          sand[i] = 0;
+          any = true;
+          listener?.onSweep?.(b, t, i, color);
+          if (this.collect(b, listener)) break;
+        }
+      }
+    }
+    return any;
+  }
+
+  /** Whether the sweep rule applies to a block. If so, its missing grains are all still in trays. */
+  private callsStrays(b: number): boolean {
+    if (!this.sweep || !this.canCollect(b)) return false;
+    const { color, capacity } = this.level.blocks[b];
+    if (capacity - this.fill[b] > capacity * STRAY_FRACTION) return false;
+    return !this.level.blocks.some((other, i) => i !== b && this.alive[i] === 1 && other.color === color);
   }
 
   private canCollect(b: number): boolean {
@@ -181,6 +229,7 @@ export class Sim {
   }
 
   private computeSettled(): boolean {
+    for (let b = 0; b < this.alive.length; b++) if (this.callsStrays(b)) return false;
     for (let i = 0; i < this.sand.length; i++) {
       const sand = this.sand[i];
       const w = this.level.trays[i].w * G;
@@ -275,11 +324,13 @@ export class Sim {
 
   // ---- State as a value ----
 
-  snapshot(): Snapshot {
+  /** Pass an earlier snapshot of this same run to share its sand if no tick has passed since. */
+  snapshot(base?: Snapshot): Snapshot {
     return {
       tick: this.tick,
       rng: this.rng,
       settled: this.settled,
+      sweep: this.sweep,
       held: this.held,
       heldX: this.heldX,
       heldY: this.heldY,
@@ -288,7 +339,7 @@ export class Sim {
       fill: this.fill.slice(),
       alive: this.alive.slice(),
       popped: this.popped.slice(),
-      sand: this.sand.map((s) => s.slice()),
+      sand: base && base.tick === this.tick ? base.sand : this.sand.map((s) => s.slice()),
     };
   }
 
@@ -305,6 +356,8 @@ export class Sim {
     this.alive.set(s.alive);
     this.popped.set(s.popped);
     s.sand.forEach((sand, i) => this.sand[i].set(sand));
+    // The sweep setting may have changed since the snapshot was taken.
+    if (s.sweep !== this.sweep) this.settled = this.computeSettled();
   }
 
   /** Hash of the complete state (FNV-1a), for checking determinism. */
@@ -313,7 +366,7 @@ export class Sim {
     const add = (n: number): void => {
       for (let shift = 0; shift < 32; shift += 8) h = Math.imul(h ^ ((n >>> shift) & 255), 0x01000193);
     };
-    [this.tick, this.rng, this.settled ? 1 : 0, this.held, this.heldX, this.heldY].forEach(add);
+    [this.tick, this.rng, this.sweep ? 1 : 0, this.settled ? 1 : 0, this.held, this.heldX, this.heldY].forEach(add);
     for (const list of [this.blockX, this.blockY, this.fill, this.popped]) list.forEach(add);
     this.alive.forEach(add);
     for (const sand of this.sand) {

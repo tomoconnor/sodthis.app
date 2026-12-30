@@ -1,0 +1,36 @@
+{
+  "id": "keystone",
+  "name": "Keystone",
+  "seed": 655,
+  "grid": { "cols": 6, "rows": 7 },
+  "walls": [
+    { "x": 0, "y": 6, "w": 2, "h": 1 },
+    { "x": 4, "y": 6, "w": 2, "h": 1 }
+  ],
+  "trays": [
+    {
+      "x": 0, "y": 0, "w": 3, "h": 2,
+      "sand": [
+        { "color": "clay", "x": 0, "y": 0, "w": 3, "h": 0.5 },
+        { "color": "slate", "x": 0, "y": 0.5, "w": 3, "h": 0.5 },
+        { "color": "moss", "x": 0, "y": 1, "w": 3, "h": 0.5 }
+      ]
+    },
+    {
+      "x": 3, "y": 0, "w": 3, "h": 2,
+      "sand": [
+        { "color": "moss", "x": 0, "y": 0, "w": 3, "h": 0.5 },
+        { "color": "ochre", "x": 0, "y": 0.5, "w": 3, "h": 0.5 },
+        { "color": "slate", "x": 0, "y": 1, "w": 3, "h": 0.5 }
+      ]
+    }
+  ],
+  "blocks": [
+    { "color": "clay", "x": 2, "y": 5, "w": 3, "h": 1 },
+    { "color": "moss", "x": 2, "y": 4, "w": 3, "h": 1 },
+    { "color": "slate", "x": 3, "y": 3, "w": 3, "h": 1 },
+    { "color": "ochre", "x": 2, "y": 2, "w": 3, "h": 1 },
+    { "color": "clay", "x": 1, "y": 4, "w": 1, "h": 2 },
+    { "color": "ochre", "x": 0, "y": 5, "w": 1, "h": 1 }
+  ]
+}

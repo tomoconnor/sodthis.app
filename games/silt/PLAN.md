@@ -16,7 +16,7 @@ The name, logo, palette, bevelled art and layouts are not reused.
 
 1. **Partial overlap drains.** A block that is only partly under a tray drains through the columns they share.
 2. **Only the block's top edge collects**, and it must touch the tray floor. Blocks lower down get nothing, and sand never passes through a block.
-3. **Drain rate.** Each matching bottom-row grain leaves with a 1 in 4 chance per tick (seeded), at 120 ticks a second. This is a feel setting.
+3. **Drain rate.** Matching bottom-row grains all leave together every 4th tick, at 120 ticks a second. Draining them at random, as first built, had the same average speed but left a ragged edge that stranded strays even under full-width blocks.
 4. **A block pops the moment it is full**, even if more of its colour is above it. It never overfills.
 5. **Picking a block up stops its drain at once**, including when it is put back in the same place. Putting it back is not a move and does not use an undo step.
 6. **Dragging may be diagonal in open space.** The block can never overlap anything, so this reaches exactly the cells that horizontal and vertical steps reach.
@@ -24,14 +24,13 @@ The name, logo, palette, bevelled art and layouts are not reused.
 8. **Blocks start empty.** Sand that starts unsupported falls when the level opens.
 9. **Sand alone can never cause a dead end.** The grains left of a colour always equal the room left in its blocks. Only block geometry can trap the player; undo and restart are the way out.
 
-## Known risk: the last few grains
+## The last few grains
 
-Capacities add up to exactly the number of grains, so the last block of a colour needs every last grain. Partial drains mix the colours, and the strays then have to be chased one at a time. Measured while trying out layouts for the first level:
+Capacities add up to exactly the number of grains, so the last block of a colour needs every last grain. Early layouts spent more than half their moves on the final 5%. Three things came out of that:
 
-- One 43-move solution had cleared 95% of the sand by move 19. The last 5% took 23 more moves.
-- Similar small layouts needed 33 to 76 moves, most of them for stragglers.
-
-These come from quick searches, not proven shortest solutions. The rule is implemented as specified. Whether to change it is a decision for the stage 3 review.
+- The drain rule changed (see 3 above), which removed most of the strays.
+- Levels lean on trays that match their blocks' widths. Landslide is the deliberately messy one.
+- **Decided at the stage 3 review:** exact is the default. An optional "sweep" setting lets a colour's last block, once 95% full, call in its remaining grains. Popping early was rejected.
 
 ## Design
 
