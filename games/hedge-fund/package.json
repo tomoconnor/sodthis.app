@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "phone": "vite --host",
+    "phone": "vite --host --port 5188 --strictPort",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
     "test": "vitest run",
     "bench": "vite build --ssr tools/bench.ts --outDir node_modules/.tools --logLevel error && node node_modules/.tools/bench.js",
