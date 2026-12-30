@@ -33,13 +33,25 @@ export function css(color: number, brightness = 1, alpha = 1): string {
 /** Brightness of shade 0..SHADES-1, spread evenly around 1. */
 export const shade = (i: number): number => 0.9 + (0.2 * i) / (SHADES - 1);
 
-/** Little-endian RGBA words for ImageData, indexed by `color * SHADES + shade`. */
+/** How much a colour-blind symbol darkens the grains it covers. */
+const MARK = 0.62;
+
+/** Offset into PIXELS of the marked half. */
+export const MARKED = (COLORS.length + 1) * SHADES;
+
+/**
+ * Little-endian RGBA words for ImageData, indexed by
+ * `color * SHADES + shade`. The second half is the same again for marked grains.
+ */
 export const PIXELS: Uint32Array = (() => {
-  const out = new Uint32Array((COLORS.length + 1) * SHADES);
+  const half = MARKED;
+  const out = new Uint32Array(half * 2);
   for (let c = 1; c <= COLORS.length; c++) {
     for (let i = 0; i < SHADES; i++) {
-      const [r, g, b] = rgb(c).map((v) => Math.min(255, Math.round(v * shade(i))));
-      out[c * SHADES + i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+      for (const [offset, scale] of [[0, 1], [half, MARK]]) {
+        const [r, g, b] = rgb(c).map((v) => Math.min(255, Math.round(v * shade(i) * scale)));
+        out[offset + c * SHADES + i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+      }
     }
   }
   return out;

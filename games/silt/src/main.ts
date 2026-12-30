@@ -1,48 +1,168 @@
+import { Sound } from './audio/sound';
+import { vibrate } from './audio/vibrate';
 import { attachDrag } from './input/drag';
-import { parseLevel } from './levels/loader';
-import firstPour from './levels/01-first-pour.json';
+import { LEVELS } from './levels';
 import { Renderer } from './render/renderer';
-import { History, Sim, TICKS_PER_SECOND } from './sim';
+import { History, Sim, TICKS_PER_SECOND, type SimListener } from './sim';
+import { load, save } from './storage';
 
 const TICK = 1 / TICKS_PER_SECOND;
 /** After a stall, slow down rather than try to catch up on everything missed. */
 const MAX_FRAME = 0.1;
 
-const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const element = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 const canvas = element<HTMLCanvasElement>('board');
 const stage = element('stage');
 const won = element('won');
+const sheet = element<HTMLDialogElement>('sheet');
+const undoButton = element<HTMLButtonElement>('undo');
+const symbolsBox = element<HTMLInputElement>('symbols');
+const sweepBox = element<HTMLInputElement>('sweep');
 
-const level = parseLevel(firstPour);
-const sim = new Sim(level);
-const start = sim.snapshot();
-const history = new History(sim);
-const renderer = new Renderer(canvas, sim);
-element('level-name').textContent = level.name;
+const saved = load();
+const sound = new Sound();
+sound.muted = saved.muted;
 
 let dirty = true;
 let last = 0;
 let owed = 0;
+/** Grains that left a tray since the last frame, which sets how loud the pour is. */
+let falling = 0;
 
-attachDrag({
-  canvas,
-  sim,
-  history,
-  toBoard: (x, y) => renderer.toBoard(x, y),
-  onChange: () => (dirty = true),
-});
+function createGame(index: number) {
+  const level = LEVELS[index];
+  const sim = new Sim(level);
+  sim.sweeping = saved.sweep;
+  const renderer = new Renderer(canvas, sim);
+  renderer.setSymbols(saved.symbols);
+  renderer.resize(stage.clientWidth, stage.clientHeight);
+  const listener: SimListener = {
+    onDrain: (...args) => {
+      falling++;
+      renderer.listener.onDrain?.(...args);
+    },
+    onSweep: (...args) => {
+      falling++;
+      renderer.listener.onSweep?.(...args);
+    },
+    onPop: (block) => {
+      const { w, h } = level.blocks[block];
+      sound.pop(w * h);
+      vibrate(sim.isWon() ? [40, 60, 90] : 35);
+      renderer.listener.onPop?.(block);
+    },
+  };
+  return { index, level, sim, start: sim.snapshot(), history: new History(sim), renderer, listener };
+}
 
-function restart(): void {
-  sim.restore(start);
-  renderer.reset();
+let game = createGame(Math.max(0, LEVELS.findIndex((l) => l.id === saved.last)));
+
+function open(index: number): void {
+  game = createGame(index);
+  saved.last = game.level.id;
+  save(saved);
+  element('level-name').textContent = `${index + 1}. ${game.level.name}`;
   won.hidden = true;
   dirty = true;
 }
+
+function showWon(): void {
+  const next = LEVELS[game.index + 1];
+  element('won-text').textContent = next ? 'All clear' : 'That was the last one';
+  element('next').hidden = !next;
+  if (next) element('next').textContent = `Next: ${next.name}`;
+  won.hidden = false;
+  if (!saved.done.includes(game.level.id)) {
+    saved.done.push(game.level.id);
+    save(saved);
+  }
+}
+
+/** After undo or restart. */
+function rewound(): void {
+  game.renderer.refresh();
+  won.hidden = true;
+  dirty = true;
+}
+
+function restart(): void {
+  game.history.restart(game.start);
+  rewound();
+}
+
+function buildLevelList(): void {
+  element('levels').replaceChildren(
+    ...LEVELS.map((level, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const number = document.createElement('span');
+      number.className = 'number';
+      number.textContent = String(i + 1);
+      button.append(number, level.name);
+      if (i === game.index) button.setAttribute('aria-current', 'true');
+      if (saved.done.includes(level.id)) {
+        button.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" role="img" aria-label="Cleared"><path d="M5 13l4.5 4.5L19 7" /></svg>');
+      }
+      button.addEventListener('click', () => {
+        sheet.close();
+        open(i);
+      });
+      const item = document.createElement('li');
+      item.append(button);
+      return item;
+    }),
+  );
+}
+
+function showMuted(): void {
+  element('mute').setAttribute('aria-pressed', String(saved.muted));
+}
+
+attachDrag(canvas, () => game, () => (dirty = true));
+
 element('restart').addEventListener('click', restart);
 element('again').addEventListener('click', restart);
+element('next').addEventListener('click', () => open(game.index + 1));
+undoButton.addEventListener('click', () => {
+  if (game.history.undo()) rewound();
+});
+element('mute').addEventListener('click', () => {
+  saved.muted = !saved.muted;
+  sound.muted = saved.muted;
+  save(saved);
+  showMuted();
+});
+element('menu').addEventListener('click', () => {
+  buildLevelList();
+  sheet.showModal();
+});
+element('close').addEventListener('click', () => sheet.close());
+sheet.addEventListener('click', (e) => {
+  // Only the backdrop reports the dialog itself as the target from outside its box.
+  const box = sheet.getBoundingClientRect();
+  const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+  if (e.target === sheet && !inside) sheet.close();
+});
+symbolsBox.checked = saved.symbols;
+symbolsBox.addEventListener('change', () => {
+  saved.symbols = symbolsBox.checked;
+  save(saved);
+  game.renderer.setSymbols(saved.symbols);
+  dirty = true;
+});
+sweepBox.checked = saved.sweep;
+sweepBox.addEventListener('change', () => {
+  saved.sweep = sweepBox.checked;
+  save(saved);
+  game.sim.sweeping = saved.sweep;
+});
+// Touch only counts as a gesture that may start audio when the finger lifts.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+  document.addEventListener(type, () => sound.unlock(), { capture: true, passive: true });
+}
 
 new ResizeObserver(() => {
-  renderer.resize(stage.clientWidth, stage.clientHeight);
+  game.renderer.resize(stage.clientWidth, stage.clientHeight);
   dirty = true;
 }).observe(stage);
 
@@ -51,16 +171,24 @@ function frame(now: number): void {
   const dt = Math.min(MAX_FRAME, (now - last) / 1000);
   last = now;
   owed += dt;
+  falling = 0;
   while (owed >= TICK) {
     owed -= TICK;
-    if (sim.step(renderer.listener)) dirty = true;
+    if (game.sim.step(game.listener)) dirty = true;
   }
-  if (!dirty && !renderer.animating) return;
-  renderer.draw(dt);
+  sound.setPour(falling);
+  undoButton.disabled = !game.history.canUndo;
+  if (!dirty && !game.renderer.animating) return;
+  game.renderer.draw(dt);
   dirty = false;
-  if (sim.isWon() && !renderer.animating) won.hidden = false;
+  if (won.hidden && game.sim.isWon() && !game.renderer.animating) showWon();
 }
+
+showMuted();
+open(game.index);
 requestAnimationFrame(frame);
 
 // For poking at the game from the browser console during development.
-if (import.meta.env.DEV) Object.assign(window, { silt: { sim, renderer } });
+if (import.meta.env.DEV) {
+  Object.defineProperty(window, 'silt', { get: () => game });
+}

@@ -19,29 +19,29 @@ function nearestBlock(sim: Sim, x: number, y: number): number {
   return best;
 }
 
-export interface DragOptions {
-  canvas: HTMLCanvasElement;
+export interface DragTarget {
   sim: Sim;
   history: History;
-  toBoard(clientX: number, clientY: number): { x: number; y: number };
-  onChange(): void;
+  renderer: { toBoard(clientX: number, clientY: number): { x: number; y: number } };
 }
 
 /** Turns touch and mouse drags into sim calls, and keeps the page itself still. */
-export function attachDrag({ canvas, sim, history, toBoard, onChange }: DragOptions): void {
+export function attachDrag(canvas: HTMLCanvasElement, target: () => DragTarget, onChange: () => void): void {
   let pointer = -1;
   let offsetX = 0;
   let offsetY = 0;
 
   const moveTo = (e: PointerEvent): void => {
-    const p = toBoard(e.clientX, e.clientY);
+    const { sim, renderer } = target();
+    const p = renderer.toBoard(e.clientX, e.clientY);
     sim.dragTo((p.x - offsetX) * U, (p.y - offsetY) * U);
   };
 
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (pointer !== -1 || e.button !== 0) return;
-    const p = toBoard(e.clientX, e.clientY);
+    const { sim, history, renderer } = target();
+    const p = renderer.toBoard(e.clientX, e.clientY);
     const block = nearestBlock(sim, p.x, p.y);
     if (block === -1 || !history.grab(block)) return;
     pointer = e.pointerId;
@@ -63,7 +63,7 @@ export function attachDrag({ canvas, sim, history, toBoard, onChange }: DragOpti
   const end = (e: PointerEvent): void => {
     if (e.pointerId !== pointer) return;
     pointer = -1;
-    history.release();
+    target().history.release();
     onChange();
   };
   canvas.addEventListener('pointerup', end);
@@ -72,7 +72,14 @@ export function attachDrag({ canvas, sim, history, toBoard, onChange }: DragOpti
 
   // iOS Safari ignores some of the CSS and viewport settings that cover this elsewhere.
   const block = (e: Event): void => e.preventDefault();
-  document.addEventListener('touchmove', block, { passive: false });
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      // The menu may need to scroll on a small screen.
+      if (!(e.target instanceof Element && e.target.closest('dialog'))) e.preventDefault();
+    },
+    { passive: false },
+  );
   document.addEventListener('gesturestart', block);
   document.addEventListener('dblclick', block);
   canvas.addEventListener('contextmenu', block);

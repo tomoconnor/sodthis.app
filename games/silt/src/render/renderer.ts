@@ -2,8 +2,9 @@ import { COLORS, GRAINS_PER_CELL as G, UNITS_PER_CELL as U, type Sim, type SimLi
 import { GrainImage } from './grains';
 import { BOARD, css } from './palette';
 import { Particles } from './particles';
+import { SYMBOL_SIZE, symbolAt } from './symbols';
 
-const POP_SECONDS = 0.22;
+const POP_SECONDS = 0.34;
 /** How quickly a drawn block catches up with its true position, in seconds. */
 const FOLLOW_HELD = 0.012;
 const FOLLOW_SNAP = 0.035;
@@ -12,6 +13,8 @@ const RIM = 0.09;
 const FRAME = 0.16;
 /** Cells of ready-made sand texture used to fill blocks. */
 const TEXTURE = 8;
+
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 interface Pop {
   block: number;
@@ -27,6 +30,7 @@ export class Renderer {
   private readonly backdrop = document.createElement('canvas');
   private readonly trays: GrainImage[];
   private readonly textures: GrainImage[];
+  private symbols = false;
   private drawnTick = -1;
   private pops: Pop[] = [];
   /** Where each block is currently drawn, in cells. */
@@ -45,13 +49,17 @@ export class Renderer {
   ) {
     this.ctx = canvas.getContext('2d')!;
     this.trays = sim.level.trays.map((t) => new GrainImage(t.w * G, t.h * G));
-    this.textures = COLORS.map((_, i) => {
-      const image = new GrainImage(TEXTURE * G, TEXTURE * G);
-      image.update(new Uint8Array(TEXTURE * G * TEXTURE * G).fill(i + 1));
-      return image;
-    });
+    this.textures = COLORS.map(() => new GrainImage(TEXTURE * G, TEXTURE * G));
+    this.setSymbols(false);
     this.drawnX = Float64Array.from(sim.blockX);
     this.drawnY = Float64Array.from(sim.blockY);
+  }
+
+  /** Marks each colour with its own symbol, on sand and blocks alike. */
+  setSymbols(on: boolean): void {
+    this.symbols = on;
+    this.drawnTick = -1;
+    this.textures.forEach((t, i) => t.update(new Uint8Array(TEXTURE * G * TEXTURE * G).fill(i + 1), on));
   }
 
   readonly listener: SimListener = {
@@ -64,12 +72,24 @@ export class Renderer {
       const surface = y + (h - RIM) * (1 - this.sim.fill[b] / capacity);
       this.particles.pour(Math.min(x1, Math.max(x0, tray.x + (grainX + 0.5) / G)), y, surface, color);
     },
+    onSweep: (b, t, index, color) => {
+      const tray = this.sim.level.trays[t];
+      const { w, h } = this.sim.level.blocks[b];
+      const width = tray.w * G;
+      this.particles.fly(
+        tray.x + ((index % width) + 0.5) / G,
+        tray.y + (Math.floor(index / width) + 0.5) / G,
+        this.sim.blockX[b] + w / 2,
+        this.sim.blockY[b] + h / 2,
+        color,
+      );
+    },
     onPop: (b) => {
       const { w, h, color } = this.sim.level.blocks[b];
       const x = this.sim.blockX[b];
       const y = this.sim.blockY[b];
       this.pops.push({ block: b, x, y, age: 0 });
-      this.particles.burst(x, y, w, h, color);
+      if (!REDUCED_MOTION.matches) this.particles.burst(x, y, w, h, color);
     },
   };
 
@@ -78,13 +98,11 @@ export class Renderer {
     return this.particles.active || this.pops.length > 0 || this.gliding;
   }
 
-  /** Jumps to the sim's current state, for restart. */
-  reset(): void {
+  /** Call after undo or restart. Blocks glide to their new places. */
+  refresh(): void {
     this.particles.clear();
     this.pops = [];
     this.drawnTick = -1;
-    this.drawnX.set(this.sim.blockX);
-    this.drawnY.set(this.sim.blockY);
   }
 
   resize(cssWidth: number, cssHeight: number): void {
@@ -164,10 +182,11 @@ export class Renderer {
     ctx.imageSmoothingEnabled = false;
 
     sim.level.trays.forEach((t, i) => {
-      if (this.drawnTick !== sim.tick) this.trays[i].update(sim.sand[i]);
+      if (this.drawnTick !== sim.tick) this.trays[i].update(sim.sand[i], this.symbols);
       ctx.drawImage(this.trays[i].canvas, t.x * c, t.y * c, t.w * c, t.h * c);
     });
     this.drawnTick = sim.tick;
+    this.drawTrayWalls();
 
     for (let b = 0; b < sim.alive.length; b++) {
       if (sim.alive[b] && b !== sim.held) this.drawBlock(b, this.drawnX[b], this.drawnY[b]);
@@ -176,16 +195,38 @@ export class Renderer {
     this.particles.draw(ctx, c, Math.max(2, (c / G) * 1.2));
     if (sim.held !== -1) this.drawHeld(sim.held);
 
-    for (const p of this.pops) {
-      const { w, h } = sim.level.blocks[p.block];
-      const k = p.age / POP_SECONDS;
-      ctx.save();
-      ctx.globalAlpha = 1 - k * k;
-      ctx.translate((p.x + w / 2) * c, (p.y + h / 2) * c);
-      ctx.scale(1 + 0.18 * k, 1 + 0.18 * k);
-      this.drawBlock(p.block, -w / 2, -h / 2);
-      ctx.restore();
+    for (const p of this.pops) this.drawPop(p);
+  }
+
+  /** The full block swells, flashes and fades while a ring spreads out from it. */
+  private drawPop(p: Pop): void {
+    const { ctx, cell: c } = this;
+    const { w, h, color } = this.sim.level.blocks[p.block];
+    const k = p.age / POP_SECONDS;
+    const ease = 1 - (1 - k) ** 3;
+    const grow = REDUCED_MOTION.matches ? 1 : 1 + 0.22 * ease;
+    ctx.save();
+    ctx.translate((p.x + w / 2) * c, (p.y + h / 2) * c);
+    ctx.save();
+    ctx.scale(grow, grow);
+    ctx.globalAlpha = 1 - k * k;
+    this.drawBlock(p.block, -w / 2, -h / 2);
+    ctx.globalAlpha = 0.75 * (1 - k) ** 2;
+    ctx.fillStyle = '#fff8ea';
+    ctx.beginPath();
+    ctx.roundRect((-w / 2) * c, (-h / 2) * c, w * c, h * c, c * 0.13);
+    ctx.fill();
+    ctx.restore();
+    if (!REDUCED_MOTION.matches) {
+      const out = 0.55 * ease;
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.strokeStyle = css(color, 1.25);
+      ctx.lineWidth = c * 0.1 * (1 - k) + 1;
+      ctx.beginPath();
+      ctx.roundRect((-w / 2 - out) * c, (-h / 2 - out) * c, (w + out * 2) * c, (h + out * 2) * c, c * (0.13 + out));
+      ctx.stroke();
     }
+    ctx.restore();
   }
 
   /** Eases drawn positions, which hides the small jumps from snapping and lining up. */
@@ -258,6 +299,9 @@ export class Renderer {
     }
 
     // Rounded down, so only a truly full block could ever read 100%.
+    const middle = x + width / 2;
+    const textY = this.symbols ? y + ih / 2 + c * 0.2 : y + ih / 2;
+    if (this.symbols) this.drawSymbol(color, middle, y + ih / 2 - c * 0.17);
     const label = `${Math.floor(fraction * 100)}%`;
     ctx.font = `700 ${Math.round(c * 0.27)}px ui-rounded, 'SF Pro Rounded', system-ui, sans-serif`;
     ctx.textAlign = 'center';
@@ -265,9 +309,42 @@ export class Renderer {
     ctx.lineJoin = 'round';
     ctx.lineWidth = c * 0.09;
     ctx.strokeStyle = css(color, 0.25);
-    ctx.strokeText(label, x + width / 2, y + ih / 2);
+    ctx.strokeText(label, middle, textY);
     ctx.fillStyle = '#fffaf0';
-    ctx.fillText(label, x + width / 2, y + ih / 2);
+    ctx.fillText(label, middle, textY);
+  }
+
+  private drawSymbol(color: number, middleX: number, middleY: number): void {
+    const { ctx } = this;
+    const dot = Math.max(1, Math.round((this.cell * 0.3) / SYMBOL_SIZE));
+    const half = (SYMBOL_SIZE * dot) / 2;
+    // Whole device pixels, or hairlines show between the dots.
+    const cx = Math.round(middleX - half) + half;
+    const cy = Math.round(middleY - half) + half;
+    ctx.fillStyle = css(color, 0.25);
+    ctx.beginPath();
+    ctx.roundRect(cx - half - dot, cy - half - dot, half * 2 + dot * 2, half * 2 + dot * 2, dot * 1.5);
+    ctx.fill();
+    ctx.fillStyle = '#fffaf0';
+    for (let y = 0; y < SYMBOL_SIZE; y++) {
+      for (let x = 0; x < SYMBOL_SIZE; x++) {
+        if (symbolAt(color, x, y)) ctx.fillRect(cx - half + x * dot, cy - half + y * dot, dot, dot);
+      }
+    }
+  }
+
+  /** Thin sides and lids, so that neighbouring trays read as separate. */
+  private drawTrayWalls(): void {
+    const { ctx, cell: c } = this;
+    const thick = Math.max(2, c * 0.06);
+    ctx.fillStyle = BOARD.frame;
+    for (const t of this.sim.level.trays) {
+      const x = t.x * c;
+      const y = t.y * c;
+      ctx.fillRect(x - thick / 2, y - thick / 2, thick, t.h * c + thick);
+      ctx.fillRect(x + t.w * c - thick / 2, y - thick / 2, thick, t.h * c + thick);
+      ctx.fillRect(x - thick / 2, y - thick / 2, t.w * c + thick, thick);
+    }
   }
 
   /**

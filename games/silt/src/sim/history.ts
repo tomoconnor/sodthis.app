@@ -27,6 +27,14 @@ export class History {
     return moved;
   }
 
+  /** Goes back to `start` as a step that can itself be undone. Drops any drag in progress. */
+  restart(start: Snapshot): void {
+    this.sim.release();
+    if (this.pending || this.canUndo) this.stack.push(this.pending ?? this.sim.snapshot());
+    this.pending = null;
+    this.sim.restore(start);
+  }
+
   /** Does nothing mid-drag. */
   undo(): boolean {
     if (this.sim.held !== -1) return false;

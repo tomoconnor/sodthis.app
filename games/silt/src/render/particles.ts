@@ -11,6 +11,7 @@ interface Particle {
   /** Disappears on falling past this height. */
   floor: number;
   life: number;
+  gravity: number;
   style: string;
 }
 
@@ -26,14 +27,21 @@ export class Particles {
     this.list = [];
   }
 
-  private add(x: number, y: number, vx: number, vy: number, floor: number, color: number): void {
+  private add(x: number, y: number, vx: number, vy: number, floor: number, color: number, life = 0.8, gravity = GRAVITY): void {
     if (this.list.length >= MAX) return;
     const style = css(color, shade(Math.floor(Math.random() * SHADES)) * 1.05);
-    this.list.push({ x, y, vx, vy, floor, life: 0.8, style });
+    this.list.push({ x, y, vx, vy, floor, life, gravity, style });
   }
 
   pour(x: number, y: number, floor: number, color: number): void {
-    this.add(x, y, (Math.random() - 0.5) * 0.9, 1.5 + Math.random() * 2, floor, color);
+    // Grains leave a whole row at a time; scatter them so the stream looks continuous.
+    this.add(x, y + Math.random() * 0.12, (Math.random() - 0.5) * 0.9, 1.5 + Math.random() * 2, floor, color);
+  }
+
+  /** A swept grain, flying straight to its block. */
+  fly(x: number, y: number, toX: number, toY: number, color: number): void {
+    const seconds = 0.3;
+    this.add(x, y, (toX - x) / seconds, (toY - y) / seconds, Infinity, color, seconds, 0);
   }
 
   burst(x: number, y: number, w: number, h: number, color: number): void {
@@ -53,7 +61,7 @@ export class Particles {
 
   update(dt: number): void {
     for (const p of this.list) {
-      p.vy += GRAVITY * dt;
+      p.vy += p.gravity * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;

@@ -62,6 +62,24 @@ describe('undo', () => {
     expect(popper.hash()).toBe(before);
   });
 
+  it('can undo a restart, including one made mid-drag', () => {
+    const sim = new Sim(level);
+    const start = sim.snapshot();
+    const fresh = sim.hash();
+    const history = new History(sim);
+    history.restart(start);
+    expect(history.canUndo).toBe(false);
+    move(sim, history, 0, 0, 3);
+    sim.settle();
+    const played = sim.hash();
+    history.grab(2);
+    sim.dragTo(3 * U, 3 * U);
+    history.restart(start);
+    expect(sim.hash()).toBe(fresh);
+    expect(history.undo()).toBe(true);
+    expect(sim.hash()).toBe(played);
+  });
+
   it('ignores a block that is put back, and refuses to run mid-drag', () => {
     const sim = new Sim(level);
     const history = new History(sim);
