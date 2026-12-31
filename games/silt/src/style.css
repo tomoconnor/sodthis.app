@@ -305,3 +305,16 @@ dialog::backdrop {
   height: 24px;
   accent-color: #a8452b;
 }
+
+.site-links {
+  display: flex;
+  gap: 20px;
+  padding-top: 12px;
+  border-top: 1.5px solid #d8ccb8;
+  font-size: 14px;
+}
+
+.site-links a {
+  padding: 8px 0;
+  color: inherit;
+}

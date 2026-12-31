@@ -13,5 +13,10 @@
     "check": "npm run typecheck && npm test && vite build",
     "solve": "vite build --ssr tools/solve.ts --outDir node_modules/.tools --emptyOutDir false --logLevel error && node node_modules/.tools/solve.js",
     "levels": "vite build --ssr tools/levels.ts --outDir node_modules/.tools --emptyOutDir false --logLevel error && node node_modules/.tools/levels.js"
+  },
+  "dependencies": {
+    "@sodthis/links": "0.1.0",
+    "@sodthis/save": "0.1.0",
+    "@sodthis/sim-core": "0.1.0"
   }
 }

@@ -15,8 +15,14 @@ export class StateHash {
     this.word(this.u[1]);
   }
 
+  /** Whole numbers, 32 bits each. */
   words(a: ArrayLike<number>): void {
     for (let i = 0; i < a.length; i++) this.word(a[i]);
+  }
+
+  /** Any numbers, in full. */
+  numbers(a: ArrayLike<number>, count = a.length): void {
+    for (let i = 0; i < count; i++) this.number(a[i]);
   }
 
   digest(): string {

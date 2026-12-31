@@ -1,3 +1,4 @@
+import { siteLinks } from '@sodthis/links';
 import { Sound } from './audio/sound';
 import { vibrate } from './audio/vibrate';
 import { attachDrag } from './input/drag';
@@ -225,6 +226,7 @@ function frame(now: number): void {
   if (won.hidden && game.sim.isWon() && !game.renderer.animating) showWon();
 }
 
+sheet.append(siteLinks());
 showMuted();
 open(game.index);
 requestAnimationFrame(frame);

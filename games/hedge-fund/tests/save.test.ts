@@ -58,3 +58,15 @@ it('keeps an endless run between visits, and drops one that makes no sense', () 
     });
   }
 });
+
+it('brings over a save from before Sod This', () => {
+  const items: Record<string, string> = { 'hedge-fund-v1': '{"won":["stacked"],"muted":true,"bestRounds":4}' };
+  const store = {
+    getItem: (k: string) => items[k] ?? null,
+    setItem: (k: string, v: string) => {
+      items[k] = v;
+    },
+  };
+  expect(new SaveFile(() => store).data).toMatchObject({ won: ['stacked'], muted: true, bestRounds: 4 });
+  expect(items['sodthis:hedge-fund:save']).toBe(items['hedge-fund-v1']);
+});

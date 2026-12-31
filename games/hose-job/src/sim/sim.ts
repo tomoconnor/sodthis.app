@@ -1,3 +1,4 @@
+import { StateHash } from '@sodthis/sim-core';
 import { aimVelocity, clampAim, quantise } from './aim';
 import {
   BALL_RADIUS as R,
@@ -13,7 +14,6 @@ import {
   WATER_PER_BRICK,
 } from './constants';
 import { Geometry, type Shape } from './geometry';
-import { StateHash } from './hash';
 import { Rng } from './rng';
 import type { BrickDef, LevelDef, Phase, SimListener } from './types';
 import { Water } from './water';

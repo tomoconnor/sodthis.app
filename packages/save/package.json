@@ -1,0 +1,12 @@
+{
+  "name": "@sodthis/save",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Saved progress in localStorage",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

@@ -1,4 +1,5 @@
 import './style.css';
+import { siteLinks } from '@sodthis/links';
 import { LEVEL } from './content';
 import { Stick } from './input/stick';
 import { View } from './render/view';
@@ -28,6 +29,7 @@ function start(root: HTMLElement): void {
   const money = element('div', 'money', hud);
   const restart = element('button', 'restart', hud);
   restart.textContent = 'Restart';
+  hud.append(siteLinks());
   const hint = element('div', 'hint', hud);
   const debug = new URLSearchParams(location.search).has('debug') ? element('div', 'debug', hud) : null;
   // For poking at the game from the console, with ?debug only.

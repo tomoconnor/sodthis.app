@@ -1,3 +1,4 @@
+import { siteLinks } from '@sodthis/links';
 import type { Level } from './sim/level';
 import { TICK_RATE } from './sim/constants';
 import type { Sim } from './sim/sim';
@@ -136,6 +137,7 @@ export class Hud {
       b.setAttribute('aria-label', `Level ${i + 1}, ${level.name}${done ? ', won' : ''}`);
     });
     this.settings(muted, reduced);
+    this.panel.append(siteLinks());
   }
 
   showPause(muted: boolean, reduced: boolean, endless: boolean): void {

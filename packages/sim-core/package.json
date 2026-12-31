@@ -1,0 +1,12 @@
+{
+  "name": "@sodthis/sim-core",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Seeded random numbers and state hashing for deterministic sims",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
+    "test": "vitest run"
+  }
+}

@@ -1,3 +1,4 @@
+import { StateHash } from '@sodthis/sim-core';
 import { Sweeper, sweepRadius, type Pose } from './blade';
 import {
   BRAKE_ACCEL,
@@ -18,7 +19,6 @@ import {
   TURN_RATE,
 } from './constants';
 import { Field } from './field';
-import { StateHash } from './hash';
 import { Rng } from './rng';
 import { bladeWidths, dozerRadius, groundHeights, solidCells } from './terrain';
 import { inRect, type DozerStats, type Input, type Level } from './types';

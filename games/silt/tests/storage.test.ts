@@ -31,4 +31,16 @@ describe('saved progress', () => {
     }
     expect(load(memory('{"done":["a",1,"b"]}')).done).toEqual(['a', 'b']);
   });
+
+  it('brings over a save from before Sod This', () => {
+    const items: Record<string, string> = { 'silt.v1': '{"done":["strata"],"last":"delta","sweep":true}' };
+    const storage = () => ({
+      getItem: (k: string) => items[k] ?? null,
+      setItem: (k: string, v: string) => {
+        items[k] = v;
+      },
+    });
+    expect(load(storage)).toEqual({ ...EMPTY, done: ['strata'], last: 'delta', sweep: true });
+    expect(items['sodthis:silt:save']).toBe(items['silt.v1']);
+  });
 });

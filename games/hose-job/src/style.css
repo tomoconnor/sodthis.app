@@ -255,3 +255,14 @@ input {
 [hidden] {
   display: none !important;
 }
+
+.site-links {
+  display: flex;
+  gap: 20px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.site-links a {
+  padding: 8px 0;
+  color: inherit;
+}

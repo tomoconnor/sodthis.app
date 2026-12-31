@@ -1,3 +1,4 @@
+import { StateHash } from '@sodthis/sim-core';
 import {
   BLUE_SPEED,
   BODY,
@@ -19,7 +20,6 @@ import {
 import { Crowd, HUNTING, LAUNCHED } from './crowd';
 import { EventBuffer, EventType } from './events';
 import { FlowField, hedgeCost } from './flow';
-import { StateHash } from './hash';
 import type { GateDef, Level } from './level';
 import { Rng } from './rng';
 import { SpatialGrid } from './spatial';
@@ -162,7 +162,7 @@ export class Sim {
 
   hash(): string {
     const h = new StateHash();
-    h.array([
+    h.numbers([
       this.tick,
       this.health,
       this.cannonX,
@@ -178,10 +178,10 @@ export class Sim {
     ]);
     for (const c of [this.blue, this.red]) {
       h.number(c.count);
-      for (const a of [c.x, c.y, c.vx, c.vy, c.strength, c.gates, c.phase, c.id]) h.array(a, c.count);
+      for (const a of [c.x, c.y, c.vx, c.vy, c.strength, c.gates, c.phase, c.id]) h.numbers(a, c.count);
     }
-    h.array(this.terrain.kind);
-    h.array(this.terrain.hp);
+    h.numbers(this.terrain.kind);
+    h.numbers(this.terrain.hp);
     return h.digest();
   }
 

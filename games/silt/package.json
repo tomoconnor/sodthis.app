@@ -13,6 +13,10 @@
     "solve": "vite-node tools/solve.ts --",
     "levels": "vite-node tools/check.ts"
   },
+  "dependencies": {
+    "@sodthis/links": "0.1.0",
+    "@sodthis/save": "0.1.0"
+  },
   "devDependencies": {
     "vite": "^7.3.8",
     "vite-node": "^3.2.4",

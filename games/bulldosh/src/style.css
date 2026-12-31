@@ -121,3 +121,19 @@ body {
   padding: 30px;
   text-align: center;
 }
+
+/* Under Restart, well away from where thumbs drive: there is no save, so leaving by accident loses the game. */
+.site-links {
+  position: absolute;
+  right: 14px;
+  top: calc(max(14px, env(safe-area-inset-top)) + 50px);
+  display: grid;
+  justify-items: end;
+  font-size: 12px;
+}
+.site-links a {
+  padding: 6px 4px;
+  color: inherit;
+  opacity: 0.85;
+  pointer-events: auto;
+}

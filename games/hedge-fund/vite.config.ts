@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { gameConfig } from '../../vite.shared';
+import { gameConfig } from '../../vite.shared.ts';
 
 const shared = gameConfig('hedge-fund');
 

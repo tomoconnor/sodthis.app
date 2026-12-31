@@ -1,4 +1,5 @@
 import './style.css';
+import { siteLinks } from '@sodthis/links';
 import { Sound } from './audio/sound';
 import { trackAim } from './input/aim';
 import { Steering } from './input/steer';
@@ -49,6 +50,7 @@ const button = (id: string): HTMLButtonElement => $<HTMLButtonElement>(`#${id}`)
 const stage = $('#stage');
 const panel = $('.panel');
 const dialog = $<HTMLDialogElement>('dialog');
+dialog.append(siteLinks());
 
 const save = new SaveFile(() => localStorage);
 const sound = new Sound(save.data.muted);
