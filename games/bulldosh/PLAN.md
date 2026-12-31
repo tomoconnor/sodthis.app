@@ -37,6 +37,17 @@ The name, art, characters, palette and layout are not reused.
 - **The wider blade is also taller, with an engine to match**, so it always earns more and is never slower.
   `tests/feel.test.ts` checks this with a simple driver.
 
+## Decided while building the full game
+
+- **The length is set by gems, not prices.** A first draft took bots four minutes. The map grew by a quarter each way,
+  heaps grew with it, and later blades were made smaller.
+- **Weights rise gently** (1 to 2.1). Steeper ones left anyone who opened gates early with a dozer that could barely move.
+- **Deep End comes with a pit.** Without one, hauls back to the last pit were the longest waits in the game.
+- **The magnet** draws in thin scatterings beyond the ends of the blade, only while driving. Heaps are too heavy for it.
+- **Upgrades never make a stat worse**, whatever order they are bought in.
+- **Rock below the dozer sinks** rather than fading, and the dozer glows through gems that hide it.
+- **Arrows** at the screen edge point to the nearest pit when loaded, and to the nearest thing there is money for.
+
 ## Sim
 
 - 60 ticks a second. One unit is one cell, and a cell is one gem wide. Counts are integers per type, per cell.
@@ -65,5 +76,5 @@ The seeded PRNG and state hash come from `packages/sim-core`.
 
 ## Stages
 
-1. This plan. 2. Sim, loader, tests, benchmark. 3. One playable area, then **stop for phone feedback**.
-2. Bots, five areas, polish. 5. README.
+Stages 1 to 3 (this plan, the sim, one area to test on a phone), 4 (bots, five areas, polish) and 5 (README) are done.
+The full game has yet to be played by a person.

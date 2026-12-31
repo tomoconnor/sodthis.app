@@ -4,12 +4,12 @@ Saw the ad. Installed the app. Wrong bloody game. Sod this.
 
 **[sodthis.app](https://sodthis.app)** is a free, open-source collection of playable versions of the games shown in mobile ads. They run in the browser and are made for phones. No ads, accounts, purchases, cookies or tracking.
 
-| Game                           | What you do                                                               |
-| ------------------------------ | ------------------------------------------------------------------------- |
-| [Silt](games/silt)             | Slide blocks under falling sand of their own colour.                      |
-| [Hedge Fund](games/hedge-fund) | Multiply your bankers, cut the hedges, stop the gnomes.                   |
-| [Hose Job](games/hose-job)     | Bounce balls to break the right door and let the water out onto the fire. |
-| [Bulldosh](games/bulldosh)     | Push gems into a pit with a bulldozer. One area so far.                   |
+| Game                           | What you do                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| [Silt](games/silt)             | Slide blocks under falling sand of their own colour.                        |
+| [Hedge Fund](games/hedge-fund) | Multiply your bankers, cut the hedges, stop the gnomes.                     |
+| [Hose Job](games/hose-job)     | Bounce balls to break the right door and let the water out onto the fire.   |
+| [Bulldosh](games/bulldosh)     | Push gems into a pit with a bulldozer, and spend the money on a bigger one. |
 
 ## Running
 

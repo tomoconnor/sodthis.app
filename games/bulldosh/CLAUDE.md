@@ -4,7 +4,7 @@ Mobile-first browser game: drive a bulldozer, push gems into a pit, buy upgrades
 
 ## Status
 
-One playable area exists, and the owner has approved how pushing feels. Next is stage 4: bots, five areas and polish. NEXT.md has the handover note and what is left of the brief.
+Complete: five areas, an ending, bots, sound and saving. The owner approved how pushing feels on a one-area test map, but has not yet played the whole game. Still to ask them: is it twitchy, does the wider blade feel like a treat, does spill look right in motion, and how long does the game take a person (the aim is 30 to 45 minutes)?
 
 ## Commands
 
@@ -13,6 +13,7 @@ npm run phone      # dev server for a phone on the same Wi-Fi, port 5211; add ?d
 npm run check      # type check, tests and build: all must pass before a commit
 npx vitest run tests/gems.test.ts   # one file
 npm run typecheck  # also checks src/sim without DOM types
+npm run balance    # three bots play the whole game; prints purchase times
 npm run bench      # tick time with 50,000 gems; target is under 5 ms at p99
 ```
 
@@ -53,8 +54,11 @@ Known flaw: the first blade carries roughly 15 to 30% less on a slant than strai
 - Levels are JSON. The map uses `#` and `.`, each `tile` cells wide; every other position is in cells.
 - The loader rejects maps where a dozer cannot fit, gems could be stranded, or gems in reach are worth less than 1.25 times everything on sale. Fix the level, not the check.
 - Heaps must not touch the pit, or gems sell themselves before play starts.
-- A new gem type needs its own shape as well as a colour. Only `nugget` is drawn so far; the loader accepts the others but they fall back to it.
-- Changing the level or the feel constants changes state hashes and breaks old snapshots.
+- A new gem type needs its own shape as well as a colour. Shapes are drawn in `src/render/gems.ts`.
+- The game's length depends on blade loads of gems, not on prices. Run `npm run balance` after any change; `tests/balance.test.ts` holds the targets.
+- `tests/fixtures/slice.json` is the test map whose feel the owner approved. The feel tests use it, so leave it alone.
+- Gates can run across the map or up it, so models must not assume which.
+- Changing the level or the feel constants changes state hashes and breaks old snapshots. Players with a save are told, and start again. Raise `SNAPSHOT_VERSION` if the snapshot's fields change.
 
 ## Other
 
