@@ -1,3 +1,382 @@
-import { siteLinks } from '@sodthis/links';
+import './style.css';
+import { Sounds } from './audio/sounds';
+import { vibrate } from './audio/vibrate';
+import { LEVEL } from './content';
+import { type Look, type Plan, View } from './render/view';
+import { Saves } from './save';
+import { type Command, DT, type Forecast, type Happening, type ItemKind, ITEMS, JAR, Sim, SLICES } from './sim';
+import { type Option, Panel, type Topic, Ui } from './ui';
 
-document.querySelector('#app')?.append(siteLinks());
+const app = document.querySelector<HTMLElement>('#app');
+if (!app) throw new Error('Missing #app');
+
+/** On a phone that cannot keep up, slow the game down rather than fall further behind. */
+const MAX_STEPS_PER_FRAME = 4;
+/** Between waves little moves, so draw this often to save battery, unless something is being placed. */
+const CALM_MS = 40;
+/** How long to go on drawing after pausing. */
+const SETTLE_MS = 600;
+/** How near a tap must be, in pixels. Everything is at least 44 across. */
+const TAP = 30;
+/** Hold a dragged item above the finger, where it can be seen. */
+const LIFT = 46;
+
+function start(root: HTMLElement): void {
+  const saves = new Saves();
+  const { settings } = saves;
+  const sounds = new Sounds(settings.muted);
+  const view = new View(root);
+  const device = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const still = (): boolean => settings.still ?? device.matches;
+  let sim = new Sim(LEVEL);
+  let paused = true;
+  let fast = false;
+  let queue: Command[] = [];
+  /** What is being bought or moved, and where it might go. */
+  let item: ItemKind | null = null;
+  let moving: number | null = null;
+  let spot: number | null = null;
+  let selected: number | null = null;
+  let dragging = false;
+  let routes: Forecast | null = null;
+  let usual: Forecast | null = null;
+  let turned = false;
+  let owed = 0;
+  let last = performance.now();
+  let drawn = 0;
+  let drawUntil = last + SETTLE_MS;
+  /** First steps: 0 nothing placed, 1 no wave started, 2 no slice dropped yet, 3 done. */
+  let lesson = Object.keys(saves.best).length > 0 ? 3 : 0;
+  const debug = new URLSearchParams(location.search).has('debug');
+
+  view.load(sim);
+  view.setSimple(settings.simple);
+
+  const ways = (f: Forecast | null): string => JSON.stringify(f);
+  /** Works out the likely routes again, with whatever is being considered. */
+  const predict = (): void => {
+    if (sim.phase !== 'build') {
+      usual = routes = null;
+      return;
+    }
+    usual = sim.forecast();
+    routes = item && spot !== null ? sim.forecast({ item, spot, from: moving ?? undefined }) : usual;
+    turned = ways(routes) !== ways(usual);
+  };
+  const clear = (): void => {
+    item = moving = spot = selected = null;
+    dragging = false;
+    predict();
+  };
+  const topic = (): Topic => {
+    if (item)
+      return spot === null
+        ? { on: 'choose', item, moving: moving !== null }
+        : { on: 'confirm', item, moving: moving !== null, turned };
+    if (selected !== null && sim.placed.has(selected)) return { on: 'placed', spot: selected };
+    return { on: 'wave' };
+  };
+  const confirm = (): void => {
+    if (!item || spot === null) return;
+    if (moving !== null) queue.push({ do: 'move', from: moving, spot });
+    else queue.push({ do: 'place', item, spot });
+    item = moving = spot = null;
+  };
+  /** The free place nearest a point on screen. */
+  const nearestSpot = (x: number, y: number, within: number, free: boolean): number | null => {
+    let best: number | null = null;
+    let near = within;
+    sim.level.spots.forEach((s, i) => {
+      if (free && sim.placed.has(i)) return;
+      const p = view.locate(s.x, s.y, view.top(s) + 0.3);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d >= near) return;
+      near = d;
+      best = i;
+    });
+    return best;
+  };
+
+  const ui = new Ui(root, LEVEL.items, {
+    pick: (kind) => {
+      const again = item === kind && moving === null;
+      clear();
+      if (sim.crumbs < ITEMS[kind].price)
+        ui.say(`Not enough crumbs. ${ITEMS[kind].name} costs ${ITEMS[kind].price}.`, 2.5);
+      else if (!again) item = kind;
+      predict();
+    },
+    dragStart: (kind) => {
+      clear();
+      item = kind;
+      dragging = true;
+    },
+    dragMove: (x, y) => {
+      const at = nearestSpot(x, y - LIFT, 64, true);
+      if (at === spot) return;
+      spot = at;
+      predict();
+    },
+    dragEnd: (cancelled) => {
+      if (!cancelled) confirm();
+      clear();
+    },
+    confirm,
+    cancel: clear,
+    wave: () => {
+      clear();
+      queue.push({ do: 'wave' });
+      if (lesson < 2) lesson = 2;
+      ui.quiet();
+    },
+    speed: () => {
+      fast = !fast;
+    },
+    toggle: (which) => {
+      settings[which] = !settings[which];
+      saves.write();
+    },
+    aim: (aim) => {
+      if (selected !== null) queue.push({ do: 'aim', spot: selected, aim });
+    },
+    move: () => {
+      const it = selected === null ? undefined : sim.placed.get(selected);
+      if (!it) return;
+      moving = selected;
+      item = it.kind;
+      selected = null;
+      predict();
+    },
+    sell: () => {
+      if (selected !== null) queue.push({ do: 'sell', spot: selected });
+      selected = null;
+    },
+    empty: () => {
+      if (selected !== null) queue.push({ do: 'empty', spot: selected });
+    },
+    pause: () => pause(),
+  });
+  const panel = new Panel(root);
+
+  view.canvas.addEventListener('pointerdown', (e) => {
+    if (paused) return;
+    const { offsetX: x, offsetY: y } = e;
+    // Cake first: it is the thing in a hurry.
+    let slice = -1;
+    let near = TAP + 6;
+    sim.slices.forEach((s, i) => {
+      if (s.is !== 'dropped') return;
+      const p = view.locate(s.x, s.y, 2);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d >= near) return;
+      near = d;
+      slice = i;
+    });
+    if (slice >= 0) {
+      queue.push({ do: 'rescue', slice });
+      vibrate(20);
+      return;
+    }
+    const at = nearestSpot(x, y, TAP, item !== null);
+    if (item) {
+      if (at === null) return;
+      if (at === spot) confirm();
+      else {
+        spot = at;
+        predict();
+      }
+      return;
+    }
+    const it = at === null ? undefined : sim.placed.get(at);
+    if (it && it.held >= JAR.holds) {
+      queue.push({ do: 'empty', spot: at! });
+      return;
+    }
+    selected = it && at !== selected ? at : null;
+  });
+
+  const setPaused = (on: boolean): void => {
+    paused = on;
+    owed = 0;
+    drawUntil = performance.now() + SETTLE_MS;
+    if (!on) panel.close();
+  };
+  const restart = (): void => {
+    sim = new Sim(LEVEL);
+    view.load(sim);
+    queue = [];
+    fast = false;
+    clear();
+    setPaused(false);
+    if (lesson < 2) {
+      lesson = 0;
+      ui.say('Drag the icing gun on to a white square, near the yellow arrows.', 60);
+    }
+  };
+  const toggles: readonly Option[] = [
+    {
+      text: () => (settings.muted ? 'Sound: off' : 'Sound: on'),
+      act: () => {
+        settings.muted = !settings.muted;
+        sounds.setMuted(settings.muted);
+        saves.write();
+      },
+    },
+    {
+      text: () => (still() ? 'Reduced motion: on' : 'Reduced motion: off'),
+      act: () => {
+        settings.still = !still();
+        saves.write();
+      },
+    },
+    {
+      text: () => (settings.simple ? 'Wasps: plain shapes' : 'Wasps: wasps'),
+      act: () => {
+        settings.simple = !settings.simple;
+        view.setSimple(settings.simple);
+        drawUntil = performance.now() + SETTLE_MS;
+        saves.write();
+      },
+    },
+  ];
+  const pause = (): void => {
+    if (paused) return;
+    setPaused(true);
+    panel.show(
+      'Paused',
+      [],
+      [{ text: () => 'Carry on', act: () => setPaused(false) }, { text: () => 'Restart', act: restart }, ...toggles],
+    );
+  };
+  const finish = (won: boolean): void => {
+    const left = sim.safe;
+    const record = won && saves.won(LEVEL.id, left);
+    clear();
+    setPaused(true);
+    const again: Option = { text: () => 'Play again', act: restart };
+    if (won)
+      panel.show(
+        left === SLICES ? 'Not one slice lost' : 'Still got cake',
+        [
+          `${left} of ${SLICES} slices left. ${sim.killed} wasps dealt with.${record ? ' Your best yet.' : ` Your best is ${saves.best[LEVEL.id]}.`}`,
+          'This is the only level so far.',
+        ],
+        [again, ...toggles],
+      );
+    else
+      panel.show(
+        'They had the lot',
+        [`You got to wave ${sim.wave} of ${LEVEL.waves.length}. ${sim.killed} wasps did not make it home.`],
+        [{ text: () => 'Try again', act: restart }, ...toggles],
+      );
+  };
+
+  const listen = (h: Happening): void => {
+    view.happen(h, still());
+    sounds.happen(h);
+    if (h.is === 'placed') {
+      if (lesson === 0) {
+        lesson = 1;
+        ui.say('Good. Spend the rest if you like, then tap Start.', 8);
+      }
+      predict();
+    } else if (h.is === 'dropped') {
+      if (lesson === 2) {
+        lesson = 3;
+        ui.say('Tap the dropped slice to put it back!', 5);
+      }
+    } else if (h.is === 'stolen') vibrate(80);
+    else if (h.is === 'told')
+      ui.say(
+        `A scout got home. The swarm now fears ${h.places === 1 ? 'one of your defences' : `${h.places} of your defences`}.`,
+        4,
+      );
+    else if (h.is === 'cleared') {
+      predict();
+      if (sim.wave === 1)
+        ui.say('Red spikes: wasps died here, so others stay away. Moving things is free between waves.', 9);
+    } else if (h.is === 'won' || h.is === 'lost') finish(h.is === 'won');
+  };
+
+  window.addEventListener('pointerdown', () => sounds.unlock());
+  window.addEventListener('keydown', (e) => {
+    sounds.unlock();
+    if (e.repeat) return;
+    if (e.code === 'KeyM') toggles[0].act();
+    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    if (item || selected !== null) clear();
+    else if (!paused) pause();
+  });
+  const resize = (): void => {
+    view.resize(ui.bar.offsetTop + ui.bar.offsetHeight, ui.dock.offsetHeight);
+    drawUntil = performance.now() + SETTLE_MS;
+  };
+  new ResizeObserver(resize).observe(root);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+    else drawUntil = performance.now() + SETTLE_MS;
+  });
+
+  const step = (): void => {
+    view.before();
+    const now = queue;
+    queue = [];
+    sim.step(now);
+    for (const h of sim.happened) listen(h);
+    if (now.some((c) => c.do === 'sell' || c.do === 'wave')) predict();
+  };
+
+  const frame = (now: number): void => {
+    requestAnimationFrame(frame);
+    const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    const speed = fast && sim.phase === 'wave' ? 2 : 1;
+    if (!paused) owed = Math.min(owed + elapsed * speed, DT * MAX_STEPS_PER_FRAME * speed);
+    while (!paused && owed >= DT) {
+      owed -= DT;
+      step();
+    }
+    const busy = sim.phase === 'wave' || item !== null || dragging || now < drawUntil;
+    sounds.swarm(paused ? 0 : sim.wasps.length, sim.count('carried'));
+    ui.update(now, sim, topic(), fast, settings);
+    if (paused ? now >= drawUntil : !busy && now - drawn < CALM_MS) return;
+    const plan: Plan | null = item && spot !== null ? { item, spot } : null;
+    const look: Look = {
+      plan,
+      selected,
+      choosing: item !== null,
+      routes,
+      danger: settings.danger,
+      smell: settings.smell,
+      still: still(),
+    };
+    view.draw(paused ? 1 : owed / DT, Math.min(0.1, (now - drawn) / 1000), look);
+    drawn = now;
+  };
+
+  ui.update(last, sim, topic(), fast, settings);
+  resize();
+  predict();
+  // For poking at the game from the console, with ?debug only.
+  if (debug)
+    Object.assign(window, {
+      sting: {
+        get sim() {
+          return sim;
+        },
+        view,
+        do: (c: Command) => queue.push(c),
+      },
+    });
+  panel.show(
+    'Sting Operation',
+    [
+      'The bakery is wrecked, but one cake made it. The wasps have noticed.',
+      'Put defences where they fly. If a wasp dies carrying cake, tap the slice to put it back. Lose all 8 and it is over.',
+    ],
+    [{ text: () => 'Play', act: restart }, ...toggles],
+  );
+  requestAnimationFrame(frame);
+}
+
+start(app);

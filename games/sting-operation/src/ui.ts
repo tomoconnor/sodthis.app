@@ -1,0 +1,312 @@
+import { siteLinks } from '@sodthis/links';
+import { type Aim, type ItemKind, ITEMS, isGun, type Sim, SLICES, type WaspKind } from './sim';
+
+export const element = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  name: string,
+  parent: HTMLElement,
+  text = '',
+): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  e.className = name;
+  e.textContent = text;
+  parent.append(e);
+  return e;
+};
+
+const svg = (body: string): string => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
+const ICONS: Readonly<Record<ItemKind, string>> = {
+  icing: svg(
+    '<path fill="#f08aa4" d="M8 15l22 5v8L8 33z"/><path fill="#fff0d8" d="M4 13h6v22H4z"/><path fill="#c9d3d8" d="M30 20l12 2v4l-12 2z"/>',
+  ),
+  newspaper: svg(
+    '<g transform="rotate(-40 24 24)"><rect x="4" y="17" width="40" height="13" rx="6" fill="#eae4d6"/><path fill="#d8344f" d="M14 17h5v13h-5z"/><path fill="#8f8a80" d="M26 17h2v13h-2zM31 17h2v13h-2z"/></g>',
+  ),
+  jar: svg(
+    '<path fill="#dff4fa" d="M12 10h24v31a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z"/><path fill="#d8344f" d="M15 22h18v18a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z"/><path fill="#fff" d="M10 6h28v6H10z"/>',
+  ),
+  candle: svg(
+    '<path fill="#8fbf6a" d="M10 25h28l-3 18H13z"/><path fill="#f4f0b8" d="M10 22h28v5H10z"/><path fill="#ffb03a" d="M24 4c6 7 6 14 0 16-6-2-6-9 0-16z"/>',
+  ),
+};
+const ABOUT: Readonly<Record<ItemKind, string>> = {
+  icing: 'Quick and accurate, but weak. Its kills frighten the swarm most.',
+  newspaper: 'Slow and short. Hits hard, and hits everything close together.',
+  jar: 'Wasps with a sweet tooth fly in. Holds 4, then tap it to empty.',
+  candle: 'Does no harm, but wasps would rather go round it.',
+};
+const AIMS: readonly (readonly [Aim, string])[] = [
+  ['nearest', 'Nearest'],
+  ['strongest', 'Strongest'],
+  ['carrier', 'Has cake'],
+];
+const PLURAL: Readonly<Record<WaspKind, readonly [string, string]>> = {
+  worker: ['worker', 'workers'],
+  scout: ['scout', 'scouts'],
+};
+
+export interface Actions {
+  readonly pick: (item: ItemKind) => void;
+  readonly dragStart: (item: ItemKind) => void;
+  readonly dragMove: (x: number, y: number) => void;
+  readonly dragEnd: (cancelled: boolean) => void;
+  readonly confirm: () => void;
+  readonly cancel: () => void;
+  readonly wave: () => void;
+  readonly speed: () => void;
+  readonly toggle: (which: 'danger' | 'smell') => void;
+  readonly aim: (aim: Aim) => void;
+  readonly move: () => void;
+  readonly sell: () => void;
+  readonly empty: () => void;
+  readonly pause: () => void;
+}
+
+/** What the strip above the shop is about. */
+export type Topic =
+  | { readonly on: 'wave' }
+  | { readonly on: 'choose'; readonly item: ItemKind; readonly moving: boolean }
+  | { readonly on: 'confirm'; readonly item: ItemKind; readonly moving: boolean; readonly turned: boolean }
+  | { readonly on: 'placed'; readonly spot: number };
+
+/** The bar at the top, and the strip and shop at the bottom. */
+export class Ui {
+  readonly bar: HTMLElement;
+  readonly dock: HTMLElement;
+  private readonly cake: HTMLElement[] = [];
+  private readonly slices: HTMLElement;
+  private readonly crumbs: HTMLElement;
+  private readonly strip: HTMLElement;
+  private readonly shop = new Map<ItemKind, HTMLButtonElement>();
+  private readonly hint: HTMLElement;
+  private hintUntil = 0;
+  private drawn = '';
+
+  constructor(
+    root: HTMLElement,
+    items: readonly ItemKind[],
+    private readonly act: Actions,
+  ) {
+    this.bar = element('header', 'bar', root);
+    this.slices = element('div', 'slices', this.bar);
+    this.slices.setAttribute('role', 'img');
+    for (let i = 0; i < SLICES; i++) this.cake.push(element('i', '', this.slices));
+    this.crumbs = element('div', 'crumbs', this.bar);
+    const pause = element('button', 'menu', this.bar);
+    pause.setAttribute('aria-label', 'Pause');
+    pause.addEventListener('click', act.pause);
+    this.hint = element('div', 'hint off', root);
+    this.hint.setAttribute('role', 'status');
+    this.dock = element('footer', 'dock', root);
+    this.strip = element('div', 'strip', this.dock);
+    const shop = element('div', 'shop', this.dock);
+    for (const item of items) this.shop.set(item, this.shopButton(shop, item));
+  }
+
+  private shopButton(parent: HTMLElement, item: ItemKind): HTMLButtonElement {
+    const b = element('button', 'item', parent);
+    const { name, price } = ITEMS[item];
+    b.innerHTML = ICONS[item];
+    element('span', '', b, name);
+    element('b', '', b, String(price));
+    b.setAttribute('aria-label', `${name}, ${price} crumbs`);
+    let from: { x: number; y: number } | null = null;
+    let dragging = false;
+    b.addEventListener('pointerdown', (e) => {
+      if (b.getAttribute('aria-disabled') === 'true') return;
+      from = { x: e.clientX, y: e.clientY };
+      dragging = false;
+      b.setPointerCapture(e.pointerId);
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (!from) return;
+      if (!dragging && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 14) {
+        dragging = true;
+        this.act.dragStart(item);
+      }
+      if (dragging) this.act.dragMove(e.clientX, e.clientY);
+    });
+    const end = (cancelled: boolean) => () => {
+      if (dragging) this.act.dragEnd(cancelled);
+      from = null;
+    };
+    b.addEventListener('pointerup', end(false));
+    b.addEventListener('pointercancel', end(true));
+    b.addEventListener('click', () => {
+      // A drag ends in a click too.
+      if (!dragging) this.act.pick(item);
+      dragging = false;
+    });
+    return b;
+  }
+
+  say(text: string, seconds: number): void {
+    this.hint.textContent = text;
+    this.hint.classList.remove('off');
+    this.hintUntil = performance.now() + seconds * 1000;
+  }
+
+  quiet(): void {
+    this.hintUntil = 0;
+  }
+
+  update(now: number, sim: Sim, topic: Topic, fast: boolean, looks: { danger: boolean; smell: boolean }): void {
+    if (now > this.hintUntil) this.hint.classList.add('off');
+    const it = topic.on === 'placed' ? sim.placed.get(topic.spot) : undefined;
+    // Only touch the page when something on it has changed.
+    const key = JSON.stringify([
+      sim.slices.map((s) => s.is),
+      sim.crumbs,
+      sim.phase,
+      sim.wave,
+      topic,
+      fast,
+      looks,
+      it?.aim,
+      it?.held,
+      it?.kills,
+    ]);
+    if (key === this.drawn) return;
+    this.drawn = key;
+    const order = { cake: 0, carried: 1, dropped: 2, stolen: 3 } as const;
+    const states = sim.slices.map((s) => s.is).sort((a, b) => order[a] - order[b]);
+    states.forEach((s, i) => {
+      this.cake[i].className = s;
+    });
+    this.slices.setAttribute('aria-label', `${sim.count('cake')} slices on the cake, ${sim.count('stolen')} stolen`);
+    this.crumbs.textContent = String(sim.crumbs);
+    this.crumbs.setAttribute('aria-label', `${sim.crumbs} crumbs`);
+    for (const [item, b] of this.shop) {
+      b.setAttribute('aria-disabled', String(sim.crumbs < ITEMS[item].price));
+      b.classList.toggle('on', (topic.on === 'choose' || topic.on === 'confirm') && topic.item === item);
+    }
+    this.fill(sim, topic, fast, looks);
+  }
+
+  private button(text: string, act: () => void, name = ''): HTMLButtonElement {
+    const b = element('button', name, this.strip, text);
+    b.addEventListener('click', act);
+    return b;
+  }
+
+  private words(title: string, text: string): void {
+    const box = element('div', 'words', this.strip);
+    element('b', '', box, title);
+    element('span', '', box, text);
+  }
+
+  private fill(sim: Sim, topic: Topic, fast: boolean, looks: { danger: boolean; smell: boolean }): void {
+    const { act } = this;
+    this.strip.textContent = '';
+    if (topic.on === 'choose') {
+      this.words(
+        topic.moving ? 'Move it where?' : ITEMS[topic.item].name,
+        topic.moving ? 'Tap a white square.' : `${ABOUT[topic.item]} Tap a white square.`,
+      );
+      this.button('Cancel', act.cancel);
+      return;
+    }
+    if (topic.on === 'confirm') {
+      const effect =
+        topic.item === 'candle' || topic.item === 'jar'
+          ? topic.turned
+            ? 'This changes their route.'
+            : 'Their route stays the same.'
+          : 'Blue is what it can hit. Tap the square again to place.';
+      this.words(ITEMS[topic.item].name, effect);
+      this.button('Cancel', act.cancel);
+      this.button(topic.moving ? 'Move' : 'Place', act.confirm, 'main');
+      return;
+    }
+    if (topic.on === 'placed') {
+      const it = sim.placed.get(topic.spot);
+      if (!it) return;
+      const building = sim.phase === 'build';
+      const did = `${it.kills} ${it.kind === 'jar' ? 'caught' : it.kills === 1 ? 'kill' : 'kills'}`;
+      if (isGun(it.kind)) {
+        const group = element('div', 'aims', this.strip);
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', 'Shoot first');
+        for (const [aim, name] of AIMS) {
+          const b = element('button', it.aim === aim ? 'on' : '', group, name);
+          b.setAttribute('aria-pressed', String(it.aim === aim));
+          b.addEventListener('click', () => act.aim(aim));
+        }
+      } else
+        this.words(
+          ITEMS[it.kind].name,
+          it.kind === 'candle' ? 'Wasps go round it.' : `${did}${it.kind === 'jar' ? `, ${it.held} of 4 inside` : ''}`,
+        );
+      if (it.held > 0) this.button('Empty', act.empty, 'main');
+      if (building) {
+        this.button('Move', act.move);
+        this.button(`Sell ${ITEMS[it.kind].price}`, act.sell);
+      }
+      this.button('Done', act.cancel);
+      return;
+    }
+    for (const which of ['danger', 'smell'] as const) {
+      const b = this.button(which === 'danger' ? 'Danger' : 'Smell', () => act.toggle(which), `look ${which}`);
+      b.setAttribute('aria-pressed', String(looks[which]));
+    }
+    const wave = sim.level.waves[Math.min(sim.phase === 'build' ? sim.wave : sim.wave - 1, sim.level.waves.length - 1)];
+    const counts = new Map<WaspKind, number>();
+    for (const g of wave) counts.set(g.wasp, (counts.get(g.wasp) ?? 0) + g.count);
+    const list = [...counts].map(([k, n]) => `${n} ${PLURAL[k][n === 1 ? 0 : 1]}`).join(', ');
+    const n = sim.phase === 'build' ? sim.wave + 1 : sim.wave;
+    this.words(`Wave ${n} of ${sim.level.waves.length}`, list);
+    if (sim.phase === 'build') this.button('Start', act.wave, 'main');
+    else {
+      const b = this.button(fast ? '2x' : '1x', act.speed, fast ? 'main' : '');
+      b.setAttribute('aria-label', fast ? 'Double speed: on' : 'Double speed: off');
+    }
+  }
+}
+
+export interface Option {
+  readonly text: () => string;
+  readonly act: () => void;
+}
+
+/** The one panel that covers the game: the welcome, the pause menu and the results. */
+export class Panel {
+  private readonly root: HTMLElement;
+  private readonly card: HTMLElement;
+
+  constructor(parent: HTMLElement) {
+    this.root = element('div', 'cover', parent);
+    this.root.hidden = true;
+    this.card = element('div', 'card', this.root);
+    this.card.setAttribute('role', 'dialog');
+    this.card.setAttribute('aria-modal', 'true');
+  }
+
+  get open(): boolean {
+    return !this.root.hidden;
+  }
+
+  close(): void {
+    this.root.hidden = true;
+  }
+
+  /** The first option is the main one. Labels are read again after each tap. */
+  show(title: string, lines: readonly string[], options: readonly Option[]): void {
+    this.card.textContent = '';
+    this.card.setAttribute('aria-label', title);
+    element('h1', '', this.card, title);
+    for (const line of lines) element('p', '', this.card, line);
+    const buttons = options.map(({ text, act }, i) => {
+      const b = element('button', i === 0 ? 'main' : '', this.card, text());
+      b.addEventListener('click', () => {
+        act();
+        buttons.forEach((o, k) => {
+          o.textContent = options[k].text();
+        });
+      });
+      return b;
+    });
+    this.card.append(siteLinks());
+    this.root.hidden = false;
+    buttons[0]?.focus({ preventScroll: true });
+  }
+}
