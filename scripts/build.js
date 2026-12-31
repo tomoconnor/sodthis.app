@@ -21,6 +21,7 @@ cpSync(`${root}site/dist`, dist, { recursive: true });
 for (const { slug } of games) cpSync(`${root}games/${slug}/dist`, `${dist}/${slug}`, { recursive: true });
 cpSync(`${root}LICENSE`, `${dist}/LICENSE.txt`);
 writeFileSync(`${dist}/THIRD-PARTY-NOTICES.txt`, notices());
+writeFileSync(`${dist}/_headers`, headers());
 
 /** The licence of every package that ends up in a built game. */
 function notices() {
@@ -43,4 +44,24 @@ function notices() {
     .filter(Boolean)
     .map(({ pkg, text }) => `${pkg.name} ${pkg.version}\n\n${text.trim()}\n`);
   return `Sod This includes the following third-party software.\n\n${parts.join('\n----\n\n')}`;
+}
+
+/** Cloudflare Pages reads this file; other hosts ignore it. A rule may hold only one *, so each game needs its own. */
+function headers() {
+  // Everything the pages use is in dist/, so let the browser refuse anything else.
+  const policy = [
+    "default-src 'self'",
+    "img-src 'self' data: blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+  const all = `/*\n  Content-Security-Policy: ${policy}\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n`;
+  // Vite puts a hash of the contents in these names, so they never change.
+  const forever = ['', ...games.map((g) => `/${g.slug}`)].map(
+    (at) => `${at}/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`,
+  );
+  return [all, ...forever].join('\n');
 }

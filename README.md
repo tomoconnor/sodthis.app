@@ -28,16 +28,26 @@ The tests take two to three minutes, nearly all of it Hedge Fund's bots. For one
 
 `dist/` is a static site: the homepage at `/` and each game at `/<slug>/`. It has to be served from the root of a domain.
 
+## Putting it online
+
+Nothing is deployed yet. `dist/` is ready for Cloudflare Pages, including its `404.html` and `_headers`; no server code or settings are needed. There are two ways, and **a project made the second way cannot be switched to the first**:
+
+- **From GitHub**, so that every push to `main` goes live. Build command `npm run build`, output directory `dist`. `.node-version` sets the Node version. Cloudflare does not run the tests, so let CI pass first.
+- **By hand.** Run `npm run check`, then `npx wrangler pages deploy dist`, or drag `dist/` on to the dashboard.
+
+Leave Cloudflare's Web Analytics off. The site promises no tracking, and the headers block its script anyway.
+
 ## Layout
 
-| Folder              | What is in it                              |
-| ------------------- | ------------------------------------------ |
-| `games/<slug>`      | One game each, with its own README or plan |
-| `packages/sim-core` | Seeded random numbers and state hashing    |
-| `packages/save`     | Saved progress in `localStorage`           |
-| `packages/links`    | The home and source links every game shows |
-| `site`              | The homepage, built from `site/games.json` |
-| `scripts`           | Build, preview and dev commands            |
+| Folder              | What is in it                                         |
+| ------------------- | ----------------------------------------------------- |
+| `games/<slug>`      | One game each, with its own README or plan            |
+| `packages/sim-core` | Seeded random numbers and state hashing               |
+| `packages/save`     | Saved progress in `localStorage`                      |
+| `packages/links`    | The home and source links every game shows            |
+| `packages/loader`   | The loading screen and page details every game shares |
+| `site`              | The homepage, built from `site/games.json`            |
+| `scripts`           | Build, preview and dev commands                       |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to change something or add a game.
 

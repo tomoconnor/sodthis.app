@@ -24,6 +24,7 @@ Run `npm run check`. It must pass. `npm run format` fixes most lint complaints.
 2. Use `gameConfig('<slug>')` from `vite.shared.ts`, and extend `tsconfig.base.json`.
 3. Title the page `<Game> | Sod This`, and show `siteLinks()` from `@sodthis/links`.
 4. Save with `SaveSlot` from `@sodthis/save`, which uses the key `sodthis:<slug>:save`.
-5. Add it to `site/games.json`, with an icon in `site/icons/<slug>.svg`. The site's tests check most of this.
+5. Start it from `src/boot.ts`, as the others do, so that it gets the loading screen.
+6. Add it to `site/games.json`, with an icon in `site/icons/<slug>.svg`. In `site/public/` it needs `pictures/<slug>.webp` (900 x 600), `share/<slug>.jpg` (1200 x 630) and `icons/<slug>.png` (180 x 180). Use real pictures of the game. The site's tests check most of this.
 
 By contributing, you agree to license your work under AGPL-3.0-only.

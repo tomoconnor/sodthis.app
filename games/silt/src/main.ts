@@ -1,3 +1,4 @@
+import './style.css';
 import { siteLinks } from '@sodthis/links';
 import { Sound } from './audio/sound';
 import { vibrate } from './audio/vibrate';

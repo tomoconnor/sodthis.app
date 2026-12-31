@@ -1,30 +1,42 @@
 [
   {
-    "slug": "silt",
-    "title": "Silt",
-    "blurb": "Slide each block under sand of its own colour. Fill it and it pops. Forty levels, from gentle to insane.",
-    "paper": "#ece5d8",
-    "ink": "#3a332c"
+    "slug": "bulldosh",
+    "title": "Bulldosh",
+    "blurb": "Drive a bulldozer, shove gems into a pit and spend the money on a bigger blade or the next bit of quarry.",
+    "loading": "Filling the quarry…",
+    "picture": "A bulldozer pushing a heap of blue gems across a quarry",
+    "paper": "#26343f",
+    "ink": "#fff6e6",
+    "accent": "#ffc94d"
   },
   {
     "slug": "hedge-fund",
     "title": "Hedge Fund",
     "blurb": "Multiply your bankers through the gates, cut the hedges and stop the gnomes. Thirty levels and an endless mode.",
+    "loading": "Waking the gnomes…",
+    "picture": "Tiny blue bankers streaming past hedges and multiplying gates",
     "paper": "#23402f",
-    "ink": "#ffffff"
+    "ink": "#ffffff",
+    "accent": "#7fd069"
   },
   {
     "slug": "hose-job",
     "title": "Hose Job",
     "blurb": "Something is on fire and the water is locked in a tank. Bounce rubber balls into the right door. Ten levels.",
+    "loading": "Finding the hose…",
+    "picture": "A cannon bouncing balls at the wall round a burning birthday cake",
     "paper": "#1b2238",
-    "ink": "#f4efe0"
+    "ink": "#f4efe0",
+    "accent": "#35b6cc"
   },
   {
-    "slug": "bulldosh",
-    "title": "Bulldosh",
-    "blurb": "Drive a bulldozer, shove gems into a pit and spend the money on a bigger blade or the next bit of quarry.",
-    "paper": "#26343f",
-    "ink": "#fff6e6"
+    "slug": "silt",
+    "title": "Silt",
+    "blurb": "Slide each block under sand of its own colour. Fill it and it pops. Forty levels, from gentle to insane.",
+    "loading": "Pouring the sand…",
+    "picture": "Coloured sand pouring into a block of the same colour",
+    "paper": "#ece5d8",
+    "ink": "#3a332c",
+    "accent": "#c9532f"
   }
 ]

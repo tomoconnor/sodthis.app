@@ -1,0 +1,17 @@
+{
+  "name": "Sod This",
+  "short_name": "Sod This",
+  "description": "The games from the ads, except you can actually play them.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f1e4",
+  "theme_color": "#f6f1e4",
+  "icons": [
+    { "src": "/icons/sodthis.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icons/sodthis.png", "type": "image/png", "sizes": "180x180" },
+    { "src": "/icons/sodthis-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icons/sodthis-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
