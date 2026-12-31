@@ -1,0 +1,30 @@
+[
+  {
+    "slug": "silt",
+    "title": "Silt",
+    "blurb": "Slide each block under sand of its own colour. Fill it and it pops. Forty levels, from gentle to insane.",
+    "paper": "#ece5d8",
+    "ink": "#3a332c"
+  },
+  {
+    "slug": "hedge-fund",
+    "title": "Hedge Fund",
+    "blurb": "Multiply your bankers through the gates, cut the hedges and stop the gnomes. Thirty levels and an endless mode.",
+    "paper": "#23402f",
+    "ink": "#ffffff"
+  },
+  {
+    "slug": "hose-job",
+    "title": "Hose Job",
+    "blurb": "Something is on fire and the water is locked in a tank. Bounce rubber balls into the right door. Ten levels.",
+    "paper": "#1b2238",
+    "ink": "#f4efe0"
+  },
+  {
+    "slug": "bulldosh",
+    "title": "Bulldosh",
+    "blurb": "Drive a bulldozer, shove gems into a pit and spend the money on a bigger blade. Early days: one area so far.",
+    "paper": "#26343f",
+    "ink": "#fff6e6"
+  }
+]
