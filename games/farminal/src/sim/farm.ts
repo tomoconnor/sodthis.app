@@ -1653,7 +1653,7 @@ export class Farm {
         count: whole(p.count, 0, animal < 0 ? 0 : ANIMAL[ANIMALS[animal]].fits),
       };
     });
-    if (farm.tile.filter((t) => t === T.factory || t === T.paddock).length !== covered) throw new Error('Bad save');
+    if (farm.tile.filter((t) => t === T.factory || t === T.paddock || t === T.depot).length !== covered) throw new Error('Bad save');
     farm.orders = s.orders.map((o) => ({
       good: whole(o.good, 0, GOODS.length - 1),
       count: whole(o.count, 1, 1000),
