@@ -55,18 +55,38 @@ export class Sounds {
     const data = this.hiss.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
-    const drops = ctx.createBufferSource();
-    drops.buffer = this.hiss;
-    drops.loop = true;
-    const soft = ctx.createBiquadFilter();
-    soft.type = 'lowpass';
-    soft.frequency.value = 1900;
     this.rain = ctx.createGain();
     this.rain.gain.value = 0;
-    drops.connect(soft).connect(this.rain).connect(this.out);
-    drops.start();
+    this.rain.connect(this.out);
+    // Two long loops, a low wash and a lighter patter, each swelling at its own pace. Their lengths
+    // only line up again after about 13 minutes, which hides the repeats.
+    this.shower(ctx, 7.1, 1300, 0.8, 0.043);
+    this.shower(ctx, 11.3, 3200, 0.45, 0.071);
     this.falling = false;
     this.ctx = ctx;
+  }
+
+  /** One layer of rain: `seconds` of noise, softened above `tone`, swelling `pace` times a second. */
+  private shower(ctx: AudioContext, seconds: number, tone: number, volume: number, pace: number): void {
+    const noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    const soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = tone;
+    const level = ctx.createGain();
+    level.gain.value = volume;
+    const swell = ctx.createOscillator();
+    swell.frequency.value = pace;
+    const depth = ctx.createGain();
+    depth.gain.value = volume * 0.25;
+    swell.connect(depth).connect(level.gain);
+    source.connect(soft).connect(level).connect(this.rain);
+    source.start();
+    swell.start();
   }
 
   setMuted(muted: boolean): void {
