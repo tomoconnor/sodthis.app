@@ -143,9 +143,10 @@ export class SpaceUi {
       return `${strays === 1 ? '1 star has' : `${strays} stars have`} gone astray. Tap ${strays === 1 ? 'it to bring it' : 'one to bring it'} back.`;
     const touch = space.touch();
     const out = space.state.filter((s, i) => s === FARM && !touch[i] && space.sorry[i] === 0).length;
-    if (space.spare > 0 && (out > 0 || space.count > 7))
+    if (out > 0)
+      return `${out === 1 ? '1 farm has' : `${out} farms have`} no signal. Tap ${out === 1 ? 'it' : 'one'} to see how to fix it.`;
+    if (space.spare > 0 && space.count > 7)
       return `You have ${space.spare === 1 ? 'a warp gate' : `${space.spare} warp gates`}. Tap a farm to put one up.`;
-    if (out > 0) return `${out === 1 ? '1 farm is' : `${out} farms are`} out of touch, and will turn.`;
     if (space.flights.length === 0 && !space.alone) {
       const near = STARS.some((_, i) => !space.refusal({ act: 'send', star: i }));
       return near
@@ -177,67 +178,90 @@ export class SpaceUi {
     const prey = space.prey(i);
     const gate = space.gateOf(i);
     const make = Number(space.makes(i).toFixed(1));
+    const gain = space.relayGain(i);
     const could = space.spare > 0 && gate === null && space.count > 1;
     let about: string;
     if (space.whole) about = 'Farm.';
     else if (farm) {
       const left = space.turns - space.doubt[i];
+      const fixes = space.relaysFor(i).length;
+      const how =
+        space.checks[i] && !touch
+          ? 'This relay has no signal to pass on.'
+          : fixes > 0
+            ? 'Make one of the ringed farms a relay.'
+            : space.spare > 0
+              ? 'It needs a warp gate to a green farm.'
+              : 'It needs a warp gate, or a chain of farms back to home.';
+      const settling = space.age[i] < RIPE;
+      const job = space.checks[i]
+        ? settling
+          ? `Relay, ready in ${years(RIPE - space.age[i])}.`
+          : 'Relay. Passes the signal on, and makes no probes.'
+        : settling
+          ? `Getting started: ${years(RIPE - space.age[i])}.`
+          : `Makes ${make} a year.`;
       about =
         i === HOME_STAR
-          ? `Every copy is checked against this. Makes ${make} a year.`
-          : space.age[i] < RIPE
-            ? `Getting started: ${years(RIPE - space.age[i])}.${touch ? '' : ' Out of touch.'}`
-            : `${space.checks[i] ? 'Checks copies, so farms near it stay in touch.' : `Makes ${make} a year.`} ${
-                space.sorry[i] > 0
-                  ? `Very sorry, for ${years(space.sorry[i])}.`
-                  : touch
-                    ? 'In touch.'
-                    : `Out of touch: turns in ${years(left)}.`
-              }`;
+          ? `Home. The signal comes from here. Makes ${make} a year.`
+          : space.sorry[i] > 0
+            ? `${job} Very sorry, so safe for ${years(space.sorry[i])}.`
+            : touch
+              ? `${job} Has signal.`
+              : `No signal: goes astray in ${years(left)}. ${how}`;
     } else if (state === STRAY)
       about =
         prey === null
           ? 'Gone astray. It has nothing left to take.'
           : `Gone astray. Takes ${STARS[prey].name} in ${years(ATTACKS - space.wrath[i])}.`;
-    else about = `${KINDS[kind].about} ${touch ? 'It would be in touch.' : 'It would be out of touch.'}`;
+    else about = `${KINDS[kind].about} ${touch ? 'It would have signal.' : 'It would have no signal.'}`;
     if (going) about = `A probe gets there in ${years(going.left)}.`;
     else if (!farm && from === null) about = 'Too far away for now.';
-    this.put('block', [i, state, about, no, cost, gate, could, space.checks[i], this.linking].join(), () => {
-      this.block.replaceChildren();
-      const head = element('div', 'head', this.block);
-      const words = element('div', 'words', head);
-      element('b', '', words, `${name}${i === HOME_STAR ? '' : `, ${KINDS[kind].name.toLowerCase()}`}`);
-      element('span', '', words, about);
-      if (space.whole) return;
-      if (!farm && !going && from !== null) {
-        const send = button(
-          'main',
-          head,
-          () => this.act.space({ act: 'send', star: i }),
-          `${state === STRAY ? 'Bring back' : 'Send'}: ${cost}`,
-        );
-        send.disabled = no !== null;
-      }
-      if (!farm || i < 0) return;
-      const row = element('div', 'uses two', this.block);
-      if (i !== HOME_STAR)
-        button(
-          'use',
-          row,
-          () => this.act.space({ act: 'check', star: i }),
-          space.checks[i] ? 'Make probes' : 'Check copies',
-        );
-      if (gate !== null) button('use', row, () => this.act.space({ act: 'close', star: i }), 'Take the gate down');
-      else if (could)
-        button(
-          `use${this.linking === i ? ' on' : ''}`,
-          row,
-          () => {
-            this.linking = this.linking === i ? null : i;
-          },
-          this.linking === i ? 'Never mind' : 'Put up a gate',
-        );
-    });
+    this.put(
+      'block',
+      [i, state, about, no, cost, gate, could, gain, touch, space.checks[i], this.linking].join(),
+      () => {
+        this.block.replaceChildren();
+        const head = element('div', 'head', this.block);
+        const words = element('div', 'words', head);
+        element('b', '', words, `${name}${i === HOME_STAR ? '' : `, ${KINDS[kind].name.toLowerCase()}`}`);
+        element('span', '', words, about);
+        if (space.whole) return;
+        if (!farm && !going && from !== null) {
+          const send = button(
+            'main',
+            head,
+            () => this.act.space({ act: 'send', star: i }),
+            `${state === STRAY ? 'Bring back' : 'Send'}: ${cost}`,
+          );
+          send.disabled = no !== null;
+        }
+        if (!farm || i < 0) return;
+        const row = element('div', 'uses two', this.block);
+        // With no signal there is nothing to pass on.
+        if (i !== HOME_STAR && (touch || space.checks[i]))
+          button(
+            'use',
+            row,
+            () => this.act.space({ act: 'check', star: i }),
+            space.checks[i]
+              ? 'Back to making probes'
+              : gain > 0
+                ? `Make it a relay: +${gain} signal`
+                : 'Make it a relay',
+          );
+        if (gate !== null) button('use', row, () => this.act.space({ act: 'close', star: i }), 'Remove warp gate');
+        else if (could)
+          button(
+            `use${this.linking === i ? ' on' : ''}`,
+            row,
+            () => {
+              this.linking = this.linking === i ? null : i;
+            },
+            this.linking === i ? 'Never mind' : 'Start a warp gate',
+          );
+      },
+    );
   }
 
   private ask(space: Space): void {
@@ -254,6 +278,45 @@ export class SpaceUi {
       element('b', '', words, o.name);
       element('span', '', words, o.about);
     });
+  }
+  /** What everything on the map means. */
+  key(): void {
+    const card = this.ui.card('How the stars work', 'key');
+    for (const [mark, name, about] of [
+      [
+        'ok',
+        'Green ring: has signal',
+        'Home sends out a signal. It passes from farm to farm along the green lines, but fades with distance.',
+      ],
+      ['no', 'Orange ring: no signal', 'Too far from home. It goes astray when the number runs out.'],
+      [
+        'relay',
+        'White tick: relay',
+        'Passes the signal on at full strength, but makes no probes. It needs signal itself.',
+      ],
+      [
+        'gate',
+        'Purple line: warp gate',
+        'Joins two farms, however far apart. The signal goes through, and so do strays.',
+      ],
+      [
+        'stray',
+        'Pink spikes: gone astray',
+        'Takes a neighbour each time its number runs out. Send a probe to bring it back.',
+      ],
+    ]) {
+      const row = element('div', 'row-key', card);
+      element(
+        'span',
+        `mark ${mark}`,
+        row,
+        mark === 'relay' ? '\u2713' : mark === 'no' ? '6' : mark === 'stray' ? '8' : '',
+      );
+      const words = element('div', 'words', row);
+      element('b', '', words, name);
+      element('span', '', words, about);
+    }
+    button('main', card, () => this.ui.close(), 'Got it');
   }
   askAgain(): void {
     this.asked = -1;

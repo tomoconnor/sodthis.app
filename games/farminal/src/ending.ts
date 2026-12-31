@@ -140,7 +140,7 @@ export class Ending {
       page('With thanks to', [
         ['The hens', 'All of them'],
         ['Gran', 'For the seeds'],
-        ['The copies', 'Mostly'],
+        ['The other farms', 'Mostly'],
         ['You', 'For stopping'],
       ]),
       this.lastPage(

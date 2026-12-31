@@ -1179,3 +1179,47 @@ div.item {
     opacity: 0;
   }
 }
+
+.row-key {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.row-key .words {
+  display: grid;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.row-key .words b {
+  font-size: 15px;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #a8ea90;
+  border-radius: 50%;
+  background: #6fa544;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.mark.no {
+  border-color: #ffb04d;
+  background: #b8650f;
+}
+.mark.relay {
+  border-color: #fff;
+}
+.mark.gate {
+  height: 0;
+  border: 0;
+  border-top: 4px dashed #d9c2ff;
+  border-radius: 0;
+}
+.mark.stray {
+  border: 3px dotted #e0457b;
+  background: #8c1f49;
+}

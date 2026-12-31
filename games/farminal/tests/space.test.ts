@@ -135,6 +135,17 @@ describe('keeping in touch', () => {
     });
     expect(helped).toBe(true);
   });
+  it('says which farms would help as relays, and changes nothing by asking', () => {
+    const { space, out } = spread();
+    const before = hash(space);
+    const relays = space.relaysFor(out);
+    expect(relays.length).toBeGreaterThan(0);
+    expect(space.relayGain(relays[0])).toBeGreaterThan(0);
+    expect(hash(space)).toBe(before);
+    ok(space, { act: 'check', star: relays[0] });
+    years(space, RIPE);
+    expect(space.touch()[out]).toBe(true);
+  });
   it('is lost beyond a farm that goes', () => {
     const { space } = spread();
     const before = space.touch().filter(Boolean).length;

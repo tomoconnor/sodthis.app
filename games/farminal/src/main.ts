@@ -87,7 +87,7 @@ function start(root: HTMLElement): void {
 
   /** Kept from one farm to the next, and what the stars explain once. */
   const SEEN = ['seen world', 'seen stars'];
-  const SPACE_TOLD = ['stars', 'doubt', 'stray', 'gate', 'alone'];
+  const SPACE_TOLD = ['stars', 'signal', 'stray', 'gate', 'alone'];
   const told = (what: string): boolean => settings.told.includes(what);
   /** Says something once, the first time it matters. */
   const teach = (what: string, text: string, seconds = 9): boolean => {
@@ -241,6 +241,7 @@ function start(root: HTMLElement): void {
             },
           ]
         : []),
+      ...(view.inSpace ? [{ text: () => 'How the stars work', act: () => spaceUi.key() }] : []),
       { text: () => 'Carry on', act: () => ui.close() },
       ...(away()
         ? []
@@ -1094,18 +1095,25 @@ function start(root: HTMLElement): void {
       sounds.space(n);
       const name = 'star' in n ? STARS[n.star].name : '';
       if (n.is === 'farm' && n.back) ui.say(`${name} is back. It says it is very sorry.`, 4);
-      if (n.is === 'doubt')
-        explain('doubt', 'Out of touch', [
-          'Copies are checked against home, along the lines between farms. This one is too far away, and in time it will go astray.',
-          'Turn a farm on the way over to checking copies, or put up a warp gate, and it will be in touch again.',
-        ]);
+      if (n.is === 'doubt') {
+        const fix = space.relaysFor(n.star).length > 0;
+        if (
+          explain('signal', `${name} has no signal`, [
+            'Home sends out a signal that keeps farms in line. It fades with distance, and this one is too far away. In time it will go astray.',
+            fix
+              ? 'To fix it, turn a farm nearer home into a relay, which passes the signal on. The ones that would work have a white ring.'
+              : 'To fix it, join it to a green farm with a warp gate, or farm the stars between here and home.',
+          ])
+        )
+          spaceUi.picked = n.star;
+      }
       if (n.is === 'stray' || n.is === 'slip') {
         vibrate([30, 50, 30]);
         const why =
           n.is === 'slip'
-            ? `${name} was the furthest from a check, and a bad copy got in.`
+            ? `${name} was at the faint end of the signal, and stopped listening.`
             : n.from === null
-              ? `${name} was out of touch for too long.`
+              ? `${name} had no signal for too long.`
               : `${STARS[n.from].name} has taken ${name}.`;
         if (
           !explain('stray', 'Gone astray', [
@@ -1119,7 +1127,7 @@ function start(root: HTMLElement): void {
         if (
           !explain('gate', 'A warp gate', [
             'It joins any two farms, however far apart, as if they were side by side.',
-            'Checks go through it. So do strays.',
+            'Use it to get the signal to stars that are too far for a relay. Tap a farm, then Start a warp gate, then tap the other end.',
           ])
         )
           ui.say('You have another warp gate.', 4);

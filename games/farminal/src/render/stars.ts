@@ -43,6 +43,8 @@ export class Stars {
   private ball: HTMLCanvasElement | null = null;
   /** The ball again, brighter, for when it is only a few pixels across. */
   private mini: HTMLCanvasElement | null = null;
+  /** Which farms have signal, worked out once a frame. */
+  private touch: boolean[] = [];
   private start = { x: 0, y: 0, r: 1 };
   private readonly glows: HTMLCanvasElement[] = [];
 
@@ -246,6 +248,7 @@ export class Stars {
 
   private links(c: Ctx, space: Space, spot: (i: number) => Spot, now: number, still: boolean): void {
     const touch = space.touch();
+    this.touch = touch;
     c.lineCap = 'round';
     for (const on of [false, true]) {
       c.beginPath();
@@ -318,8 +321,7 @@ export class Stars {
     const ripe = 0.55 + (0.45 * space.age[i]) / RIPE;
     c.drawImage(this.mini, p.x - r * ripe, p.y - r * ripe, 2 * r * ripe, 2 * r * ripe);
     if (!there) return;
-    const doubt = space.doubt[i];
-    this.ring(c, p, r + 2.5, doubt > 0 ? '#ffb04d' : '#a8ea90', 1.8);
+    this.ring(c, p, r + 2.5, this.touch[i] ? '#a8ea90' : '#ffb04d', 1.8);
     if (space.checks[i]) {
       this.ring(c, p, r + 6, '#ffffff', 1.8);
       c.strokeStyle = '#ffffff';
@@ -397,13 +399,18 @@ export class Stars {
       c.fill();
     }
     const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(now * 4);
-    if (linking !== null)
-      for (let i = 0; i < STARS.length; i++)
-        if (!space.refusal({ act: 'gate', from: linking, to: i })) {
-          c.globalAlpha = 0.4 + 0.5 * pulse;
-          this.ring(c, spot(i), SIZE[STARS[i].kind] * scale + 8, '#d9c2ff', 2);
-          c.globalAlpha = 1;
-        }
+    const call = (stars: readonly number[], colour: string): void => {
+      c.globalAlpha = 0.45 + 0.5 * pulse;
+      for (const i of stars) this.ring(c, spot(i), SIZE[STARS[i].kind] * scale + 9, colour, 2.6);
+      c.globalAlpha = 1;
+    };
+    if (linking !== null) {
+      // Those that would bring signal to more farms, if there are any.
+      const ends = STARS.map((_, i) => i).filter((i) => !space.refusal({ act: 'gate', from: linking, to: i }));
+      const had = touch.filter(Boolean).length;
+      const good = ends.filter((i) => space.touch(-1, [linking, i]).filter(Boolean).length > had);
+      call(good.length > 0 ? good : ends, '#d9c2ff');
+    } else if (picked !== null) call(space.relaysFor(picked), '#ffffff');
     if (picked !== null) {
       const from = space.state[picked] === FARM ? null : space.from(picked);
       const p = spot(picked);

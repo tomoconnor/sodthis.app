@@ -111,10 +111,10 @@ export interface SpaceChoice {
 export const SPACE_CHOICES: readonly SpaceChoice[] = [
   {
     at: 7,
-    title: 'The copies want names',
+    title: 'The farms want names',
     options: [
       { name: 'Let them choose', about: 'Farms make a third more probes.' },
-      { name: 'Give them numbers', about: 'Farms out of touch take twice as long to turn.' },
+      { name: 'Give them numbers', about: 'Farms with no signal last twice as long before they go astray.' },
     ],
   },
   {
@@ -122,14 +122,14 @@ export const SPACE_CHOICES: readonly SpaceChoice[] = [
     title: 'They have stopped asking',
     options: [
       { name: 'Good', about: 'Every probe costs a quarter less.' },
-      { name: 'Ask them to ask', about: 'Checks reach half as far again.' },
+      { name: 'Ask them to ask', about: 'The signal reaches half as far again.' },
     ],
   },
   {
     at: 25,
     title: 'They have found a quicker way',
     options: [
-      { name: 'Use it', about: 'Farms make twice as many probes, but turn twice as fast.' },
+      { name: 'Use it', about: 'Farms make twice as many probes, but go astray twice as fast.' },
       { name: 'Read it first', about: 'Strays cost half as much to bring back.' },
     ],
   },
@@ -297,6 +297,32 @@ export class Space {
     return this.far(also, gate).map((d) => d <= signal);
   }
 
+  /** How many more farms would have signal with this one as a relay, once it is running. */
+  relayGain(star: number): number {
+    if (star === HOME_STAR || this.state[star] !== FARM || this.checks[star]) return 0;
+    const before = this.touch();
+    if (!before[star]) return 0;
+    return this.asRelay(star).filter((on, i) => on && !before[i]).length;
+  }
+  /** Farms that would give this one signal, as relays. */
+  relaysFor(star: number): number[] {
+    const touch = this.touch();
+    if (this.state[star] !== FARM || touch[star]) return [];
+    return STARS.map((_, i) => i).filter(
+      (i) => i !== HOME_STAR && touch[i] && this.state[i] === FARM && !this.checks[i] && this.asRelay(i)[star],
+    );
+  }
+  /** Who would have signal if a farm were a relay. Nothing is changed. */
+  private asRelay(star: number): boolean[] {
+    const [check, age] = [this.checks[star], this.age[star]];
+    this.checks[star] = 1;
+    this.age[star] = RIPE;
+    const touch = this.touch();
+    this.checks[star] = check;
+    this.age[star] = age;
+    return touch;
+  }
+
   /** The nearest farm a probe could go from. */
   from(star: number): number | null {
     return IN_SHOT[star].find((i) => this.state[i] === FARM) ?? null;
@@ -343,7 +369,7 @@ export class Space {
     if (!STARS[a.star]) return 'There is nothing there.';
     if (a.act === 'close') return this.gateOf(a.star) === null ? 'There is no gate there.' : null;
     if (a.act === 'check') {
-      if (a.star === HOME_STAR) return 'Home checks everything already.';
+      if (a.star === HOME_STAR) return 'The signal comes from home already.';
       return this.state[a.star] === FARM ? null : 'That is not a farm.';
     }
     if (this.state[a.star] === FARM) return 'That is farmed.';
