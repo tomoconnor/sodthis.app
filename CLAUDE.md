@@ -7,10 +7,12 @@ Monorepo for https://sodthis.app: playable versions of the games in mobile ads. 
 ```
 npm run dev <slug>                # silt, hedge-fund, hose-job, bulldosh, sting-operation or site
 npm run phone <slug>              # for a phone; often already running, so reuse it and do not stop it
-npm run check                     # lint, type check, tests, build: before every commit
+npm run check                     # lint, type check, tests, build: see below for when
 npm test -w @sodthis/<slug>       # one game
 npm run build && npm run preview  # the whole site, on port 4173
 ```
+
+Before a commit, run `npm run lint`, and the type check, tests and build of each workspace you changed. Run the full `npm run check` when `packages/`, dependencies or shared build config changed, and before merging to `main` or deploying (`npm run deploy` does it for you).
 
 Hedge Fund's tests use every core for about two minutes. Do not run other suites beside them: tests with time limits will fail.
 
