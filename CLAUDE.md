@@ -22,7 +22,7 @@ Hedge Fund's tests use every core for about two minutes. Do not run other suites
 - Names: packages `@sodthis/<slug>`, titles `<Game> | Sod This`, URLs `/<slug>/`, storage `sodthis:<slug>:<key>`.
 - `SaveSlot` copies a save from before the monorepo once. Never let it overwrite the new key.
 - Each game's page starts `src/boot.ts`, which loads `main.ts` behind the shared loading screen. Import CSS from `main.ts`, not the page, or the page stays white until it arrives. Titles, colours and loading text come from `site/games.json`.
-- `scripts/build.js` writes `_headers` with a strict security policy. Anything loaded from elsewhere, or an inline script, will fail on the live site but not in `npm run dev`.
+- `scripts/build.js` writes `_headers` with a strict security policy. Anything loaded from elsewhere, or an inline script, will fail on the live site but not in `npm run dev`. Never add long caching there: it also applies to 404s, and once broke games for good after a deploy.
 - Every page links to the homepage and the source code. No analytics, cookies, external fonts or third-party requests.
 - `reference/` holds screenshots of other people's ads. It is git-ignored: never commit it or copy from it.
 - Licence: AGPL-3.0-only, in every `package.json`. Check the licence of anything you add.

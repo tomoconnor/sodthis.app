@@ -46,7 +46,10 @@ function notices() {
   return `Sod This includes the following third-party software.\n\n${parts.join('\n----\n\n')}`;
 }
 
-/** Cloudflare reads this file; other hosts ignore it. A rule may hold only one *, so each game needs its own. */
+/**
+ * Cloudflare reads this file; other hosts ignore it. Do not add long caching for assets: these rules also apply to
+ * "not found" replies, so a script missing for a moment after a deploy would stay broken in that browser.
+ */
 function headers() {
   // Everything the pages use is in dist/, so let the browser refuse anything else.
   const policy = [
@@ -58,10 +61,5 @@ function headers() {
     "form-action 'none'",
     "frame-ancestors 'none'",
   ].join('; ');
-  const all = `/*\n  Content-Security-Policy: ${policy}\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n`;
-  // Vite puts a hash of the contents in these names, so they never change.
-  const forever = ['', ...games.map((g) => `/${g.slug}`)].map(
-    (at) => `${at}/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`,
-  );
-  return [all, ...forever].join('\n');
+  return `/*\n  Content-Security-Policy: ${policy}\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n`;
 }
