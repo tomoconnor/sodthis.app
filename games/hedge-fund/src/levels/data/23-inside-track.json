@@ -1,0 +1,25 @@
+{
+  "id": "inside-track",
+  "name": "Inside Track",
+  "hint": "The thin lane beside the wall is worth 9,801. Keep your aim tight against the right.",
+  "seed": 123,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 1800 },
+  "horde": { "size": 88000, "speed": 0.7, "frontY": 31 },
+  "rails": [
+    { "x": 6, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 12.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 6, "h": 4, "health": 30 },
+    { "x": 13, "y": 9, "w": 3, "h": 3, "health": 40 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 6, "multiplier": 50 },
+    { "x": 0, "y": 17, "w": 6, "multiplier": 20 },
+    { "x": 6.5, "y": 9.5, "w": 6, "multiplier": 50 },
+    { "x": 13, "y": 14, "w": 3, "multiplier": 99 },
+    { "x": 13, "y": 17, "w": 3, "multiplier": 99 }
+  ]
+}

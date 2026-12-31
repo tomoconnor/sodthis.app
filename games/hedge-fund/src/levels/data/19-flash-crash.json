@@ -1,0 +1,25 @@
+{
+  "id": "flash-crash",
+  "name": "Flash Crash",
+  "hint": "They start a long way off but they run. Cut through on the left before they arrive.",
+  "seed": 119,
+  "field": { "width": 16, "length": 84 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 1200 },
+  "horde": { "size": 60000, "speed": 1.6, "frontY": 66 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 2, "health": 26 },
+    { "x": 11, "y": 9, "w": 5, "h": 4, "health": 34 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 5, "multiplier": 50 },
+    { "x": 0, "y": 17, "w": 5, "multiplier": 50 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 20 },
+    { "x": 11, "y": 14, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 17, "w": 5, "multiplier": 20 }
+  ]
+}

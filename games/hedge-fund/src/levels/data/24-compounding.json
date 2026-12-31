@@ -1,0 +1,28 @@
+{
+  "id": "compounding",
+  "name": "Reinvest",
+  "hint": "Hedge, gate, hedge, gate. Each gate sends more bankers to cut the next hedge.",
+  "seed": 124,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 4800 },
+  "horde": { "size": 240000, "speed": 0.65, "frontY": 33 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 12 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 12 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 1, "health": 20 },
+    { "x": 0, "y": 12, "w": 5, "h": 2, "health": 150 },
+    { "x": 0, "y": 16, "w": 5, "h": 2, "health": 1500 },
+    { "x": 11, "y": 9, "w": 5, "h": 4, "health": 34 }
+  ],
+  "gates": [
+    { "x": 0, "y": 11, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 15, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 19.5, "w": 5, "multiplier": 50 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 50 },
+    { "x": 11, "y": 15, "w": 5, "multiplier": 50 },
+    { "x": 11, "y": 18, "w": 5, "multiplier": 20 }
+  ]
+}

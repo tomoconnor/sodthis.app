@@ -1,0 +1,28 @@
+{
+  "id": "quantitative-easing",
+  "name": "Quantitative Easing",
+  "hint": "Four ×99 gates on the right. That is 96 million bankers from every one you fire.",
+  "seed": 128,
+  "field": { "width": 16, "length": 56 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 15000000 },
+  "horde": { "size": 750000000, "speed": 0.65, "frontY": 40 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 11 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 11 },
+    { "x": 10.5, "y": 20, "w": 3.5, "h": 0.5 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 3, "health": 30 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 24 }
+  ],
+  "gates": [
+    { "x": 0, "y": 15, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 18, "w": 5, "multiplier": 10 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 13.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 15.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 17.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 19.5, "w": 5, "multiplier": 99 }
+  ]
+}

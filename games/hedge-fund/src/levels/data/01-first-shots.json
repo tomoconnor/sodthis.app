@@ -1,0 +1,15 @@
+{
+  "id": "first-shots",
+  "name": "First Shots",
+  "hint": "Every banker who walks through the gate becomes five. Drag to line them up.",
+  "seed": 101,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 4 },
+  "player": { "health": 100 },
+  "horde": { "size": 400, "speed": 0.9, "frontY": 32 },
+  "rails": [],
+  "hedges": [],
+  "gates": [
+    { "x": 10, "y": 14, "w": 5, "multiplier": 5 }
+  ]
+}

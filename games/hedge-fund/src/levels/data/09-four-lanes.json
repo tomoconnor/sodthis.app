@@ -1,0 +1,31 @@
+{
+  "id": "four-lanes",
+  "name": "Portfolio Theory",
+  "hint": "The far right is worth the cut. The lone ×99 beside it is a trap: its hedge is far too thick.",
+  "seed": 109,
+  "field": { "width": 20, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 10.0 },
+  "player": { "health": 3200 },
+  "horde": { "size": 161000, "speed": 0.612, "frontY": 31 },
+  "rails": [
+    { "x": 4.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 9.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 14.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 14.5, "y": 19, "w": 3.5, "h": 0.5 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 4.5, "h": 3, "health": 32 },
+    { "x": 10, "y": 9, "w": 4.5, "h": 5, "health": 162 },
+    { "x": 15, "y": 9, "w": 5, "h": 4, "health": 39 },
+    { "x": 0, "y": 27, "w": 20, "h": 2, "health": 1500 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 4.5, "multiplier": 20 },
+    { "x": 0, "y": 17, "w": 4.5, "multiplier": 20 },
+    { "x": 5, "y": 9.5, "w": 4.5, "multiplier": 20 },
+    { "x": 5, "y": 10.5, "w": 4.5, "multiplier": 20 },
+    { "x": 10, "y": 17, "w": 4.5, "multiplier": 99 },
+    { "x": 15, "y": 14, "w": 5, "multiplier": 20 },
+    { "x": 15, "y": 17, "w": 5, "multiplier": 99 }
+  ]
+}

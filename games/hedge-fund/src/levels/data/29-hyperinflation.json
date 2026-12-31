@@ -1,0 +1,28 @@
+{
+  "id": "hyperinflation",
+  "name": "Hyperinflation",
+  "hint": "Five ×99 gates on the left. One banker becomes nine and a half billion.",
+  "seed": 129,
+  "field": { "width": 16, "length": 60 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 1500000000 },
+  "horde": { "size": 74000000000, "speed": 0.65, "frontY": 44 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 13 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 13 },
+    { "x": 2, "y": 22, "w": 3.5, "h": 0.5 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 3, "health": 24 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 30 }
+  ],
+  "gates": [
+    { "x": 0, "y": 13.5, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 15.5, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 17.5, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 19.5, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 21.5, "w": 5, "multiplier": 99 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 50 },
+    { "x": 11, "y": 15, "w": 5, "multiplier": 5 }
+  ]
+}

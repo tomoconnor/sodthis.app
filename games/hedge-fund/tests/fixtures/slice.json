@@ -1,0 +1,20 @@
+{
+  "id": "slice",
+  "name": "Two Lanes",
+  "hint": "The left lane alone is too weak. Cut through the hedge on the right for ×5 and then ×20.",
+  "seed": 7,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 4 },
+  "player": { "health": 100 },
+  "horde": { "size": 5000, "speed": 0.7, "frontY": 31 },
+  "rails": [{ "x": 7.5, "y": 9, "w": 0.5, "h": 10 }],
+  "hedges": [
+    { "x": 8, "y": 9, "w": 8, "h": 3, "health": 12 },
+    { "x": 0, "y": 26, "w": 16, "h": 4, "health": 60 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 7.5, "multiplier": 5 },
+    { "x": 8, "y": 14, "w": 8, "multiplier": 5 },
+    { "x": 8, "y": 17, "w": 8, "multiplier": 20 }
+  ]
+}

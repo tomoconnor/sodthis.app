@@ -1,0 +1,27 @@
+{
+  "id": "bottleneck",
+  "name": "Bottleneck",
+  "hint": "The gnomes must all squeeze through one gap. Meet them there with the ×20 and ×10.",
+  "seed": 113,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 22 },
+  "horde": { "size": 1100, "speed": 0.8, "frontY": 33 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 0, "y": 25, "w": 6, "h": 0.5 },
+    { "x": 10, "y": 25, "w": 6, "h": 0.5 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 3, "health": 22 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 22 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 17, "w": 5, "multiplier": 10 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 5 },
+    { "x": 11, "y": 14, "w": 5, "multiplier": 20 },
+    { "x": 11, "y": 17, "w": 5, "multiplier": 5 }
+  ]
+}

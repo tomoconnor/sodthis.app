@@ -1,0 +1,26 @@
+{
+  "id": "no-free-lunch",
+  "name": "No Free Lunch",
+  "hint": "Every lane is hedged. The middle one is quickest to cut and pays the least.",
+  "seed": 118,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 950 },
+  "horde": { "size": 48000, "speed": 0.6, "frontY": 31 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 4, "health": 26 },
+    { "x": 5.5, "y": 9, "w": 5, "h": 1, "health": 10 },
+    { "x": 11, "y": 9, "w": 5, "h": 4, "health": 30 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 5, "multiplier": 50 },
+    { "x": 0, "y": 17, "w": 5, "multiplier": 20 },
+    { "x": 5.5, "y": 12, "w": 5, "multiplier": 10 },
+    { "x": 11, "y": 14, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 17, "w": 5, "multiplier": 20 }
+  ]
+}

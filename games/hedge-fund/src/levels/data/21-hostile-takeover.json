@@ -1,0 +1,26 @@
+{
+  "id": "hostile-takeover",
+  "name": "Hostile Takeover",
+  "hint": "A great hedge holds the gnomes back while you cut. Be through before they are.",
+  "seed": 121,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 590 },
+  "horde": { "size": 30000, "speed": 1.1, "frontY": 35 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 3, "health": 30 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 30 },
+    { "x": 0, "y": 30, "w": 16, "h": 3, "health": 900 }
+  ],
+  "gates": [
+    { "x": 0, "y": 15, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 17, "w": 5, "multiplier": 50 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 10 },
+    { "x": 11, "y": 15, "w": 5, "multiplier": 50 },
+    { "x": 11, "y": 17, "w": 5, "multiplier": 50 }
+  ]
+}
