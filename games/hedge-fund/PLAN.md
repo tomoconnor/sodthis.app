@@ -1,6 +1,6 @@
 # Hedge Fund: plan
 
-Working title. Blue bowler-hatted bankers defend the garden from a red horde of pointy-hatted gnomes.
+Part of Sod This. Blue bowler-hatted bankers defend the garden from a red horde of pointy-hatted gnomes.
 Different silhouettes as well as colours; nothing is taken from the reference game's art, names or logo.
 
 ## What the screenshots show

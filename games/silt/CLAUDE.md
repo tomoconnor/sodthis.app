@@ -1,6 +1,6 @@
 # Silt
 
-Mobile-first falling-sand and sliding-block puzzle. TypeScript (strict), Vite, Canvas 2D, Vitest. No game engine and no runtime dependencies: keep it that way. README.md covers the level format and solver options; PLAN.md records rule decisions and why.
+Mobile-first falling-sand and sliding-block puzzle. Part of the Sod This collection. TypeScript (strict), Vite, Canvas 2D, Vitest. No game engine and no runtime dependencies: keep it that way. README.md covers the level format and solver options; PLAN.md records rule decisions and why.
 
 ## Commands
 

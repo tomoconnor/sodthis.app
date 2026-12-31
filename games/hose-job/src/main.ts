@@ -42,7 +42,7 @@ document.querySelector('#app')!.innerHTML = `
     <div class="line"><h1 id="title">Hose Job</h1><button type="button" id="close">Close</button></div>
     <div id="levels"></div>
     <label><span><b>Reduced motion</b><small>Still flames, and no flashes, shards or steam</small></span><input type="checkbox" id="calm"></label>
-    <p>Part of Not In-Game Footage: playable versions of games that adverts only pretend to offer.</p>
+    <p>Part of Sod This: playable versions of games that adverts only pretend to offer.</p>
   </dialog>`;
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 const button = (id: string): HTMLButtonElement => $<HTMLButtonElement>(`#${id}`);

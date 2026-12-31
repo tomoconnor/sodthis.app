@@ -1,6 +1,6 @@
 # Bulldosh
 
-Mobile-first browser game: drive a bulldozer, push gems into a pit, buy upgrades and new areas. TypeScript (strict), Vite, Vitest. Three.js is the only runtime dependency: keep it that way. Part of the "Not In-Game Footage" collection. PLAN.md records the rules, which of them were guesses, and what changed after playtests.
+Mobile-first browser game: drive a bulldozer, push gems into a pit, buy upgrades and new areas. TypeScript (strict), Vite, Vitest. Three.js is the only runtime dependency: keep it that way. Part of the Sod This collection. PLAN.md records the rules, which of them were guesses, and what changed after playtests.
 
 ## Status
 

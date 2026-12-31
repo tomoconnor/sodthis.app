@@ -1,7 +1,7 @@
 # Bulldosh: plan
 
-Working title. Drive a bulldozer, push gems into a pit, spend the money on a better dozer or the next area.
-Part of "Not In-Game Footage". Three.js is the only runtime dependency.
+Drive a bulldozer, push gems into a pit, spend the money on a better dozer or the next area.
+Part of Sod This. Three.js is the only runtime dependency.
 
 ## What the screenshot shows
 

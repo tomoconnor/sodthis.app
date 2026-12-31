@@ -1,7 +1,7 @@
 # Hose Job: plan
 
-Working title. Bounce a stream of balls through a maze, break the right door, let the water out onto a burning car.
-Part of "Not In-Game Footage". No runtime dependencies.
+Bounce a stream of balls through a maze, break the right door, let the water out onto a burning car.
+Part of Sod This. No runtime dependencies.
 
 ## What the screenshot shows
 

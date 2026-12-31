@@ -1,6 +1,6 @@
 # Hose Job
 
-Mobile-first browser puzzle: bounce balls to break the right door, so water runs onto whatever is burning. TypeScript (strict), Vite, Canvas 2D, Vitest, no runtime dependencies. Part of the open-source collection Not In-Game Footage.
+Mobile-first browser puzzle: bounce balls to break the right door, so water runs onto whatever is burning. TypeScript (strict), Vite, Canvas 2D, Vitest, no runtime dependencies. Part of the open-source collection Sod This.
 
 `README.md` covers running, the level format and the solver. `PLAN.md` records the rules that had to be guessed, what changed after playtesting, and how the sim works. Read it before touching `src/sim`, and add to it when a rule changes.
 

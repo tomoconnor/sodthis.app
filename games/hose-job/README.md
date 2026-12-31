@@ -2,7 +2,7 @@
 
 Something is on fire, the water is locked in a tank, and all you have is a nozzle that fires rubber balls. Bounce them through the maze, break the right door, and let gravity do the rest. The obvious door is usually the wrong one.
 
-Working title. Part of **Not In-Game Footage**, an open-source collection of playable versions of games that mobile adverts only pretend to offer. All art and sound is made in code. There are no ads, purchases, accounts, analytics or timers.
+Part of **Sod This**, an open-source collection of playable versions of games that mobile adverts only pretend to offer. All art and sound is made in code. There are no ads, purchases, accounts, analytics or timers.
 
 ## Playing
 

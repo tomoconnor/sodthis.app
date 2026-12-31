@@ -1,6 +1,6 @@
 # Hedge Fund
 
-Mobile-first browser game: slide a cannon, multiply bankers through gates, cut hedges, stop the gnome horde.
+Mobile-first browser game: slide a cannon, multiply bankers through gates, cut hedges, stop the gnome horde. Part of the Sod This collection.
 Strict TypeScript, Vite, Vitest. `README.md` covers layout, level format and balancing; `PLAN.md` has the rules.
 
 ## Commands

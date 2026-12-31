@@ -28,7 +28,7 @@ Read CLAUDE.md first for the rules, and PLAN.md for the design. Delete this file
 **Polish**
 - Gem rattle, engine note under load, coin sounds, purchase effects. WebAudio with mute; vibration where supported.
 - Pause, restart, reduced motion.
-- Autosave of the full state, versioned, keys prefixed `bulldosh:`. Cope with no storage or a corrupt save.
+- Autosave of the full state, versioned, keys named `sodthis:bulldosh:<key>`. Cope with no storage or a corrupt save.
 - Fade scenery that hides the dozer. Lower gem density, effects and pixel ratio if frames drop, without changing the sim.
 
 **Stage 5** is a README: running, building, content files and balancing. No claims about any advertiser.
