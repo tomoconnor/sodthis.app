@@ -1,0 +1,29 @@
+{
+  "id": "too-big-to-fail",
+  "name": "Too Big to Fail",
+  "hint": "Six ×99 gates. Every banker becomes 941 billion. Cut through on the right and stand well back.",
+  "seed": 130,
+  "field": { "width": 16, "length": 64 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 140000000000 },
+  "horde": { "size": 6800000000000, "speed": 0.65, "frontY": 47 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 15 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 15 },
+    { "x": 10.5, "y": 24, "w": 3.5, "h": 0.5 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 1, "health": 60 },
+    { "x": 5.5, "y": 9, "w": 5, "h": 3, "health": 100000.0 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 24 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 5, "multiplier": 2 },
+    { "x": 11, "y": 13.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 15.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 17.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 19.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 21.5, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 23.5, "w": 5, "multiplier": 99 }
+  ]
+}

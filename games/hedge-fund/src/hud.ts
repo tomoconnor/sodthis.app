@@ -1,9 +1,11 @@
 import type { Level } from './sim/level';
 import { TICK_RATE } from './sim/constants';
 import type { Sim } from './sim/sim';
+import type { EndlessRun, Save } from './save';
 
 export interface HudActions {
   play(index: number): void;
+  endless(): void;
   restart(): void;
   pause(): void;
   resume(): void;
@@ -72,11 +74,11 @@ export class Hud {
     this.button(row, `Motion: ${reduced ? 'reduced' : 'full'}`, this.actions.toggleMotion, 'quiet');
   }
 
-  start(sim: Sim, index: number): void {
+  start(sim: Sim, heading: string): void {
     this.panel.hidden = true;
     this.root.hidden = false;
     this.hint.replaceChildren();
-    el('strong', '', this.hint, `${index + 1}. ${sim.level.name}`);
+    el('strong', '', this.hint, heading);
     this.hint.append(` ${sim.level.hint} `);
     el('em', '', this.hint, 'Drag to aim and start.');
     this.hint.classList.remove('gone');
@@ -84,8 +86,8 @@ export class Hud {
   }
 
   update(sim: Sim): void {
-    this.blue.data = count(sim.blueTotal);
-    this.red.data = count(sim.redTotal);
+    this.total(this.blue, sim.blueTotal);
+    this.total(this.red, sim.redTotal);
     const left = sim.health / sim.level.player.health;
     this.bar.style.transform = `scaleX(${left})`;
     this.bar.classList.toggle('low', left < 0.35);
@@ -93,10 +95,21 @@ export class Hud {
     if (sim.tick > 0) this.hint.classList.add('gone');
   }
 
-  showMenu(levels: readonly Level[], won: readonly string[], muted: boolean, reduced: boolean): void {
+  /** Totals are always shown in full, so the longest ones need smaller type. */
+  private total(node: Text, n: number): void {
+    node.data = count(n);
+    const size = node.length > 19 ? 'minute' : node.length > 16 ? 'tiny' : node.length > 13 ? 'small' : node.length > 11 ? 'medium' : '';
+    if (node.parentElement!.dataset.size !== size) node.parentElement!.dataset.size = size;
+  }
+
+  showMenu(levels: readonly Level[], { won, muted, bestRounds, run }: Save, reduced: boolean): void {
     this.root.hidden = true;
     const actions = this.open('Hedge Fund', 'Grow your bankers. Cut your losses. Stop the gnomes.');
     actions.className = 'levels';
+    const endless = this.button(actions, '', this.actions.endless, 'endless');
+    el('b', '', endless, '∞');
+    el('span', '', endless, run ? `Endless: continue at round ${run.round}` : 'Endless');
+    if (bestRounds > 0) el('small', '', endless, `Best: ${bestRounds} cleared`);
     levels.forEach((level, i) => {
       const done = won.includes(level.id);
       const b = this.button(actions, '', () => this.actions.play(i), done ? 'done' : '');
@@ -108,10 +121,10 @@ export class Hud {
     this.settings(muted, reduced);
   }
 
-  showPause(muted: boolean, reduced: boolean): void {
+  showPause(muted: boolean, reduced: boolean, endless: boolean): void {
     const actions = this.open('Paused', '');
     this.button(actions, 'Resume', this.actions.resume);
-    this.button(actions, 'Restart', this.actions.restart);
+    this.button(actions, endless ? 'Start a new run' : 'Restart', this.actions.restart);
     this.button(actions, 'Levels', this.actions.menu);
     this.settings(muted, reduced);
   }
@@ -127,6 +140,22 @@ export class Hud {
     );
     if (won && next !== null) this.button(actions, 'Next level', () => this.actions.play(next));
     this.button(actions, won ? 'Play again' : 'Try again', this.actions.restart);
+    this.button(actions, 'Levels', this.actions.menu);
+  }
+
+  /** After a round: `next` is the run as it goes on, or null if it has ended. */
+  finishRound(ended: EndlessRun, next: EndlessRun | null, best: number, record: boolean): void {
+    const cleared = next ? ended.round : ended.round - 1;
+    const rounds = `${cleared} round${cleared === 1 ? '' : 's'} cleared`;
+    const killed = `${count((next ?? ended).killed)} gnomes liquidated`;
+    const actions = this.open(
+      next ? `Round ${ended.round} cleared` : 'Fund closed',
+      next
+        ? `${killed}. Health for the next round: ${Math.round(next.health * 100)}%.`
+        : `${rounds}, ${killed}. ${record ? 'That is your best run yet.' : `Your best is ${best}.`}`,
+    );
+    if (next) this.button(actions, `Round ${next.round}`, this.actions.endless);
+    else this.button(actions, 'New run', this.actions.restart);
     this.button(actions, 'Levels', this.actions.menu);
   }
 }

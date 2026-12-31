@@ -3,8 +3,9 @@ import { Sounds } from './audio/audio';
 import { Hud } from './hud';
 import { trackDrag } from './input/pointer';
 import { LEVELS } from './levels';
+import { endlessRound, ROUND_HEAL } from './levels/endless';
 import { View } from './render/view';
-import { SaveFile } from './save';
+import { SaveFile, type EndlessRun } from './save';
 import { DT } from './sim/constants';
 import { EventType } from './sim/events';
 import { Sim } from './sim/sim';
@@ -24,6 +25,8 @@ const reduced = () => save.data.reducedMotion ?? prefersReduced.matches;
 
 const firstUnwon = LEVELS.findIndex((l) => !save.data.won.includes(l.id));
 let index = Math.max(0, firstUnwon);
+/** The endless run being played, or null in a numbered level. */
+let run: EndlessRun | null = null;
 let sim = new Sim(LEVELS[index]);
 let mode: Mode = 'menu';
 /** Whether the clock had started when the game was paused. */
@@ -33,32 +36,53 @@ let last = 0;
 
 const view = new View(app, sim);
 
-function play(i: number): void {
-  index = i;
-  sim = new Sim(LEVELS[i]);
+const heading = () => `${run ? `Round ${run.round}` : index + 1}. ${sim.level.name}`;
+
+function begin(next: Sim): void {
+  sim = next;
   owed = 0;
   mode = 'ready'; // The clock waits for the first touch, so there is time to read the field.
   view.load(sim);
-  hud.start(sim, i);
+  hud.start(sim, heading());
+}
+
+function play(i: number): void {
+  index = i;
+  run = null;
+  begin(new Sim(LEVELS[i]));
+}
+
+/** Carry on with the saved run, or start one. */
+function endless(): void {
+  run = save.data.run ??= { seed: Math.floor(Math.random() * 0x100000000), round: 1, health: 1, killed: 0 };
+  save.write();
+  const level = endlessRound(run.seed, run.round);
+  begin(new Sim(level, { health: Math.max(1, Math.round(run.health * level.player.health)) }));
+}
+
+function restart(): void {
+  if (!run) return play(index);
+  save.data.run = null;
+  endless();
 }
 
 function pause(): void {
   if (mode !== 'playing' && mode !== 'ready') return;
   resumeTo = mode;
   mode = 'paused';
-  hud.showPause(save.data.muted, reduced());
+  hud.showPause(save.data.muted, reduced(), run !== null);
 }
 
 function menu(): void {
   mode = 'menu';
-  hud.showMenu(LEVELS, save.data.won, save.data.muted, reduced());
+  hud.showMenu(LEVELS, save.data, reduced());
 }
 
 function refreshPanel(): void {
   save.write();
   view.reducedMotion = reduced();
   document.documentElement.classList.toggle('still', reduced());
-  if (mode === 'paused') hud.showPause(save.data.muted, reduced());
+  if (mode === 'paused') hud.showPause(save.data.muted, reduced(), run !== null);
   else menu();
 }
 
@@ -66,10 +90,11 @@ const hud = new Hud(app, {
   play,
   pause,
   menu,
-  restart: () => play(index),
+  endless,
+  restart,
   resume: () => {
     mode = resumeTo;
-    hud.start(sim, index);
+    hud.start(sim, heading());
   },
   toggleMute: () => {
     save.data.muted = !save.data.muted;
@@ -115,9 +140,23 @@ function playSounds(): void {
 function finish(): void {
   mode = 'over';
   const won = sim.status === 'won';
-  if (won) save.win(sim.level.id);
   sounds.end(won);
+  if (run) return finishRound(run, won);
+  if (won) save.win(sim.level.id);
   hud.finish(sim, index + 1 < LEVELS.length ? index + 1 : null);
+}
+
+function finishRound(ended: EndlessRun, won: boolean): void {
+  const cleared = won ? ended.round : ended.round - 1;
+  const record = cleared > save.data.bestRounds;
+  save.data.bestRounds = Math.max(save.data.bestRounds, cleared);
+  const killed = ended.killed + sim.ledger.cancelled;
+  const next = won
+    ? { ...ended, round: ended.round + 1, killed, health: Math.min(1, sim.health / sim.level.player.health + ROUND_HEAL) }
+    : null;
+  save.data.run = next;
+  save.write();
+  hud.finishRound({ ...ended, killed }, next, save.data.bestRounds, record);
 }
 
 function frame(now: number): void {

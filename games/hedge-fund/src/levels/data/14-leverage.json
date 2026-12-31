@@ -1,0 +1,25 @@
+{
+  "id": "leverage",
+  "name": "Leverage",
+  "hint": "On the right the gate comes before the hedge, so every banker cuts as twenty.",
+  "seed": 114,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 180 },
+  "horde": { "size": 9000, "speed": 0.75, "frontY": 31 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 4, "health": 30 },
+    { "x": 11, "y": 11, "w": 5, "h": 6, "health": 420 }
+  ],
+  "gates": [
+    { "x": 0, "y": 15, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 18, "w": 5, "multiplier": 5 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 10 },
+    { "x": 11, "y": 9.5, "w": 5, "multiplier": 20 },
+    { "x": 11, "y": 18.5, "w": 5, "multiplier": 50 }
+  ]
+}

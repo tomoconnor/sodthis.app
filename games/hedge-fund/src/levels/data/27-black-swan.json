@@ -1,0 +1,28 @@
+{
+  "id": "black-swan",
+  "name": "Black Swan",
+  "hint": "The fastest gnomes yet. The left hedge is thin and hides 485,100.",
+  "seed": 127,
+  "field": { "width": 16, "length": 108 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 120000 },
+  "horde": { "size": 5900000, "speed": 2.1, "frontY": 90 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 2, "y": 19, "w": 3.5, "h": 0.5 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 1, "health": 28 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 34 }
+  ],
+  "gates": [
+    { "x": 0, "y": 13, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 15, "w": 5, "multiplier": 99 },
+    { "x": 0, "y": 17, "w": 5, "multiplier": 50 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 50 },
+    { "x": 5.5, "y": 10.5, "w": 5, "multiplier": 10 },
+    { "x": 11, "y": 14, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 17, "w": 5, "multiplier": 50 }
+  ]
+}

@@ -13,10 +13,14 @@ canvas { display: block; touch-action: none; }
 }
 .top { display: flex; gap: 8px; align-items: center; }
 .total {
-  flex: 1; padding: 5px 10px; border-radius: 10px; font-weight: 800; font-size: 20px;
+  flex: 1 1 0; min-width: 0; padding: 5px 10px; border-radius: 10px; font-weight: 800; font-size: 20px;
   font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 6px #0005;
 }
-.total small { display: block; font-size: 11px; font-weight: 600; }
+.total[data-size=medium] { font-size: 16px; line-height: 24px; }
+.total[data-size=small] { font-size: 13px; line-height: 24px; }
+.total[data-size=tiny] { font-size: 11px; line-height: 24px; }
+.total[data-size=minute] { font-size: 10px; line-height: 24px; letter-spacing: -.3px; }
+.total small { line-height: normal; display: block; font-size: 11px; font-weight: 600; }
 .blue { background: #1d4fd1; }
 .red { background: #b01c25; text-align: right; }
 button {
@@ -55,6 +59,8 @@ button.quiet { background: #ffffff22; color: #fff; font-size: 14px; box-shadow: 
 .levels b { font-size: 19px; min-width: 1.2em; text-align: center; }
 .levels span { flex: 1; line-height: 1.15; }
 .levels i { font-style: normal; color: #1d7a35; font-size: 18px; }
+.levels .endless { grid-column: 1 / -1; background: #ffd98a; }
+.levels small { font-size: 12px; }
 .levels .done { background: #cfe8c4; }
 .still * { transition: none !important; }
 [hidden] { display: none !important; }

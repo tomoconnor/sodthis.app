@@ -16,6 +16,8 @@ import { gateColor, gateTexture, pavingTexture } from './textures';
 const HEDGE_HEIGHT = 1.5;
 const COMPACT = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 0 });
 const PITCH = 0.95; // radians below the horizon
+/** Longer fields run off the top of the screen, rather than shrinking everything to fit. */
+const FRAMED_LENGTH = 54;
 
 /** Draws a Sim. Reads its state and never changes it. Sim (x, y) is world (x - width / 2, 0, -y). */
 export class View {
@@ -167,7 +169,7 @@ export class View {
   private frameField(): void {
     const { width, length } = this.sim.terrain;
     const half = width / 2 + 0.7;
-    const look = new Vector3(0, 0, -length * 0.4);
+    const look = new Vector3(0, 0, -Math.min(length, FRAMED_LENGTH) * 0.4);
     const back = new Vector3(0, Math.sin(PITCH), Math.cos(PITCH));
     const probe = new Vector3();
     const fits = (d: number): boolean => {

@@ -1,0 +1,24 @@
+{
+  "id": "short-selling",
+  "name": "Short Selling",
+  "hint": "They start close. The hedge on the left is thin: go straight for it.",
+  "seed": 112,
+  "field": { "width": 16, "length": 36 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 48 },
+  "horde": { "size": 2400, "speed": 0.6, "frontY": 22 },
+  "rails": [
+    { "x": 5, "y": 7, "w": 0.5, "h": 7 },
+    { "x": 10.5, "y": 7, "w": 0.5, "h": 7 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 7, "w": 5, "h": 1, "health": 12 },
+    { "x": 11, "y": 7, "w": 5, "h": 3, "health": 16 }
+  ],
+  "gates": [
+    { "x": 0, "y": 10, "w": 5, "multiplier": 20 },
+    { "x": 0, "y": 12, "w": 5, "multiplier": 5 },
+    { "x": 5.5, "y": 8, "w": 5, "multiplier": 5 },
+    { "x": 11, "y": 12, "w": 5, "multiplier": 99 }
+  ]
+}

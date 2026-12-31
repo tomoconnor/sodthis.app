@@ -1,0 +1,27 @@
+{
+  "id": "wide-boys",
+  "name": "Wide Boys",
+  "hint": "A huge garden with one hedged lane in each corner. Pick a corner and stay in it.",
+  "seed": 126,
+  "field": { "width": 28, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 14.0 },
+  "player": { "health": 900 },
+  "horde": { "size": 45000, "speed": 0.7, "frontY": 34 },
+  "rails": [
+    { "x": 6, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 21.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 6, "h": 4, "health": 30 },
+    { "x": 22, "y": 9, "w": 6, "h": 4, "health": 30 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 6, "multiplier": 50 },
+    { "x": 0, "y": 16, "w": 6, "multiplier": 20 },
+    { "x": 0, "y": 18, "w": 6, "multiplier": 10 },
+    { "x": 6.5, "y": 9.5, "w": 15, "multiplier": 50 },
+    { "x": 22, "y": 14, "w": 6, "multiplier": 20 },
+    { "x": 22, "y": 16, "w": 6, "multiplier": 20 },
+    { "x": 22, "y": 18, "w": 6, "multiplier": 20 }
+  ]
+}

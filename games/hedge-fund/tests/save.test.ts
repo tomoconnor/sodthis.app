@@ -13,7 +13,7 @@ it('remembers wins and settings, once each', () => {
   a.win('x');
   a.data.muted = true;
   a.write();
-  expect(new SaveFile(() => store).data).toEqual({ won: ['x'], muted: true, reducedMotion: null });
+  expect(new SaveFile(() => store).data).toEqual({ won: ['x'], muted: true, reducedMotion: null, bestRounds: 0, run: null });
 });
 
 it('plays on when storage is blocked', () => {
@@ -27,5 +27,18 @@ it('ignores corrupt saves', () => {
     const { data } = new SaveFile(() => memory(raw));
     expect(data.muted).toBe(false);
     expect(data.won.every((w) => typeof w === 'string')).toBe(true);
+  }
+});
+
+it('keeps an endless run between visits, and drops one that makes no sense', () => {
+  const store = memory();
+  const a = new SaveFile(() => store);
+  const run = { seed: 4294967295, round: 12, health: 0.4, killed: 123456789 };
+  a.data.run = run;
+  a.data.bestRounds = 11;
+  a.write();
+  expect(new SaveFile(() => store).data).toMatchObject({ bestRounds: 11, run });
+  for (const bad of [{ ...run, round: 0 }, { ...run, health: 2 }, { ...run, health: null }, { ...run, seed: 'x' }, 7]) {
+    expect(new SaveFile(() => memory(JSON.stringify({ run: bad, bestRounds: -3 }))).data).toMatchObject({ bestRounds: 0, run: null });
   }
 });

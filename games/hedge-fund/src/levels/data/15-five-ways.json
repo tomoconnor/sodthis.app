@@ -1,0 +1,33 @@
+{
+  "id": "five-ways",
+  "name": "Spread Betting",
+  "hint": "Five lanes. Add up the gates and look at the hedges before you choose.",
+  "seed": 115,
+  "field": { "width": 24, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 12.0 },
+  "player": { "health": 480 },
+  "horde": { "size": 24000, "speed": 0.65, "frontY": 31 },
+  "rails": [
+    { "x": 4.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 9.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 14.5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 19.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 4.5, "h": 3, "health": 26 },
+    { "x": 5, "y": 9, "w": 4.5, "h": 5, "health": 90 },
+    { "x": 15, "y": 9, "w": 4.5, "h": 3, "health": 30 },
+    { "x": 20, "y": 9, "w": 4, "h": 4, "health": 60 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 4.5, "multiplier": 20 },
+    { "x": 0, "y": 17, "w": 4.5, "multiplier": 10 },
+    { "x": 5, "y": 15, "w": 4.5, "multiplier": 50 },
+    { "x": 5, "y": 17, "w": 4.5, "multiplier": 5 },
+    { "x": 10, "y": 9.5, "w": 4.5, "multiplier": 20 },
+    { "x": 15, "y": 14, "w": 4.5, "multiplier": 50 },
+    { "x": 15, "y": 17, "w": 4.5, "multiplier": 20 },
+    { "x": 20, "y": 14, "w": 4, "multiplier": 10 },
+    { "x": 20, "y": 17, "w": 4, "multiplier": 10 }
+  ]
+}

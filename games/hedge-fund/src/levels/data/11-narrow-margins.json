@@ -1,0 +1,17 @@
+{
+  "id": "narrow-margins",
+  "name": "Narrow Margins",
+  "hint": "No railings, no hedges. The ×50 gate is narrow, so hold a steady aim on it.",
+  "seed": 111,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 60 },
+  "horde": { "size": 3000, "speed": 0.8, "frontY": 31 },
+  "rails": [],
+  "hedges": [],
+  "gates": [
+    { "x": 0, "y": 14, "w": 9.5, "multiplier": 3 },
+    { "x": 10.5, "y": 14, "w": 3, "multiplier": 50 },
+    { "x": 14, "y": 14, "w": 2, "multiplier": 3 }
+  ]
+}

@@ -33,6 +33,7 @@ Different silhouettes as well as colours; nothing is taken from the reference ga
 - Levels 6 to 10 therefore no longer demand defending while a team cuts. It still works; it is not required.
 - Launched soldiers cannot spill round the end of a railing into another lane, however jammed the lane is.
 - All levels are open from the start; wins are only ticked off.
+- Added on request: levels 11 to 30, one idea each, and an endless mode with health carried between rounds.
 
 ## Sim
 - 30 ticks/s fixed step, rendered with interpolation. Ground plane, y = 0 at the bottom, 0.5-unit cells.

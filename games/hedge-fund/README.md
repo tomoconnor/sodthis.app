@@ -16,7 +16,7 @@ npm run phone      # also on your local network, port 5188: open the "Network" a
 npm test           # all tests
 npm run check      # type check, tests and build
 npm run bench      # time one sim tick with 6,000 agents
-npm run balance    # play every level with every bot; about a minute
+npm run balance    # play every level with every bot; about four minutes
 ```
 
 `npm run build` writes a static site to `dist/`. Paths are relative, so it can be served from any folder.
@@ -27,7 +27,7 @@ If npm fails with `Cannot read properties of null (reading 'edgesOut')`, use `np
 | Folder | Contents |
 |---|---|
 | `src/sim` | The game: deterministic, 30 ticks a second, no DOM, clock or `Math.random` |
-| `src/levels` | JSON levels in `data/`, and the validating loader |
+| `src/levels` | JSON levels in `data/`, the validating loader, and the endless-mode garden generator |
 | `src/render`, `src/audio`, `src/input` | Thin layers that read the sim |
 | `tools` | Bots, balance report and benchmark, using the same sim |
 | `tests/replays` | A recorded winning input for each level |
@@ -54,6 +54,16 @@ x runs right and y runs up towards the horde. The loader rejects unknown, missin
 
 A level is rejected if a full 10-minute run through every gate could pass `Number.MAX_SAFE_INTEGER`.
 
+## Endless mode
+
+`src/levels/endless.ts` builds each round's garden from the run's seed and the round number. It never looks at how
+the player is doing. Each round the best lane is worth 2.6 times more, up to five ×99 gates around round 21, while
+the horde grows, hedges thicken and the time before the gnomes arrive shrinks. Health carries over, and clearing a
+round restores 10%. The run is saved at the start of each round, so closing the page restarts that round.
+
+In 16 bot runs, novices with a bad habit lost at rounds 11 to 22, and players who went straight to a good lane lost at
+rounds 19 to 27. Tests require every novice to clear the first six rounds of four runs.
+
 ## Balancing
 
 1. Edit a level, then run `npm run balance -- 6` to try level 6 alone. This prints and writes nothing.
@@ -68,4 +78,6 @@ What was learned while tuning:
 - An open lane that kills 75–85% of that rate slows the horde without beating it, which buys time to cut.
 - Put a defensive gate at the bottom of its lane. Once the horde passes a gate, shots there go unmultiplied.
 - Only soldiers touching a hedge cut it, so a small team can work while the cannon defends elsewhere.
+- A crowd that jams under a deep hedge near the lanes is pushed back down into other lanes and then up through their
+  gates. Leave about 10 units between the railings and a hedge across the whole field.
 - Do not balance with a lower agent cap to save time: the crowds are narrower and results can reverse.

@@ -15,6 +15,8 @@ export type Status = 'playing' | 'won' | 'lost';
 
 export interface SimConfig {
   agentCap?: number;
+  /** Health to start with, if some was already lost. Defaults to all of it. */
+  health?: number;
 }
 
 /** Running totals of soldiers. Every strength change passes through exactly one of these. */
@@ -78,7 +80,7 @@ export class Sim {
     this.redFlow = new FlowField(this.terrain);
     this.blueGrid = new SpatialGrid(this.terrain, cap);
     this.redGrid = new SpatialGrid(this.terrain, cap);
-    this.health = level.player.health;
+    this.health = config.health ?? level.player.health;
     this.cannonX = this.prevCannonX = this.targetX = level.cannon.startX;
     this.ticksPerShot = TICK_RATE / level.cannon.fireRate;
     this.gateCap = cap - Math.min(200, Math.floor(cap / 10));

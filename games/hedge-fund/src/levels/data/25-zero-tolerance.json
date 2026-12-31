@@ -1,0 +1,25 @@
+{
+  "id": "zero-tolerance",
+  "name": "Zero Tolerance",
+  "hint": "One gnome over the line ends it. Cut early on either side and none will get that far.",
+  "seed": 125,
+  "field": { "width": 16, "length": 48 },
+  "cannon": { "fireRate": 6, "startX": 8.0 },
+  "player": { "health": 1 },
+  "horde": { "size": 89000, "speed": 0.65, "frontY": 33 },
+  "rails": [
+    { "x": 5, "y": 9, "w": 0.5, "h": 10 },
+    { "x": 10.5, "y": 9, "w": 0.5, "h": 10 }
+  ],
+  "hedges": [
+    { "x": 0, "y": 9, "w": 5, "h": 3, "health": 22 },
+    { "x": 11, "y": 9, "w": 5, "h": 3, "health": 26 }
+  ],
+  "gates": [
+    { "x": 0, "y": 14, "w": 5, "multiplier": 50 },
+    { "x": 0, "y": 17, "w": 5, "multiplier": 50 },
+    { "x": 5.5, "y": 9.5, "w": 5, "multiplier": 20 },
+    { "x": 11, "y": 14, "w": 5, "multiplier": 99 },
+    { "x": 11, "y": 17, "w": 5, "multiplier": 50 }
+  ]
+}
