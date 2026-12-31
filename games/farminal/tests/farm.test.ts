@@ -1,0 +1,341 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CROP,
+  CROPS,
+  Farm,
+  GRAN_MONEY,
+  HOURS,
+  JOBS,
+  SILO,
+  START_MONEY,
+  T,
+  type UPGRADES,
+  type Weather,
+  WIDE,
+} from '../src/sim';
+
+/** A farm whose weather is always `weather`. */
+function farmIn(weather: Weather = 'clear', seed = 1): Farm {
+  const farm = new Farm(seed);
+  calm(farm, weather);
+  return farm;
+}
+const calm = (farm: Farm, weather: Weather = 'clear'): void => {
+  for (const a of farm.ahead) a.weather = weather;
+};
+const nextDay = (farm: Farm, weather: Weather = 'clear'): void => {
+  calm(farm, weather);
+  farm.run({ do: 'day' });
+};
+const learn = (farm: Farm, what: (typeof UPGRADES)[number]): void => {
+  farm.ideas = 10_000;
+  expect(farm.run({ do: 'learn', what })).toBe(true);
+};
+/** Beside the starting road. */
+const HERE = 14 * WIDE + 15;
+
+describe('crops', () => {
+  it('grows wheat in two days, and leaves the soil ready to sow again', () => {
+    const farm = farmIn();
+    expect(farm.run({ do: 'harvest', at: HERE })).toBe(false);
+    expect(farm.run({ do: 'till', at: HERE })).toBe(true);
+    expect(farm.run({ do: 'plant', at: HERE, crop: 'wheat' })).toBe(true);
+    nextDay(farm);
+    expect(farm.ripe(HERE)).toBe(false);
+    nextDay(farm);
+    expect(farm.ripe(HERE)).toBe(true);
+    expect(farm.run({ do: 'harvest', at: HERE })).toBe(true);
+    expect(farm.stock).toEqual([1, 0, 0, 0]);
+    expect(farm.tile[HERE]).toBe(T.soil);
+  });
+
+  it('gives more if it was wet every day, and not if it was dry for one', () => {
+    for (const [days, count] of [
+      [2, CROP.wheat.wetGives],
+      [1, CROP.wheat.gives],
+    ]) {
+      const farm = farmIn();
+      farm.run({ do: 'till', at: HERE });
+      farm.run({ do: 'plant', at: HERE, crop: 'wheat' });
+      for (let d = 0; d < 2; d++) {
+        if (d < days) expect(farm.run({ do: 'water', at: HERE })).toBe(true);
+        nextDay(farm);
+      }
+      expect(farm.gives(HERE)).toBe(count);
+    }
+  });
+
+  it('grows trees only on wet days, and they fruit again', () => {
+    const farm = farmIn();
+    farm.money = 500;
+    learn(farm, 'apples');
+    farm.run({ do: 'till', at: HERE });
+    farm.run({ do: 'plant', at: HERE, crop: 'apples' });
+    for (let d = 0; d < 5; d++) nextDay(farm);
+    expect(farm.age[HERE]).toBe(0);
+    for (let d = 0; d < CROP.apples.days; d++) nextDay(farm, 'rain');
+    expect(farm.run({ do: 'harvest', at: HERE })).toBe(true);
+    expect(farm.cropAt(HERE)).toBe('apples');
+    for (let d = 0; d < CROP.apples.again; d++) {
+      expect(farm.ripe(HERE)).toBe(false);
+      nextDay(farm, 'rain');
+    }
+    expect(farm.ripe(HERE)).toBe(true);
+  });
+
+  it('will not grow what the player has not learnt', () => {
+    const farm = farmIn();
+    farm.run({ do: 'till', at: HERE });
+    expect(farm.run({ do: 'plant', at: HERE, crop: 'corn' })).toBe(false);
+    learn(farm, 'corn');
+    expect(farm.run({ do: 'plant', at: HERE, crop: 'corn' })).toBe(true);
+  });
+});
+
+describe('the day', () => {
+  it('allows so many jobs, then gets dark', () => {
+    const farm = farmIn();
+    const reach = farm.reach();
+    let done = 0;
+    for (let at = 0; at < farm.size; at++) if (reach[at] && farm.run({ do: 'till', at })) done++;
+    expect(done).toBe(JOBS);
+    expect(farm.refusal({ do: 'till', at: HERE - WIDE * 3 })).not.toBe(null);
+    nextDay(farm);
+    expect(farm.jobsLeft).toBe(JOBS);
+  });
+
+  it('only allows work near a road', () => {
+    const farm = farmIn();
+    expect(farm.refusal({ do: 'till', at: 0 })).toBe('Too far from a road.');
+    farm.run({ do: 'build', build: 'road', at: [3 * WIDE + 3] });
+    expect(farm.refusal({ do: 'till', at: 0 })).toBe(null);
+  });
+});
+
+describe('water', () => {
+  it('flows from a well through joined pipes, and not past a gap', () => {
+    const farm = farmIn();
+    farm.money = 1000;
+    const y = 5 * WIDE;
+    farm.run({ do: 'build', build: 'pipe', at: [y + 6, y + 7, y + 9] });
+    expect(farm.piped()[y + 6]).toBe(0);
+    farm.run({ do: 'build', build: 'well', at: [y + 5] });
+    expect(farm.flowing()[y + 7]).toBe(1);
+    expect(farm.flowing()[y + 9]).toBe(0);
+    expect(farm.piped()[y + 2 * WIDE + 9]).toBe(1);
+    expect(farm.piped()[y + 10]).toBe(0);
+  });
+
+  it('dries up in a drought, but a watering can still works', () => {
+    const farm = farmIn();
+    farm.money = 1000;
+    farm.run({ do: 'build', build: 'well', at: [HERE] });
+    const [a, b] = [HERE - WIDE + 1, HERE - WIDE + 2];
+    for (const at of [a, b]) {
+      farm.run({ do: 'till', at });
+      farm.run({ do: 'plant', at, crop: 'wheat' });
+    }
+    farm.run({ do: 'water', at: b });
+    nextDay(farm, 'drought');
+    expect([farm.dry[a], farm.dry[b]]).toEqual([1, 0]);
+  });
+});
+
+describe('building', () => {
+  it('charges, and undo puts everything back', () => {
+    const farm = farmIn();
+    farm.run({ do: 'till', at: HERE });
+    const before = farm.hash();
+    expect(farm.run({ do: 'build', build: 'road', at: [HERE, HERE + 1] })).toBe(true);
+    expect(farm.money).toBe(START_MONEY - 20);
+    expect(farm.run({ do: 'undo' })).toBe(true);
+    expect(farm.hash()).toBe(before);
+    expect(farm.run({ do: 'undo' })).toBe(false);
+  });
+
+  it('cannot be undone the next day, or once cleared', () => {
+    const farm = farmIn();
+    farm.run({ do: 'build', build: 'road', at: [HERE] });
+    nextDay(farm);
+    expect(farm.canUndo).toBe(false);
+    farm.run({ do: 'build', build: 'road', at: [HERE + 1] });
+    farm.run({ do: 'clear', at: HERE + 1 });
+    expect(farm.canUndo).toBe(false);
+  });
+
+  it('refuses all of it if any part is blocked or too dear', () => {
+    const farm = farmIn();
+    const road = 15 * WIDE + 15;
+    expect(farm.run({ do: 'build', build: 'pipe', at: [HERE, road] })).toBe(false);
+    expect(farm.run({ do: 'build', build: 'pipe', at: [HERE, HERE] })).toBe(false);
+    expect(farm.run({ do: 'build', build: 'well', at: [0, 1, 2] })).toBe(false);
+    expect(farm.money).toBe(START_MONEY);
+  });
+
+  it('only counts silos beside a road', () => {
+    const farm = farmIn();
+    expect(farm.room).toBe(SILO);
+    farm.run({ do: 'build', build: 'silo', at: [0] });
+    expect(farm.room).toBe(SILO);
+    farm.run({ do: 'build', build: 'road', at: [1] });
+    expect(farm.room).toBe(2 * SILO);
+  });
+});
+
+describe('the market', () => {
+  it('pays less for each one in a big sale, then recovers', () => {
+    const farm = farmIn();
+    expect(farm.worth('corn', 200)).toBeLessThan(200 * farm.priceOf('corn'));
+    farm.stock[1] = 200;
+    farm.run({ do: 'sell', crop: 'corn' });
+    const low = farm.price[1];
+    expect(low).toBeLessThan(1);
+    for (const a of farm.ahead) a.push = [0, 0, 0, 0];
+    nextDay(farm);
+    expect(farm.price[1]).toBeGreaterThan(low);
+  });
+
+  it('sells overnight unless told to hold', () => {
+    const farm = farmIn();
+    farm.stock = [10, 10, 0, 0];
+    farm.run({ do: 'hold', crop: 'corn', on: true });
+    nextDay(farm);
+    expect(farm.stock).toEqual([0, 10, 0, 0]);
+    expect(farm.earned).toBeGreaterThan(0);
+    expect(farm.ideas).toBe(Math.floor(farm.earned / 10));
+  });
+
+  it('shows a price that comes true if nothing is sold', () => {
+    const farm = farmIn();
+    const promised = CROPS.map((c) => farm.priceIn(c, 1));
+    farm.run({ do: 'day' });
+    expect(CROPS.map((c) => farm.priceOf(c))).toEqual(promised);
+  });
+});
+
+describe('weather', () => {
+  const planted = (): Farm => {
+    const farm = farmIn();
+    farm.money = 5000;
+    const reach = farm.reach();
+    for (let at = 0; at < farm.size; at++) {
+      if (!reach[at] || farm.tile[at] !== T.grass) continue;
+      farm.jobs = 0;
+      farm.run({ do: 'till', at });
+      farm.run({ do: 'plant', at, crop: 'wheat' });
+    }
+    return farm;
+  };
+  const growing = (farm: Farm): number => farm.tile.reduce((n, t) => n + (t === T.crop ? 1 : 0), 0);
+
+  it('storms ruin one patch and leave buildings alone', () => {
+    const farm = planted();
+    const before = growing(farm);
+    const roads = farm.tile.filter((t) => t === T.road).length;
+    nextDay(farm, 'storm');
+    const storm = farm.happened.find((h) => h.is === 'storm');
+    expect(storm?.is === 'storm' && before - growing(farm)).toBe(storm?.is === 'storm' && storm.lost);
+    expect(before - growing(farm)).toBeLessThanOrEqual(25);
+    expect(farm.tile.filter((t) => t === T.road).length).toBe(roads);
+  });
+
+  it('frost ruins every crop, but only the fruit on trees', () => {
+    const farm = planted();
+    learn(farm, 'apples');
+    farm.tile[HERE] = T.crop;
+    farm.crop[HERE] = 3;
+    farm.age[HERE] = 6;
+    nextDay(farm, 'frost');
+    expect(growing(farm)).toBe(1);
+    expect(farm.cropAt(HERE)).toBe('apples');
+    expect(farm.age[HERE]).toBeLessThanOrEqual(1);
+  });
+
+  it('is never worse than rain in the first week', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const farm = new Farm(seed);
+      for (let d = 0; d < 7; d++) {
+        farm.run({ do: 'day' });
+        expect(['clear', 'rain']).toContain(farm.weather);
+      }
+    }
+  });
+});
+
+describe('farmhands', () => {
+  it('pick, sow the same crop again, and are paid for each job', () => {
+    const farm = farmIn();
+    learn(farm, 'hand');
+    farm.run({ do: 'till', at: HERE });
+    farm.run({ do: 'plant', at: HERE, crop: 'wheat' });
+    nextDay(farm);
+    nextDay(farm);
+    const { money, seeds } = farm;
+    farm.run({ do: 'hour' });
+    expect(farm.stock[0]).toBe(1);
+    farm.run({ do: 'hour' });
+    expect(farm.cropAt(HERE)).toBe('wheat');
+    expect([farm.money, farm.seeds]).toEqual([money - 2, seeds - 1]);
+    farm.run({ do: 'hour' });
+    expect(farm.money).toBe(money - 2);
+  });
+
+  it('work the same whether the day is watched or skipped', () => {
+    const make = (): Farm => {
+      const farm = farmIn();
+      learn(farm, 'hand');
+      for (let i = 0; i < 12; i++) {
+        farm.run({ do: 'till', at: HERE - WIDE * 2 + i - 6 });
+        farm.run({ do: 'plant', at: HERE - WIDE * 2 + i - 6, crop: 'wheat' });
+      }
+      nextDay(farm);
+      nextDay(farm);
+      return farm;
+    };
+    const watched = make();
+    const skipped = make();
+    for (let h = 0; h < HOURS; h++) expect(watched.run({ do: 'hour' })).toBe(true);
+    expect(watched.run({ do: 'hour' })).toBe(false);
+    nextDay(watched);
+    nextDay(skipped);
+    expect(watched.hash()).toBe(skipped.hash());
+  });
+});
+
+describe('Gran', () => {
+  it('helps whenever nothing is left to sell, sow or pick', () => {
+    const farm = farmIn();
+    farm.money = 0;
+    farm.seeds = 0;
+    nextDay(farm);
+    expect([farm.rescued, farm.money]).toEqual([1, GRAN_MONEY]);
+    nextDay(farm);
+    expect(farm.rescued).toBe(1);
+  });
+
+  it('gives enough to start again even after everything was cleared', () => {
+    const farm = farmIn();
+    for (let at = 0; at < farm.size; at++) farm.run({ do: 'clear', at });
+    farm.money = 0;
+    farm.seeds = 0;
+    nextDay(farm);
+    const at = 100;
+    expect(farm.run({ do: 'build', build: 'road', at: [at] })).toBe(true);
+    expect(farm.run({ do: 'build', build: 'silo', at: [at + 1] })).toBe(true);
+    expect(farm.run({ do: 'till', at: at + 2 })).toBe(true);
+    expect(farm.run({ do: 'plant', at: at + 2, crop: 'wheat' })).toBe(true);
+    nextDay(farm);
+    nextDay(farm);
+    expect(farm.run({ do: 'harvest', at: at + 2 })).toBe(true);
+  });
+
+  it('stays away while there is something in the ground', () => {
+    const farm = farmIn();
+    farm.run({ do: 'till', at: HERE });
+    farm.run({ do: 'plant', at: HERE, crop: 'wheat' });
+    farm.money = 0;
+    farm.seeds = 0;
+    nextDay(farm);
+    expect(farm.rescued).toBe(0);
+  });
+});
