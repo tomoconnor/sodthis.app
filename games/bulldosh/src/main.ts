@@ -15,6 +15,8 @@ if (!app) throw new Error('Missing #app');
 /** On a phone that cannot keep up, slow the game down rather than fall further behind. */
 const MAX_STEPS_PER_FRAME = 4;
 const SAVE_EVERY_MS = 5000;
+/** How long to go on drawing after pausing, so that anything still moving can settle. Then stop, to save battery. */
+const SETTLE_MS = 1000;
 
 function start(root: HTMLElement): void {
   const saves = new Saves(LEVEL);
@@ -40,6 +42,7 @@ function start(root: HTMLElement): void {
   let owed = 0;
   let last = performance.now();
   let hintUntil = 0;
+  let drawUntil = last + SETTLE_MS;
   const say = (text: string, seconds = Infinity): void => {
     hint.textContent = text;
     hint.classList.remove('off');
@@ -58,6 +61,7 @@ function start(root: HTMLElement): void {
   };
   const setPaused = (on: boolean): void => {
     paused = on;
+    drawUntil = performance.now() + SETTLE_MS;
     owed = 0;
     stick.release();
     menu.hidden = on;
@@ -109,9 +113,13 @@ function start(root: HTMLElement): void {
     if (paused) setPaused(false);
     else pause();
   });
-  new ResizeObserver(() => view.resize()).observe(root);
+  new ResizeObserver(() => {
+    view.resize();
+    drawUntil = performance.now() + SETTLE_MS;
+  }).observe(root);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
+    else drawUntil = performance.now() + SETTLE_MS;
   });
   window.addEventListener('pagehide', save);
 
@@ -200,8 +208,10 @@ function start(root: HTMLElement): void {
     }
     if (now > hintUntil) hint.classList.add('off');
     if (sim.money !== shown) money.textContent = (shown = sim.money).toLocaleString();
-    view.draw(owed / DT, elapsed, still.matches);
-    point();
+    if (!paused || now < drawUntil) {
+      view.draw(owed / DT, elapsed, still.matches);
+      point();
+    }
 
     frames++;
     if (debug && now - since > 500) {

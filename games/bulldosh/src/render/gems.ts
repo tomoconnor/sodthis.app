@@ -300,6 +300,9 @@ export class GemView {
     this.meshes.forEach((m, t) => {
       m.count = used[t];
       this.drawn += used[t];
+      m.visible = used[t] > 0;
+      // WebGL takes an upload of length zero to mean the whole buffer, so types off screen must not ask for one.
+      if (!m.visible) return;
       m.instanceMatrix.clearUpdateRanges();
       m.instanceMatrix.addUpdateRange(0, used[t] * 16);
       m.instanceMatrix.needsUpdate = true;
