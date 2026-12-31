@@ -38,5 +38,15 @@
     "paper": "#ece5d8",
     "ink": "#3a332c",
     "accent": "#c9532f"
+  },
+  {
+    "slug": "sting-operation",
+    "title": "Sting Operation",
+    "blurb": "Wasps want the last cake in a wrecked bakery. Defend it with icing, jam and a rolled-up newspaper.",
+    "loading": "Annoying the wasps…",
+    "picture": "Wasps flying through a wrecked bakery towards a cake",
+    "paper": "#3b2f3a",
+    "ink": "#fff6e6",
+    "accent": "#ffc94d"
   }
 ]
