@@ -1,0 +1,33 @@
+{
+  "id": "crossover",
+  "name": "Crossover",
+  "tier": "easy",
+  "seed": 211,
+  "grid": { "cols": 4, "rows": 6 },
+  "walls": [
+    { "x": 0, "y": 5, "w": 1, "h": 1 },
+    { "x": 3, "y": 5, "w": 1, "h": 1 }
+  ],
+  "trays": [
+    {
+      "x": 0, "y": 0, "w": 2, "h": 2,
+      "sand": [
+        { "color": "moss", "x": 0, "y": 0, "w": 2, "h": 1 },
+        { "color": "clay", "x": 0, "y": 1, "w": 2, "h": 1 }
+      ]
+    },
+    {
+      "x": 2, "y": 0, "w": 2, "h": 2,
+      "sand": [
+        { "color": "clay", "x": 0, "y": 0, "w": 2, "h": 1 },
+        { "color": "moss", "x": 0, "y": 1, "w": 2, "h": 1 }
+      ]
+    }
+  ],
+  "blocks": [
+    { "color": "clay", "x": 2, "y": 4, "w": 2, "h": 1 },
+    { "color": "clay", "x": 2, "y": 2, "w": 2, "h": 1 },
+    { "color": "moss", "x": 0, "y": 2, "w": 2, "h": 1 },
+    { "color": "moss", "x": 1, "y": 3, "w": 2, "h": 1 }
+  ]
+}

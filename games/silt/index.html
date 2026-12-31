@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ece5d8" />
+    <title>Silt</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <button id="menu" type="button" aria-haspopup="dialog">
+        <span id="level-name"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      <button id="mute" type="button" class="icon" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+          <path class="on" d="M15.5 9a4.5 4.5 0 010 6M18 6.5a8 8 0 010 11" />
+          <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
+        </svg>
+      </button>
+      <button id="undo" type="button" class="icon" aria-label="Undo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5L4 9.5 8.5 14M4 9.5h10a5 5 0 010 10H9" /></svg>
+      </button>
+      <button id="restart" type="button" class="icon" aria-label="Restart level">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 11-2.2-5.1M19 4v4.5h-4.5" /></svg>
+      </button>
+    </header>
+    <main id="stage">
+      <canvas id="board" aria-label="Puzzle board"></canvas>
+      <div id="won" role="status" hidden>
+        <p id="won-text"></p>
+        <button id="next" type="button" class="primary"></button>
+        <button id="again" type="button">Play again</button>
+      </div>
+    </main>
+    <dialog id="sheet" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h1 id="sheet-title">Silt</h1>
+        <button id="close" type="button">Close</button>
+      </div>
+      <div id="levels"></div>
+      <label class="setting">
+        <span><b>Colour symbols</b><small>Mark each colour with its own shape</small></span>
+        <input id="symbols" type="checkbox" />
+      </label>
+      <label class="setting">
+        <span><b>Sweep up last grains</b><small>The last block of a colour pulls in strays once it is 95% full</small></span>
+        <input id="sweep" type="checkbox" />
+      </label>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

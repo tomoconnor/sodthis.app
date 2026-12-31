@@ -1,0 +1,38 @@
+{
+  "id": "narrows",
+  "name": "Narrows",
+  "tier": "hard",
+  "seed": 3885,
+  "grid": { "cols": 7, "rows": 7 },
+  "walls": [
+    { "x": 0, "y": 0, "w": 1, "h": 1 },
+    { "x": 4, "y": 0, "w": 3, "h": 1 },
+    { "x": 4, "y": 1, "w": 1, "h": 1 }
+  ],
+  "trays": [
+    {
+      "x": 1, "y": 0, "w": 3, "h": 2,
+      "sand": [
+        { "color": "chalk", "x": 0, "y": 0.5, "w": 3, "h": 0.5 },
+        { "color": "clay", "x": 0, "y": 1, "w": 3, "h": 0.5 },
+        { "color": "moss", "x": 0, "y": 1.5, "w": 3, "h": 0.5 }
+      ]
+    },
+    {
+      "x": 5, "y": 1, "w": 2, "h": 3,
+      "sand": [
+        { "color": "slate", "x": 0, "y": 0, "w": 2, "h": 1 },
+        { "color": "chalk", "x": 0, "y": 1, "w": 2, "h": 1 },
+        { "color": "ochre", "x": 0, "y": 2, "w": 2, "h": 1 }
+      ]
+    }
+  ],
+  "blocks": [
+    { "color": "slate", "x": 4, "y": 5, "w": 2, "h": 2 },
+    { "color": "ochre", "x": 0, "y": 3, "w": 2, "h": 2 },
+    { "color": "chalk", "x": 1, "y": 6, "w": 3, "h": 1 },
+    { "color": "clay", "x": 2, "y": 2, "w": 3, "h": 1 },
+    { "color": "moss", "x": 4, "y": 4, "w": 3, "h": 1 },
+    { "color": "clay", "x": 1, "y": 5, "w": 3, "h": 1 }
+  ]
+}
