@@ -48,13 +48,13 @@ Change prices or heaps, then run `npm run balance`. Three bots play through the 
 
 | Bot            | Total | Longest wait |
 | -------------- | ----- | ------------ |
-| Upgrades first | 13:53 | 2:39         |
-| Gates first    | 13:49 | 2:44         |
-| Best return    | 10:46 | 1:42         |
+| Upgrades first | 4:03  | 0:57         |
+| Gates first    | 4:47  | 0:59         |
+| Best return    | 3:45  | 0:57         |
 
-**Bot times are not human times.** Bots never hesitate, look around or miss. The aim is 30 to 45 minutes for a person, which only people playing it can confirm.
+**Bot times are not human times.** Bots never hesitate, look around or miss. An earlier version, three times as long for the bots, dragged when a person played it.
 
-The length depends mostly on how many blade loads of gems there are, not on prices: to make the game longer, add gems or make later blades smaller.
+Three things set the length: prices, how far gems are from a pit, and how much a blade holds. Prices can only rise as far as the gems in reach will pay for.
 
 ## Layout
 

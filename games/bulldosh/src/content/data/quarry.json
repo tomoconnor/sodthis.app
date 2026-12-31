@@ -113,9 +113,11 @@
   ],
   "pits": [
     { "id": "yard", "x": 38, "z": 95, "w": 12, "d": 7 },
-    { "id": "cutting", "closed": true, "x": 119, "z": 34, "w": 12, "d": 7 },
+    { "id": "bowl", "x": 44, "z": 38, "w": 12, "d": 7 },
+    { "id": "cutting", "x": 120, "z": 37, "w": 12, "d": 7 },
     { "id": "deep", "x": 119, "z": 90, "w": 12, "d": 7 },
-    { "id": "lode", "closed": true, "x": 202, "z": 78, "w": 12, "d": 7 }
+    { "id": "lode", "x": 202, "z": 78, "w": 12, "d": 7 },
+    { "id": "lode2", "closed": true, "x": 199, "z": 50, "w": 12, "d": 7 }
   ],
   "gates": [
     { "id": "bowl", "opens": "North Bowl", "x": 28, "z": 70, "w": 28, "d": 2 },
@@ -124,23 +126,22 @@
     { "id": "lode", "opens": "Mother Lode", "x": 166, "z": 94, "w": 2, "d": 28 }
   ],
   "pads": [
-    { "id": "blade2", "label": "WIDER BLADE", "price": 360, "buy": { "dozer": { "width": 12, "height": 5, "power": 420 } }, "x": 36, "z": 122, "w": 10, "d": 7 },
-    { "id": "engine2", "label": "BIGGER ENGINE", "price": 1000, "buy": { "dozer": { "power": 620, "speed": 28 } }, "x": 56, "z": 83, "w": 10, "d": 7 },
-    { "id": "gate-bowl", "label": "TO NORTH BOWL", "price": 2000, "buy": { "gate": "bowl" }, "x": 38, "z": 82, "w": 10, "d": 7 },
-    { "id": "plates", "label": "SIDE PLATES", "price": 7500, "buy": { "dozer": { "plates": 2, "power": 900 } }, "x": 38, "z": 48, "w": 10, "d": 7 },
-    { "id": "gate-cutting", "label": "TO THE CUTTING", "price": 3100, "buy": { "gate": "cutting" }, "x": 64, "z": 29, "w": 10, "d": 7 },
-    { "id": "pit-cutting", "label": "NEW PIT", "price": 20000, "buy": { "pit": "cutting" }, "x": 139, "z": 47, "w": 10, "d": 7 },
-    { "id": "blade3", "label": "TALLER BLADE", "price": 28000, "buy": { "dozer": { "width": 14, "height": 6, "power": 1700 } }, "x": 99, "z": 38, "w": 10, "d": 7 },
-    { "id": "tracks", "label": "FAST TRACKS", "price": 13000, "buy": { "dozer": { "speed": 31 } }, "x": 91, "z": 30, "w": 10, "d": 7 },
+    { "id": "blade2", "label": "WIDER BLADE", "price": 250, "buy": { "dozer": { "width": 14, "height": 5, "power": 480 } }, "x": 36, "z": 122, "w": 10, "d": 7 },
+    { "id": "engine2", "label": "BIGGER ENGINE", "price": 600, "buy": { "dozer": { "power": 620, "speed": 28 } }, "x": 56, "z": 83, "w": 10, "d": 7 },
+    { "id": "gate-bowl", "label": "TO NORTH BOWL", "price": 1000, "buy": { "gate": "bowl" }, "x": 38, "z": 82, "w": 10, "d": 7 },
+    { "id": "plates", "label": "SIDE PLATES", "price": 4500, "buy": { "dozer": { "plates": 2, "power": 900 } }, "x": 38, "z": 48, "w": 10, "d": 7 },
+    { "id": "gate-cutting", "label": "TO THE CUTTING", "price": 2500, "buy": { "gate": "cutting" }, "x": 64, "z": 29, "w": 10, "d": 7 },
+    { "id": "blade3", "label": "TALLER BLADE", "price": 16000, "buy": { "dozer": { "width": 15, "height": 6, "power": 1700 } }, "x": 99, "z": 38, "w": 10, "d": 7 },
+    { "id": "tracks", "label": "FAST TRACKS", "price": 7000, "buy": { "dozer": { "speed": 31 } }, "x": 89, "z": 37, "w": 10, "d": 7 },
     { "id": "gate-deep", "label": "TO DEEP END", "price": 4800, "buy": { "gate": "deep" }, "x": 120, "z": 48, "w": 10, "d": 7 },
-    { "id": "magnet", "label": "MAGNET", "price": 27000, "buy": { "dozer": { "magnet": 8, "power": 2000 } }, "x": 120, "z": 77, "w": 10, "d": 7 },
-    { "id": "engine3", "label": "TURBO", "price": 31000, "buy": { "dozer": { "power": 3200, "speed": 33 } }, "x": 101, "z": 105, "w": 10, "d": 7 },
-    { "id": "plates2", "label": "BIGGER PLATES", "price": 33000, "buy": { "dozer": { "plates": 3, "power": 3600 } }, "x": 126, "z": 103, "w": 10, "d": 7 },
-    { "id": "gate-lode", "label": "TO MOTHER LODE", "price": 15000, "buy": { "gate": "lode" }, "x": 148, "z": 100, "w": 10, "d": 7 },
-    { "id": "pit-lode", "label": "NEW PIT", "price": 88000, "buy": { "pit": "lode" }, "x": 203, "z": 93, "w": 10, "d": 7 },
-    { "id": "engine4", "label": "MONSTER ENGINE", "price": 120000, "buy": { "dozer": { "power": 8000, "speed": 36 } }, "x": 189, "z": 80, "w": 10, "d": 7 },
-    { "id": "blade4", "label": "MEGA BLADE", "price": 92000, "buy": { "dozer": { "width": 16, "height": 7, "power": 5500 } }, "x": 183, "z": 105, "w": 10, "d": 7 },
-    { "id": "retire", "label": "RETIRE", "price": 560000, "buy": { "finish": true }, "x": 201, "z": 60, "w": 10, "d": 7 }
+    { "id": "magnet", "label": "MAGNET", "price": 16000, "buy": { "dozer": { "magnet": 8, "power": 2000 } }, "x": 120, "z": 77, "w": 10, "d": 7 },
+    { "id": "engine3", "label": "TURBO", "price": 20000, "buy": { "dozer": { "power": 3200, "speed": 33 } }, "x": 101, "z": 105, "w": 10, "d": 7 },
+    { "id": "plates2", "label": "BIGGER PLATES", "price": 20000, "buy": { "dozer": { "plates": 3, "power": 3600 } }, "x": 126, "z": 103, "w": 10, "d": 7 },
+    { "id": "gate-lode", "label": "TO MOTHER LODE", "price": 9700, "buy": { "gate": "lode" }, "x": 148, "z": 100, "w": 10, "d": 7 },
+    { "id": "pit-lode", "label": "SECOND PIT", "price": 58000, "buy": { "pit": "lode2" }, "x": 203, "z": 93, "w": 10, "d": 7 },
+    { "id": "engine4", "label": "MONSTER ENGINE", "price": 70000, "buy": { "dozer": { "power": 8000, "speed": 36 } }, "x": 189, "z": 80, "w": 10, "d": 7 },
+    { "id": "blade4", "label": "MEGA BLADE", "price": 80000, "buy": { "dozer": { "width": 17, "height": 7, "power": 5500 } }, "x": 183, "z": 105, "w": 10, "d": 7 },
+    { "id": "retire", "label": "RETIRE", "price": 540000, "buy": { "finish": true }, "x": 201, "z": 60, "w": 10, "d": 7 }
   ],
   "areas": [
     { "id": "yard", "name": "Front Yard", "x": 0, "z": 71, "w": 85, "d": 71, "sand": "#c7a986", "rock": "#4c6472" },

@@ -4,7 +4,7 @@ Mobile-first browser game: drive a bulldozer, push gems into a pit, buy upgrades
 
 ## Status
 
-Complete: five areas, an ending, bots, sound and saving. The owner approved how pushing feels on a one-area test map, but has not yet played the whole game. Still to ask them: is it twitchy, does the wider blade feel like a treat, does spill look right in motion, and how long does the game take a person (the aim is 30 to 45 minutes)?
+Complete: five areas, an ending, bots, sound and saving. The owner has played it: steering, graphics, spill and sound are all approved, but it dragged because upgrades took too long to earn. Prices were cut and every area given a pit. Still to ask them: does it drag now, is it too short, and is the first wider blade a treat (they said "kinda" when it was 12 wide; it is now 14)?
 
 ## Commands
 
@@ -55,7 +55,7 @@ Known flaw: the first blade carries roughly 15 to 30% less on a slant than strai
 - The loader rejects maps where a dozer cannot fit, gems could be stranded, or gems in reach are worth less than 1.25 times everything on sale. Fix the level, not the check.
 - Heaps must not touch the pit, or gems sell themselves before play starts.
 - A new gem type needs its own shape as well as a colour. Shapes are drawn in `src/render/gems.ts`.
-- The game's length depends on blade loads of gems, not on prices. Run `npm run balance` after any change; `tests/balance.test.ts` holds the targets.
+- **Do not make it a grind.** The owner's complaint was waiting for upgrades, so prefer short over long: the brief's 30 to 45 minutes comes second. Every area has its own open pit. Run `npm run balance` after any change; `tests/balance.test.ts` holds the targets.
 - `tests/fixtures/slice.json` is the test map whose feel the owner approved. The feel tests use it, so leave it alone.
 - Gates can run across the map or up it, so models must not assume which.
 - Changing the level or the feel constants changes state hashes and breaks old snapshots. Players with a save are told, and start again. Raise `SNAPSHOT_VERSION` if the snapshot's fields change.

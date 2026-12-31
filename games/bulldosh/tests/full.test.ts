@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL } from '../src/content';
-import { Sim, type Snapshot } from '../src/sim';
+import { inRect, Sim, type Snapshot } from '../src/sim';
 import { ledger, level, misplaced, run, STILL, UP, wander } from './helpers';
 
 const pad = (id: string, buy: object, x: number, z: number, price = 100) => ({
@@ -129,6 +129,14 @@ describe('the shipped game', () => {
     const sim = new Sim(LEVEL);
     run(sim, STILL, 300);
     expect(sim.money).toBe(0);
+  });
+
+  it('has a pit ready to use in every area', () => {
+    for (const a of LEVEL.areas)
+      expect(
+        LEVEL.pits.some((p) => !p.closed && inRect(a, p.x, p.z)),
+        a.name,
+      ).toBe(true);
   });
 
   it('rejects a closed pit that nobody sells, and an open one that somebody does', () => {
