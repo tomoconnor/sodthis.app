@@ -16,7 +16,10 @@ export interface Pose {
 const enum Part { Hull, Blade, Wing }
 
 /** How far ahead of the hull's middle the blade's face is, `u` cells along it. */
-export const faceAt = (u: number, width: number): number => BLADE_REACH + BLADE_CURL * ((2 * u) / width) ** 2;
+export const faceAt = (u: number, width: number): number => {
+  const across = (2 * u) / width;
+  return BLADE_REACH + BLADE_CURL * across * across;
+};
 
 export const wingReach = (stats: DozerStats): number => BLADE_REACH + Math.max(WING_BASE, stats.plates);
 
