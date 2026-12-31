@@ -42,8 +42,8 @@ describe('the same seed and commands', () => {
   it('give a farm that is known. If this changes, old saves play differently: do it on purpose', () => {
     expect([log.length, first.hash()]).toMatchInlineSnapshot(`
       [
-        1282,
-        "f116c707",
+        1215,
+        "fd67f59f",
       ]
     `);
   });
@@ -64,7 +64,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 4, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 5, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),
@@ -118,6 +118,15 @@ describe('saving', () => {
     const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 3, settings: {}, farm: old }) }));
     const back = saves.load();
     expect([back?.tile[40], back?.hedges.reduce((n, on) => n + on, 0)]).toEqual([T.grass, 7]);
+  });
+
+  it('leaves dragging to be learned on a farm from before it was an idea', () => {
+    const farm = fresh(1);
+    const old = farm.snapshot();
+    old.level = old.level.slice(0, -2);
+    const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 4, settings: {}, farm: old }) }));
+    const back = saves.load();
+    expect([back?.has('dragTill'), back?.has('dragWater'), back?.hash()]).toEqual([0, 0, farm.hash()]);
   });
 
   it('carries on without storage', () => {

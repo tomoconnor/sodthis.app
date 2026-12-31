@@ -28,6 +28,7 @@ npm run pace       # bots play both phases at a guessed human speed; not a playt
 - `src/sim/yard.ts` holds phase 2's goods, recipes and animals. At night everything sells but what `Farm.needed` keeps back for factories, animals and orders.
 - Hedges are not tiles. They grow on the lines between tiles, numbered in `src/sim/edges.ts`, so they take up no land: the owner found that hedges which filled tiles cost too much of it. For hedges alone, a `build` command's `at` lists lines.
 - A pipe can run under a road: the tile is a road and `under` is 1. Clearing takes the road first.
+- Dragging to till and to water are ideas to buy (`dragTill`, `dragWater`), at the owner's request. Only `main.ts` checks them: the sim takes one tile at a time either way. Sowing and picking can always be dragged.
 - A new version of the save needs a step in `save.ts` that brings the last one along: the owner's farm is real.
 - New mutable state must go into `snapshot`, `restore` and `hash`. `happened` is for sound and pictures only, and never read by the sim.
 - `tests/play.test.ts` pins a hash. Change it only when the rules were meant to change.

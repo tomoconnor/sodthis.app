@@ -19,7 +19,8 @@ import {
 } from '../src/sim';
 
 /** Seconds a person is assumed to need. Guesses: these are not playtests. */
-export const PACE = { job: 0.4, tool: 1.5, build: 4, menu: 6, day: 3 };
+/** `tap` is a job done one tile at a time, before dragging is learned. */
+export const PACE = { job: 0.4, tap: 0.7, tool: 1.5, build: 4, menu: 6, day: 3 };
 
 export interface Style {
   readonly name: string;
@@ -40,6 +41,7 @@ export const STYLES: readonly Style[] = [
     name: 'cautious',
     wants: [
       'corn',
+      'dragTill',
       'berries',
       'hand',
       'silos',
@@ -72,6 +74,7 @@ export const STYLES: readonly Style[] = [
     name: 'automation',
     wants: [
       'corn',
+      'dragTill',
       'hand',
       'hand',
       'berries',
@@ -103,7 +106,20 @@ export const STYLES: readonly Style[] = [
   },
   {
     name: 'wheat only',
-    wants: ['silos', 'hand', 'silos', 'boots', 'hand', 'boots', 'machines', 'hand', 'machines', 'tractor', 'hand'],
+    wants: [
+      'dragTill',
+      'silos',
+      'hand',
+      'silos',
+      'boots',
+      'hand',
+      'boots',
+      'machines',
+      'hand',
+      'machines',
+      'tractor',
+      'hand',
+    ],
     paddocks: 0,
     factories: 3,
     well: 300,
@@ -113,6 +129,8 @@ export const STYLES: readonly Style[] = [
     wants: [
       'almanac',
       'corn',
+      'dragTill',
+      'dragWater',
       'almanac',
       'boots',
       'almanac',
@@ -280,7 +298,8 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[], unt
     const job = (c: Command): boolean => {
       const jobs = farm.jobs;
       if (!run(c)) return false;
-      seconds += PACE.job * (farm.jobs - jobs);
+      const slow = (c.do === 'till' && !farm.has('dragTill')) || (c.do === 'water' && !farm.has('dragWater'));
+      seconds += (slow ? PACE.tap : PACE.job) * (farm.jobs - jobs);
       tools.add(c.do === 'plant' ? c.crop : c.do);
       return true;
     };

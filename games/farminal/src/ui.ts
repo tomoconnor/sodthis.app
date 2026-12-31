@@ -546,7 +546,8 @@ export class Ui {
     const card = this.card('Ideas', 'list');
     this.refresh = () => this.openIdeas();
     element('p', '', card, `You have ${farm.ideas.toLocaleString('en-GB')}. Every $10 you sell makes one.`);
-    const known = UPGRADES.filter((u) => farm.priceNext(u) !== null);
+    const first: readonly Upgrade[] = ['dragTill', 'dragWater'];
+    const known = [...first, ...UPGRADES.filter((u) => !first.includes(u))].filter((u) => farm.priceNext(u) !== null);
     for (const u of known) {
       const price = farm.priceNext(u)!;
       const item = button('item', card, () => this.act.learn(u));
@@ -570,6 +571,8 @@ export class Ui {
         compost: ICON.till,
         machines: ICON.machine,
         tractor: ICON.tractor,
+        dragTill: ICON.till,
+        dragWater: ICON.water,
       };
       if (art[u].startsWith('<')) item.insertAdjacentHTML('beforeend', art[u]);
       else item.append(image(art[u]));

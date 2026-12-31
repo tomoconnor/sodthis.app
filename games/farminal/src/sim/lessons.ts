@@ -21,7 +21,7 @@ export interface Lesson {
 export const LESSONS: readonly Lesson[] = [
   {
     job: 'Till 8 tiles',
-    how: 'Tap Till, then drag over the grass beside the road.',
+    how: 'Tap Till, then tap the grass beside the road, one tile at a time.',
     count: { done: 'till' },
     goal: 8,
     pays: 10,
@@ -53,7 +53,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     job: 'Water 8 crops',
-    how: 'Crops still grow dry, but give more if watered every day. Sow some, tap Water and drag.',
+    how: 'Crops still grow dry, but give more if watered every day. Sow some, tap Water, then tap each one.',
     count: { done: 'water' },
     goal: 8,
     pays: 30,
@@ -61,7 +61,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     job: 'Learn to grow corn',
-    how: 'Selling gives you ideas. Tap the light bulb to spend them.',
+    how: 'Selling gives you ideas. Tap the light bulb to spend them. One lets you drag to till.',
     count: { have: 'corn' },
     goal: 1,
     pays: 40,

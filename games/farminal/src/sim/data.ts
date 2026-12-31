@@ -78,6 +78,9 @@ export const UPGRADES = [
   'machines',
   'tractor',
   'foreman',
+  // Saves store levels in this order, so new ones go at the end.
+  'dragTill',
+  'dragWater',
 ] as const;
 export type Upgrade = (typeof UPGRADES)[number];
 export interface UpgradeStats {
@@ -113,6 +116,8 @@ export const UPGRADE: Record<Upgrade, UpgradeStats> = {
     prices: [300, 900, 2000],
     yard: true,
   },
+  dragTill: { name: 'Drag to till', about: 'Drag to till a whole row, not one tile at a time.', prices: [10] },
+  dragWater: { name: 'Drag to water', about: 'Drag to water a whole row, not one tile at a time.', prices: [20] },
   tractor: { name: 'Tractors', about: 'Farmhands do two jobs an hour.', prices: [600], yard: true },
   foreman: { name: 'Foreman', about: 'Can choose what a factory makes, afresh each day.', prices: [400], yard: true },
 };

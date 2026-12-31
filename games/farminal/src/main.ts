@@ -327,7 +327,7 @@ function start(root: HTMLElement): void {
 
   const fingers = new Map<number, { x: number; y: number }>();
   let from: { x: number; y: number; at: number } | null = null;
-  let stroke: { cell: number | null; done: number; why: string | null; begun: boolean } | null = null;
+  let stroke: { cell: number | null; done: number; why: string | null; begun: boolean; short: boolean } | null = null;
   let moved = false;
   let pinch: { far: number; zoom: number; x: number; y: number } | null = null;
 
@@ -341,6 +341,12 @@ function start(root: HTMLElement): void {
     if (cell === null || !stroke) return;
     if (tool === 'build') {
       layTo(cell);
+      return;
+    }
+    // Dragging these two has to be learned. Until then a stroke does the tile it began on.
+    const lacks = (tool === 'till' && !farm.has('dragTill')) || (tool === 'water' && !farm.has('dragWater'));
+    if (lacks && stroke.cell !== null) {
+      if (cell !== stroke.cell) stroke.short = true;
       return;
     }
     // A quick finger skips tiles, so do every one on the way.
@@ -401,7 +407,7 @@ function start(root: HTMLElement): void {
   const begin = (): void => {
     if (!from || stroke?.begun) return;
     if (tool === 'move' || (tool === 'build' && !build)) return;
-    stroke = { cell: null, done: 0, why: null, begun: true };
+    stroke = { cell: null, done: 0, why: null, begun: true, short: false };
     work(view.tileAt(from.x, from.y));
   };
   const endIfDark = (): void => {
@@ -462,6 +468,7 @@ function start(root: HTMLElement): void {
       if (cancelled) plan = [...planned];
       else planned = [...plan];
     } else if (stroke.done === 0 && stroke.why && !cancelled) ui.say(stroke.why, 2.5);
+    else if (stroke.short && !cancelled) ui.say('One tile at a time. The light bulb has an idea for that.', 3);
     if (farm.jobsLeft === 0 && stroke.done > 0) endIfDark();
     stroke = null;
     guide();
