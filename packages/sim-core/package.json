@@ -2,6 +2,7 @@
   "name": "@sodthis/sim-core",
   "private": true,
   "version": "0.1.0",
+  "license": "AGPL-3.0-only",
   "description": "Seeded random numbers and state hashing for deterministic sims",
   "type": "module",
   "exports": "./src/index.ts",

@@ -2,6 +2,7 @@
   "name": "@sodthis/links",
   "private": true,
   "version": "0.1.0",
+  "license": "AGPL-3.0-only",
   "description": "The links every page carries",
   "type": "module",
   "exports": "./src/index.ts",

@@ -2,6 +2,7 @@
   "name": "@sodthis/save",
   "private": true,
   "version": "0.1.0",
+  "license": "AGPL-3.0-only",
   "description": "Saved progress in localStorage",
   "type": "module",
   "exports": "./src/index.ts",
