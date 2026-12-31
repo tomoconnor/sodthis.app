@@ -121,6 +121,7 @@ export const ICON = {
   earth: svg(
     `<path fill="#9a6440" d="M3 13h18v8H3z"/><path fill="#5f3a26" d="M3 17h18v4H3z"/><path fill="#8fd163" d="M11 13c0-5-3-7-6-7 0 4 2 7 6 7zM12.500 13c0-6 3-9 7-9 0 5-3 9-7 9z"/>`,
   ),
+  fold: svg(`<path ${line} stroke="#fff6e6" stroke-width="3" d="m5 15 7-7 7 7"/>`),
   play: svg('<path fill="currentColor" d="M7 4.500v15l13-7.500z"/>'),
   pause: svg('<path fill="currentColor" d="M6 4.500h4v15H6zM14 4.500h4v15h-4z"/>'),
 } as const;
@@ -170,6 +171,7 @@ export interface Actions {
   drone(count: number): void;
   duty(from: Duty, to: Duty): void;
   menu(): void;
+  shrink(panel: 'top' | 'dock'): void;
 }
 
 /** What the row above the tools is for. */
@@ -214,6 +216,8 @@ export class Ui {
   private readonly valley: HTMLButtonElement;
   /** The plot picked on the map. */
   private plot: number | null = null;
+  private readonly topHandle: HTMLButtonElement;
+  private readonly dockHandle: HTMLButtonElement;
   readonly dock: HTMLElement;
   readonly top: HTMLElement;
   private readonly goods: Record<Good, string>;
@@ -258,7 +262,12 @@ export class Ui {
     this.market = element('div', 'market', this.top);
     this.lesson = button('lesson', this.top, () => this.openLesson());
 
+    this.topHandle = button('handle', this.top, () => act.shrink('top'));
+    this.topHandle.innerHTML = ICON.fold;
+
     this.dock = element('div', 'dock', root);
+    this.dockHandle = button('handle', this.dock, () => act.shrink('dock'));
+    this.dockHandle.innerHTML = ICON.fold;
     const side = element('div', 'side', this.dock);
     this.said = element('p', 'said', this.dock);
     this.measured = element('p', 'measured', root);
@@ -297,6 +306,18 @@ export class Ui {
     this.day = button('main next', days, () => act.day(), 'Next day');
     this.day.dataset.press = 'day';
     ideas.dataset.press = 'ideas';
+  }
+
+  /** Leaves the money and the days, and hides the rest. */
+  shrink(top: boolean, dock: boolean): void {
+    this.top.classList.toggle('small', top);
+    this.dock.classList.toggle('small', dock);
+    this.topHandle.setAttribute('aria-label', top ? 'Show prices and jobs' : 'Hide prices and jobs');
+    this.dockHandle.setAttribute('aria-label', dock ? 'Show tools' : 'Hide tools');
+    this.topHandle.setAttribute('aria-expanded', String(!top));
+    this.dockHandle.setAttribute('aria-expanded', String(!dock));
+    // Find the button to press again: it may have gone, or come back.
+    this.shown.press = '';
   }
 
   /** Changes the page only where something is different. */
@@ -400,7 +421,9 @@ export class Ui {
     const row = [...this.row.children].map((b) => b.getAttribute('data-press')).join();
     this.put('press', `${press} ${row} ${this.shown.known}`, () => {
       for (const b of this.root.querySelectorAll('.pulse')) b.classList.remove('pulse');
-      const b = press ? this.root.querySelector(`[data-press="${press}"]`) : null;
+      const at = press ? this.root.querySelector<HTMLElement>(`[data-press="${press}"]`) : null;
+      // Out of sight in the small panel: point at what brings it back.
+      const b = at && at.offsetParent === null && this.dock.contains(at) ? this.dockHandle : at;
       b?.classList.add('pulse');
       b?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });

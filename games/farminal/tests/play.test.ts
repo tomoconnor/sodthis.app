@@ -51,6 +51,24 @@ describe('the same seed and commands', () => {
 });
 
 describe('saving', () => {
+  it('sets aside a farm it cannot read, and can bring it back', () => {
+    const kept = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+    };
+    const farm = fresh(1).snapshot();
+    const broken = JSON.stringify({ version: 8, farm: { ...farm, drones: undefined } });
+    kept.set('sodthis:farminal:save', broken);
+    const saves = new Saves(() => store);
+    expect([saves.lost, saves.load(), saves.found()]).toEqual([true, null, null]);
+    // Playing on writes over the save, but not over what was set aside.
+    saves.write(fresh(2));
+    expect(kept.get('sodthis:farminal:lost')).toBe(broken);
+    // As if the fault had been in the game, and was mended.
+    kept.set('sodthis:farminal:lost', JSON.stringify({ version: 8, farm }));
+    expect(new Saves(() => store).found()?.hash()).toBe(fresh(1).hash());
+  });
   it('keeps the farm and settings', () => {
     const store = memory();
     const farm = fresh(3);

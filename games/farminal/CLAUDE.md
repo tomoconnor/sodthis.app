@@ -37,6 +37,9 @@ npm run pace       # bots play all the phases so far at a guessed human speed; n
 - Dragging to till and to water are ideas to buy (`dragTill`, `dragWater`), at the owner's request. Only `main.ts` checks them: the sim takes one tile at a time either way. Both work like hedges, at the owner's request: drag out a box, and it is all done when the finger lifts. Sowing and picking can always be dragged.
 - What a taken order asks for is saved until it is sent: it does not sell overnight, and factories leave it alone. Animals still eat it, so that an order never starves them.
 - A silo can be set aside for one good (`holds`). That good fills its own silos first and then the shared ones; nothing else may use them. They stay full overnight. Ask `Farm.roomFor`, never `room - stored`.
+- **Never serve the owner's phone from the folder being edited.** Doing that destroyed their real farm: the page reloaded half way through a change, could not read the save, and a new farm was written over it. Serve a separate checkout of finished commits.
+- A save that cannot be read is kept under `sodthis:farminal:lost`, and the menu offers it once it can be read.
+- Both panels fold away, and stay that way. When the tools are hidden, no tool may stay in hand.
 - A new version of the save needs a step in `STEPS` in `save.ts` that brings the last one along: the owner's farm is real.
 - New mutable state must go into `snapshot`, `restore` and `hash`. `happened` is for sound and pictures only, and never read by the sim.
 - `tests/play.test.ts` pins a hash. Change it only when the rules were meant to change.

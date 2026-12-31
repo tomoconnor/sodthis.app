@@ -19,6 +19,9 @@ import {
 const VERSION = 8;
 
 export interface Settings {
+  /** Panels made small, to show more of the farm. */
+  smallTop: boolean;
+  smallDock: boolean;
   muted: boolean;
   /** null follows the device setting. */
   still: boolean | null;
@@ -26,35 +29,71 @@ export interface Settings {
   told: string[];
 }
 
+const LOST = 'sodthis:farminal:lost';
+
+/** The farm in a save, brought up to this version, or undefined. */
+function upToDate(r: Record<string, unknown>): unknown {
+  if (r.version === VERSION) return r.farm;
+  if (typeof r.version !== 'number' || !STEPS[r.version - 1]) return undefined;
+  return STEPS.slice(r.version - 1).reduce((farm, step) => step(farm), r.farm);
+}
+function readable(farm: unknown): Farm | null {
+  if (!farm) return null;
+  try {
+    return Farm.restore(farm as Snapshot);
+  } catch {
+    return null;
+  }
+}
+
 /** The farm and the settings. If storage is blocked, full or corrupt, the game carries on in memory. */
 export class Saves {
-  readonly settings: Settings = { muted: false, still: null, told: [] };
+  readonly settings: Settings = { smallTop: false, smallDock: false, muted: false, still: null, told: [] };
   /** True if there was a farm that could not be read. */
   lost = false;
   private farm: unknown;
   private readonly slot: SaveSlot;
 
-  constructor(store: () => Store = () => localStorage) {
+  constructor(private readonly store: () => Store = () => localStorage) {
     this.slot = new SaveSlot('farminal', null, store);
     const r = this.slot.read();
     const s = (typeof r.settings === 'object' && r.settings !== null ? r.settings : {}) as Record<string, unknown>;
     if (typeof s.muted === 'boolean') this.settings.muted = s.muted;
+    if (typeof s.smallTop === 'boolean') this.settings.smallTop = s.smallTop;
+    if (typeof s.smallDock === 'boolean') this.settings.smallDock = s.smallDock;
     if (typeof s.still === 'boolean') this.settings.still = s.still;
     if (Array.isArray(s.told)) this.settings.told = s.told.filter((v): v is string => typeof v === 'string');
-    if (r.version === VERSION) this.farm = r.farm;
-    else if (typeof r.version === 'number' && STEPS[r.version - 1])
-      this.farm = STEPS.slice(r.version - 1).reduce((farm, step) => step(farm), r.farm as unknown);
-    else if (r.farm) this.lost = true;
+    this.farm = upToDate(r);
+    // Set aside a farm that cannot be read before anything is written over it: a later fix may bring it back.
+    if (r.farm && !readable(this.farm)) {
+      this.lost = true;
+      this.farm = undefined;
+      try {
+        if (!store().getItem(LOST)) store().setItem(LOST, JSON.stringify(r));
+      } catch {
+        // Nowhere to put it.
+      }
+    }
+  }
+  /** A farm that was set aside, if it can be read now. */
+  found(): Farm | null {
+    try {
+      return readable(upToDate(JSON.parse(this.store().getItem(LOST) || '{}')));
+    } catch {
+      return null;
+    }
+  }
+  /** Once it has been brought back. */
+  forget(): void {
+    try {
+      this.store().setItem(LOST, '');
+    } catch {
+      // It will only be offered again.
+    }
   }
 
   load(): Farm | null {
-    if (!this.farm) return null;
-    try {
-      return Farm.restore(this.farm as ReturnType<Farm['snapshot']>);
-    } catch {
-      this.lost = true;
-      return null;
-    }
+    return readable(this.farm);
   }
 
   write(farm: Farm): void {

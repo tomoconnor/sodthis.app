@@ -301,7 +301,7 @@ svg {
 .side {
   position: absolute;
   right: 8px;
-  bottom: calc(100% + 64px);
+  bottom: calc(100% + 88px);
   display: grid;
   gap: 8px;
 }
@@ -334,10 +334,52 @@ svg {
   max-width: 560px;
   margin: 0 auto;
 }
+/* A small tab with a bigger place to press. */
+.handle {
+  position: relative;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: #1b262fd9;
+}
+.handle::after {
+  content: "";
+  position: absolute;
+  inset: -4px -8px -18px;
+}
+.handle svg {
+  width: 20px;
+  height: 20px;
+}
+.dock > button.handle {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: 64px;
+  translate: -50% 0;
+  border-radius: 12px 12px 0 0;
+  background: #1b262f;
+}
+.dock > .handle::after {
+  inset: -18px -8px -2px;
+}
+.dock:not(.small) > .handle svg,
+.top.small > .handle svg {
+  rotate: 180deg;
+}
+.top.small > :is(.market, .lesson),
+.dock.small > :is(.tools, .row:not(.tile, .confirm)) {
+  display: none;
+}
 .said {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 34px);
   width: max-content;
   max-width: min(92%, 440px);
   margin: 0;
@@ -861,10 +903,10 @@ div.item {
 @media (max-height: 640px) {
   .side {
     grid-auto-flow: column;
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 34px);
   }
   .dock .said {
-    bottom: calc(100% + 66px);
+    bottom: calc(100% + 92px);
   }
 }
 @media (max-height: 520px) {

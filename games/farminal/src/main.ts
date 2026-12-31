@@ -195,9 +195,20 @@ function start(root: HTMLElement): void {
     duty: (from, to) => {
       if (attempt({ do: 'duty', from, to })) ui.update();
     },
+    shrink: (panel) => {
+      if (panel === 'top') settings.smallTop = !settings.smallTop;
+      else {
+        settings.smallDock = !settings.smallDock;
+        // Never leave a tool in hand that cannot be seen.
+        if (settings.smallDock) pick('move');
+      }
+      ui.shrink(settings.smallTop, settings.smallDock);
+      saves.flush();
+    },
     menu: () => menu(),
   });
   ui.farm = farm;
+  ui.shrink(settings.smallTop, settings.smallDock);
 
   const menu = (): void =>
     ui.openMenu([
@@ -224,7 +235,35 @@ function start(root: HTMLElement): void {
           saves.flush();
         },
       },
-      // Only for trying out, so it is not in the built game.
+      ...(saves.found()
+        ? [
+            {
+              text: () => 'Bring back my lost farm',
+              act: () =>
+                ui.tell('Bring it back?', ['It replaces the farm you have now.'], 'Yes, bring it back', () => {
+                  farm = saves.found() ?? farm;
+                  reset();
+                  saves.write(farm);
+                  saves.forget();
+                }),
+            },
+          ]
+        : []),
+      // Only for trying out, so these are not in the built game.
+      ...(import.meta.env.DEV
+        ? [
+            {
+              text: () => 'Test: a farm at Headquarters',
+              act: () =>
+                ui.tell('Use a test farm?', ['It replaces the farm you have now.'], 'Yes, use it', () => {
+                  void import('../tools/hq').then(({ hq }) => {
+                    farm = hq();
+                    reset();
+                  });
+                }),
+            },
+          ]
+        : []),
       ...(import.meta.env.DEV ? [{ text: () => 'Test: the zoom out', act: leave }] : []),
       {
         text: () => 'Start again',
