@@ -32,6 +32,7 @@ npm run record     # records a new winning game: only after changing the rules o
 
 - No merging, energy, lives, shop, ads, purchases or accounts. Only the spray bottle may slow wasps.
 - Danger is spikes, smell is dots, workers and scouts differ in shape: nothing is told by colour alone.
+- **The room stays plain and cool, and bright colour is kept for wasps, cake, defences and markings.** The owner found the first version, with checked tiles and clutter, hard to read.
 - Dropped slices float above everything, because one behind the cake could not be seen.
 - `render/merge.ts`, `render/quality.ts` and `audio/vibrate.ts` began as copies of Bulldosh's. Sharing them means changing Bulldosh, so ask first.
 - Bot results do not show that the game is fun. Say so wherever they are reported.
