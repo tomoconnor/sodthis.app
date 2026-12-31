@@ -81,9 +81,9 @@
   "gems": [
     { "id": "mint", "name": "Mintstone", "value": 1, "weight": 1, "shape": "nugget", "colour": "#4fe3ae" },
     { "id": "amber", "name": "Honeybar", "value": 3, "weight": 1.2, "shape": "bar", "colour": "#ffc53d" },
-    { "id": "sky", "name": "Skydisc", "value": 8, "weight": 1.45, "shape": "disc", "colour": "#4fb4ff" },
-    { "id": "rose", "name": "Rosespike", "value": 20, "weight": 1.75, "shape": "spike", "colour": "#ff6fa3" },
-    { "id": "sun", "name": "Sunstar", "value": 50, "weight": 2.1, "shape": "star", "colour": "#ffef7a" }
+    { "id": "sky", "name": "Skydisc", "value": 8, "weight": 1.8, "shape": "disc", "colour": "#4fb4ff" },
+    { "id": "rose", "name": "Rosespike", "value": 20, "weight": 3, "shape": "spike", "colour": "#ff6fa3" },
+    { "id": "sun", "name": "Sunstar", "value": 50, "weight": 5, "shape": "star", "colour": "#ffef7a" }
   ],
   "heaps": [
     { "gem": "mint", "x": 20, "z": 106, "radius": 16, "height": 14 },

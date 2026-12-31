@@ -39,7 +39,7 @@ The name, art, characters, palette and layout are not reused.
 
 ## Decided while building the full game
 
-- **Weights rise gently** (1 to 2.1). Steeper ones left anyone who opened gates early with a dozer that could barely move.
+- **Weights rose gently** (1 to 2.1; since raised, see below). Steeper ones left anyone who opened gates early with a dozer that could barely move.
 - **The magnet** draws in thin scatterings beyond the ends of the blade, only while driving. Heaps are too heavy for it.
 - **Upgrades never make a stat worse**, whatever order they are bought in.
 - **Rock below the dozer sinks** rather than fading, and the dozer glows through gems that hide it.
@@ -52,6 +52,10 @@ The name, art, characters, palette and layout are not reused.
 - **Upgrades cost less.** They took too long to earn, and the game dragged. Bots now finish in about 4 minutes instead of
   11 to 14, and wait a minute at most.
 - **The first wider blade is 14 cells, not 12**, as on the test map. At 12 it was only "kinda" a treat.
+- **The last three gems are heavier** (1.8, 3 and 5; they were 1.45, 1.75 and 2.1). A player found the late game badly
+  weighted, which we took to mean too easy: the engine upgrades had outgrown the gems, and the last loads used about a
+  third of the power. Now each of the last two areas starts too heavy, and its upgrades fix that. Not yet played by a
+  person: check that opening every gate first is still fun.
 
 ## Sim
 

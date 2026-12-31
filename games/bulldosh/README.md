@@ -48,9 +48,9 @@ Change prices or heaps, then run `npm run balance`. Three bots play through the 
 
 | Bot            | Total | Longest wait |
 | -------------- | ----- | ------------ |
-| Upgrades first | 4:03  | 0:57         |
-| Gates first    | 4:47  | 0:59         |
-| Best return    | 3:45  | 0:57         |
+| Upgrades first | 4:13  | 0:57         |
+| Gates first    | 5:15  | 1:04         |
+| Best return    | 3:57  | 1:00         |
 
 **Bot times are not human times.** Bots never hesitate, look around or miss. An earlier version, three times as long for the bots, dragged when a person played it.
 
