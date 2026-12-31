@@ -377,13 +377,18 @@ export class Ui {
       const level = farm.price[n];
       const trend = level > 1.12 ? 'high' : level < 0.85 ? 'low' : 'fair';
       const count = farm.stock[n];
-      this.put(`price-${c}`, `${farm.priceOf(c)} ${trend} ${count} ${farm.hold[n]}`, () => {
+      const wanted = farm.ordered(c);
+      this.put(`price-${c}`, `${farm.priceOf(c)} ${trend} ${count} ${farm.hold[n]} ${wanted}`, () => {
         const b = this.market.children[i];
-        b.className = `price ${trend}${farm.hold[n] ? ' held' : ''}`;
+        b.className = `price ${trend}${farm.hold[n] || wanted > 0 ? ' held' : ''}`;
         b.querySelector('b')!.textContent = `$${farm.priceOf(c)}`;
-        b.querySelector('.stock')!.textContent = `${count}${farm.hold[n] ? ' kept' : ''}`;
+        b.querySelector('.stock')!.textContent =
+          wanted > 0 ? `${count}/${wanted}` : `${count}${farm.hold[n] ? ' kept' : ''}`;
         const words = { high: 'high', low: 'low', fair: 'fair' }[trend];
-        b.setAttribute('aria-label', `${GOOD[c].name}: $${farm.priceOf(c)} each, ${words}. ${count} stored.`);
+        b.setAttribute(
+          'aria-label',
+          `${GOOD[c].name}: $${farm.priceOf(c)} each, ${words}. ${count} stored.${wanted > 0 ? ` Saving ${wanted} for an order.` : ''}`,
+        );
       });
     });
   }
@@ -627,6 +632,8 @@ export class Ui {
     const card = this.card(p.kind === 'factory' ? 'Factory' : 'Paddock', 'list');
     this.refresh = () => this.openPlace(at);
     if (!farm.joined(p)) element('p', 'warn', card, 'It is not touching a road, so nothing can get in or out.');
+    const waits = farm.waitsFor(p);
+    if (waits) element('p', 'warn', card, `Waiting: ${GOOD[waits].name.toLowerCase()} is being saved for an order.`);
     if (p.kind === 'factory' && farm.jammed(p))
       element(
         'p',
@@ -744,7 +751,7 @@ export class Ui {
       'p',
       '',
       card,
-      `You can take ${farm.home.orders} at once, and have ${taken}. They are sent off as soon as you have enough.`,
+      `You can take ${farm.home.orders} at once, and have ${taken}. What they need is saved up, and sent off as soon as there is enough.`,
     );
     if (farm.orders.length === 0) element('p', 'quiet', card, 'Nobody wants anything today.');
     farm.orders.forEach((o, i) => {
@@ -791,6 +798,14 @@ export class Ui {
     }
     if (days === 0) element('p', 'quiet', chart, 'An almanac would show what is coming.');
     const count = farm.stock[n];
+    const wanted = farm.ordered(c);
+    if (wanted > 0)
+      element(
+        'p',
+        '',
+        card,
+        `Saving for an order: ${count} of ${wanted}. It goes off by itself when there are enough.`,
+      );
     const sell = button(
       'main',
       card,
@@ -802,7 +817,11 @@ export class Ui {
       'switch',
       card,
       () => this.act.hold(c, !farm.hold[n]),
-      farm.hold[n] ? 'Holding: keep it overnight' : 'Selling: goes every night',
+      farm.hold[n]
+        ? 'Holding: keep it overnight'
+        : wanted > 0
+          ? 'Selling again once the order goes'
+          : 'Selling: goes every night',
     );
     hold.setAttribute('aria-pressed', String(farm.hold[n]));
     const kept = farm.kept()[n];

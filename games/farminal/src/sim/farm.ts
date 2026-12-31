@@ -340,7 +340,22 @@ export class Farm {
     return this.supplied(p) && this.fits(p.makes);
   }
   private supplied(p: Place): boolean {
-    return p.makes >= 0 && this.joined(p) && RECIPES[p.makes].needs.every(([g, n]) => this.stock[goodAt(g)] >= n);
+    return p.makes >= 0 && this.joined(p) && RECIPES[p.makes].needs.every(([g, n]) => this.spare(g) >= n);
+  }
+  /** How many of a good the orders in hand are waiting for. */
+  ordered(good: Good): number {
+    const i = goodAt(good);
+    return this.orders.reduce((n, o) => n + (o.taken && o.good === i ? o.count : 0), 0);
+  }
+  /** What factories may use: orders come first. */
+  private spare(good: Good): number {
+    return Math.max(0, this.stock[goodAt(good)] - this.ordered(good));
+  }
+  /** What a factory is going without because it is being saved for an order. */
+  waitsFor(p: Place): Good | null {
+    if (p.makes < 0) return null;
+    const short = RECIPES[p.makes].needs.find(([g, n]) => this.spare(g) < n && this.ordered(g) > 0);
+    return short ? short[0] : null;
   }
   /** Whether a good is bought and sold here yet. */
   trades(good: Good): boolean {
@@ -959,7 +974,7 @@ export class Farm {
       let batches = this.batches;
       let adds = this.priceOf(makes);
       for (const [g, n] of needs) {
-        batches = Math.min(batches, Math.floor(this.stock[goodAt(g)] / n));
+        batches = Math.min(batches, Math.floor(this.spare(g) / n));
         adds -= this.priceOf(g) * n;
       }
       // Others making the same will bring its price down.

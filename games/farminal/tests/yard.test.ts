@@ -232,6 +232,30 @@ describe('orders', () => {
     expect(farm.orders.some((o) => o.count === 500)).toBe(false);
   });
 
+  it('come before factories and selling, until they are sent', () => {
+    const farm = works();
+    ok(farm, { do: 'build', build: 'factory', at: [BELOW] });
+    ok(farm, { do: 'make', at: BELOW, recipe: recipe('flour') });
+    quiet(farm);
+    farm.orders = [{ good: goodAt('wheat'), count: 30, pays: 900, until: 9, taken: true }];
+    const [p] = farm.places;
+    farm.stock[goodAt('wheat')] = 20;
+    expect([farm.canMake(p), farm.waitsFor(p)]).toEqual([false, 'wheat']);
+    ok(farm, { do: 'day' });
+    ok(farm, { do: 'day' });
+    expect([stock(farm, 'wheat'), stock(farm, 'flour')]).toEqual([20, 0]);
+    // Enough at last: it goes, and the factory and the market have the rest.
+    farm.stock[goodAt('wheat')] = 40;
+    ok(farm, { do: 'hour' });
+    expect([farm.filled, farm.waitsFor(p)]).toEqual([1, null]);
+    const left = stock(farm, 'wheat');
+    ok(farm, { do: 'hour' });
+    expect(stock(farm, 'wheat')).toBeLessThan(left);
+    farm.stock[goodAt('wheat')] = 100;
+    ok(farm, { do: 'day' });
+    expect(stock(farm, 'wheat')).toBeLessThanOrEqual(2 * farm.batches);
+  });
+
   it('only ask for things the farm could make', () => {
     const farm = new Farm(4);
     farm.phase = 2;
