@@ -124,7 +124,7 @@ export class SpaceUi {
         : can
           ? `By themselves: ${space.alone ? 'on' : 'off'}`
           : `${ALONE} farms: more help`;
-      this.alone.disabled = !can;
+      this.alone.disabled = !can && !space.whole;
       this.alone.classList.toggle('main', space.whole || space.alone);
       this.alone.setAttribute('aria-pressed', String(space.alone));
     });
