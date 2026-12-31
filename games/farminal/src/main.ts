@@ -33,9 +33,6 @@ import {
   type Animal,
   LAND_SQUARES,
   TOWNS,
-  World,
-  FARM,
-  Space,
   STARS,
 } from './sim';
 import { ICON, type Row, type Tool, Ui } from './ui';
@@ -85,9 +82,8 @@ function start(root: HTMLElement): void {
   /** Go straight to the world, with no journey: a saved game opens where it was left. */
   let jumping = false;
 
-  /** Kept from one farm to the next, and what the stars explain once. */
+  /** Kept from one farm to the next. */
   const SEEN = ['seen world', 'seen stars'];
-  const SPACE_TOLD = ['stars', 'signal', 'stray', 'gate', 'alone'];
   const told = (what: string): boolean => settings.told.includes(what);
   /** Says something once, the first time it matters. */
   const teach = (what: string, text: string, seconds = 9): boolean => {
@@ -292,80 +288,6 @@ function start(root: HTMLElement): void {
             },
           ]
         : []),
-      // Only for trying out, so these are not in the built game.
-      ...(import.meta.env.DEV && farm.world
-        ? [
-            {
-              text: () => 'Test: start the world again',
-              act: () =>
-                ui.tell(
-                  'Start the world again?',
-                  ['Your farm is not touched. The map goes back to one square.'],
-                  'Yes, start it',
-                  () => {
-                    farm.world = new World();
-                    farm.space = null;
-                    farm.phase = 4;
-                    view.fall();
-                    lastOne.stop();
-                    playing = false;
-                    settings.told = settings.told.filter((t) => t !== 'blight' && t !== 'ending');
-                    worldUi.pick(null);
-                    saves.write(farm);
-                    if (!view.arrived) leave(true);
-                  },
-                ),
-            },
-            {
-              text: () => 'Test: start the stars again',
-              act: () =>
-                ui.tell(
-                  'Start the stars again?',
-                  ['Your farm and your world are not touched.'],
-                  'Yes, start them',
-                  () => {
-                    farm.space = null;
-                    farm.phase = 5;
-                    playing = false;
-                    lastOne.stop();
-                    settings.told = settings.told.filter((t) => !SPACE_TOLD.includes(t));
-                    up();
-                  },
-                ),
-            },
-            {
-              text: () => 'Test: skip to the last part',
-              act: () => {
-                ui.close();
-                playing = false;
-                farm.space ??= new Space();
-                farm.space.state.fill(FARM);
-                farm.space.age.fill(4);
-                farm.space.end = 0;
-                farm.phase = 7;
-                unsaved = true;
-                if (view.arrived && !view.inSpace) view.rise(true);
-                if (view.inSpace) lastField();
-                else leave(true);
-              },
-            },
-          ]
-        : []),
-      ...(import.meta.env.DEV
-        ? [
-            {
-              text: () => 'Test: a farm at Headquarters',
-              act: () =>
-                ui.tell('Use a test farm?', ['It replaces the farm you have now.'], 'Yes, use it', () => {
-                  void import('../tools/hq').then(({ hq }) => {
-                    farm = hq();
-                    reset();
-                  });
-                }),
-            },
-          ]
-        : []),
-      ...(import.meta.env.DEV && !farm.world ? [{ text: () => 'Test: the zoom out', act: () => leave() }] : []),
       {
         text: () => 'Start again',
         act: () =>

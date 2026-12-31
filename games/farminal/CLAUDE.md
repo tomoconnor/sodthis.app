@@ -4,12 +4,12 @@ A farming game, drawn on a 2D canvas. **Spoilers: this file and PLAN.md describe
 
 ## Status
 
-Phases 1 (farming), 2 (factories, animals, orders), 3 (land and drones), 4 (the world map), 5 (the false ending), 6 (the stars) and 7 (the last field, and the real ending) are all playable, with a zoom out between 3 and 4 and another between 5 and 6. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. The owner finished phase 3 on day 255, where bots take 120 to 165 for sensible play: they enjoyed it, and the zoom out. They finished the first phase 4 in 554 months, about 10 minutes, and called it "kinda dull", so it was made shorter and given blight and united towns. Neither that version nor phases 6 and 7 are known to have been playtested. Not done yet: save export and import, the README, and the homepage.
+Phases 1 (farming), 2 (factories, animals, orders), 3 (land and drones), 4 (the world map), 5 (the false ending), 6 (the stars) and 7 (the last field, and the real ending) are all playable, with a zoom out between 3 and 4 and another between 5 and 6. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. The owner finished phase 3 on day 255, where bots take 120 to 165 for sensible play: they enjoyed it, and the zoom out. They finished the first phase 4 in 554 months, about 10 minutes, and called it "kinda dull", so it was made shorter and given blight and united towns. Neither that version nor phases 6 and 7 are known to have been playtested. Not done yet: save export and import.
 
 ## Commands
 
 ```
-npm run phone      # dev server on port 5216; the menu has "Test: the zoom out", and ?debug sets window.farminal
+npm run phone      # dev server on port 5216; ?debug sets window.farminal, whose farm a bot from tools/ can play on
 npm run check      # type check, tests and build
 npm run bench      # one day on a full farm; target under 4 ms
 npm run pace       # bots play all the phases so far at a guessed human speed; not a playtest, so say so when reporting it
