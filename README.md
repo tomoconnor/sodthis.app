@@ -40,7 +40,7 @@ npm run deploy          # every check, then puts dist/ live
 wrangler dev            # or try dist/ locally first, with the live headers
 ```
 
-The first deploy goes to a `workers.dev` address. To use the real one, uncomment `routes` in `wrangler.jsonc` and deploy again; the domain has to be in the same Cloudflare account.
+`routes` in `wrangler.jsonc` puts it at sodthis.app. For your own copy, change that to a domain in your Cloudflare account, or remove it to use a `workers.dev` address.
 
 Leave Cloudflare's Web Analytics off. The site promises no tracking, and the headers block its script anyway.
 

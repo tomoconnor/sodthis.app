@@ -4,7 +4,7 @@
   "name": "sodthis",
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
-  // "routes": [{ "pattern": "sodthis.app", "custom_domain": true }],
+  "routes": [{ "pattern": "sodthis.app", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page"
