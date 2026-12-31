@@ -54,7 +54,7 @@ Leave Cloudflare's Web Analytics off. The site promises no tracking, and the hea
 | `site`              | The homepage, built from `site/games.json`            |
 | `scripts`           | Build, preview and dev commands                       |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to change something or add a game.
+Found a bug, or want to help? Open an issue. [CONTRIBUTING.md](CONTRIBUTING.md) says how to become a collaborator, and how to add a game.
 
 ## Licence
 

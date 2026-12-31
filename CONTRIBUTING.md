@@ -1,6 +1,10 @@
 # Contributing
 
-Bug reports, fixes and new levels are welcome. For a new game or a rule change, open an issue first.
+Bug reports and ideas are welcome: [open an issue](https://github.com/tomoconnor/sodthis.app/issues).
+
+Only collaborators can open pull requests. To become one, open an issue saying what you would like to work on, and you may be added. You are also free to fork the project under its licence.
+
+The rest of this page is for collaborators.
 
 ## Before you send a change
 
