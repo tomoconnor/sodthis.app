@@ -44,7 +44,7 @@ describe('the same seed and commands', () => {
     expect([log.length, first.hash()]).toMatchInlineSnapshot(`
       [
         1215,
-        "694055e1",
+        "e329ec63",
       ]
     `);
   });
@@ -65,7 +65,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 7, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 8, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),

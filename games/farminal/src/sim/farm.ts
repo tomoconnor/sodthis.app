@@ -13,6 +13,7 @@ import {
   HOUSES,
   type HouseStats,
   LAND,
+  SKY,
   PER_IDEA,
   PRICE_HIGH,
   PRICE_LOW,
@@ -40,7 +41,7 @@ import {
   YARD,
 } from './data';
 import { besideEdge, EDGES, edgesRound } from './edges';
-import { LESSONS, type Lesson } from './lessons';
+import { LESSONS, type Lesson, VALLEY_LESSON } from './lessons';
 import {
   ANIMAL,
   ANIMALS,
@@ -54,8 +55,29 @@ import {
   type Order,
   type Place,
   RECIPES,
+  isPlace,
   SPAN,
 } from './yard';
+import {
+  DEPOT_SILOS,
+  DRONE_IDEAS,
+  DRONE_JOBS,
+  DRONE_KEEP,
+  DRONE_MORE,
+  DRONE_PRICE,
+  DRONE_SEEDS,
+  DRONES_MOST,
+  DUTIES,
+  type Duty,
+  isCrop,
+  LAND_PRICES,
+  LIE,
+  NATURE,
+  type Nature,
+  type Plan,
+  PLANS,
+  SEED_DAYS,
+} from './valley';
 
 /** Everything a player does. The same seed and commands always give the same farm. */
 export type Command =
@@ -70,6 +92,13 @@ export type Command =
   | { do: 'hold'; good: Good; on: boolean }
   /** Sets a factory's recipe, as an index into RECIPES, or -1 to let the foreman choose. */
   | { do: 'make'; at: number; recipe: number }
+  | { do: 'land'; plot: number }
+  /** What drones grow on a plot. */
+  | { do: 'plan'; plot: number; plan: Plan }
+  /** Buys one, for the fields. */
+  | { do: 'drone' }
+  /** Moves one to other work. */
+  | { do: 'duty'; from: Duty; to: Duty }
   /** Sets a silo aside for one good, or for anything if null. */
   | { do: 'label'; at: number; good: Good | null }
   | { do: 'buy'; at: number; animal: Animal; count: number }
@@ -103,7 +132,22 @@ export type Happening =
   | { is: 'storm' | 'frost'; lost: number; saved: number }
   | { is: 'gran' }
   | { is: 'lesson'; job: string; money: number }
+  | { is: 'land'; plot: number }
+  | { is: 'drone' }
   | { is: 'moved'; at: number; house: number };
+
+/** What the drones did in a day. Only for showing: it is not saved, and the rules never read it. */
+export interface Report {
+  /** Jobs done, and jobs they had no time for. */
+  did: number;
+  left: number;
+  /** Dollars of seed sown, and how much of that had to be bought. */
+  seed: number;
+  bought: number;
+  /** Crops left standing for want of room. */
+  full: number;
+}
+const blank = (): Report => ({ did: 0, left: 0, seed: 0, bought: 0, full: 0 });
 
 interface Ahead {
   weather: Weather;
@@ -148,6 +192,9 @@ export interface Snapshot {
   places: Place[];
   orders: Order[];
   filled: number;
+  drones: number[];
+  plans: number[];
+  seedStore: number;
   rng: number;
 }
 
@@ -159,6 +206,11 @@ const SIDES = [
   [1, 0],
   [-1, 0],
 ] as const;
+
+const LEVEL_AT = Object.fromEntries(UPGRADES.map((u, i) => [u, i])) as Record<Upgrade, number>;
+
+/** In place of a farmhand's number. Drones do too much to announce it all. */
+const DRONE = -2;
 
 export class Farm {
   readonly tall = TALL;
@@ -212,6 +264,16 @@ export class Farm {
   /** Orders filled so far. */
   filled = 0;
 
+  /** How many drones on each of DUTIES. */
+  drones: number[] = DUTIES.map(() => 0);
+  /** What drones grow on each plot, as an index into PLANS. */
+  plans: number[] = LIE.map(() => 0);
+  /** Dollars of seed the drones have put by. */
+  seedStore = 0;
+
+  /** Today so far, and yesterday. */
+  today = blank();
+  yesterday: Report | null = null;
   happened: Happening[] = [];
   /** Goes up whenever a tile looks different, so that drawings can be kept until then. */
   version = 0;
@@ -248,6 +310,26 @@ export class Farm {
     this.owned[plot] = 1;
     for (const at of plotTiles(plot)) this.tile[at] = T.grass;
   }
+  natureAt(at: number): Nature {
+    return LIE[plotOf(at)];
+  }
+  get plotCount(): number {
+    return this.owned.reduce((n, on) => n + on, 0);
+  }
+  get droneCount(): number {
+    return this.drones.reduce((n, d) => n + d, 0);
+  }
+  get dronePrice(): number {
+    return DRONE_PRICE + DRONE_MORE * this.droneCount;
+  }
+  /** Jobs a day for all the drones in the fields. */
+  get droneJobs(): number {
+    return (this.drones[0] * DRONE_JOBS * (2 + this.has('rotors'))) / 2;
+  }
+  landPrice(plot: number): number {
+    const next = LAND_PRICES[Math.min(this.plotCount - HOME.length, LAND_PRICES.length - 1)];
+    return Math.round((next * NATURE[LIE[plot]].dearer) / 100) * 100;
+  }
   owns(x: number, y: number): boolean {
     return x >= 0 && x < WIDE && y >= 0 && y < TALL && this.owned[plotOf(this.cell(x, y))] === 1;
   }
@@ -272,7 +354,7 @@ export class Farm {
     return WIDE * this.tall;
   }
   has(what: Upgrade): number {
-    return this.level[UPGRADES.indexOf(what)];
+    return this.level[LEVEL_AT[what]];
   }
   knows(crop: Crop): boolean {
     return crop === 'wheat' || this.has(crop) > 0;
@@ -303,7 +385,8 @@ export class Farm {
   gives(at: number): number {
     const crop = this.cropAt(at);
     if (!crop) return 0;
-    return this.dry[at] ? CROP[crop].gives : CROP[crop].wetGives;
+    const more = this.has('soil') + (this.natureAt(at) === 'rich' ? 1 : 0);
+    return (this.dry[at] ? CROP[crop].gives : CROP[crop].wetGives) + more;
   }
   priceOf(good: Good): number {
     return Math.max(1, Math.round(GOOD[good].price * this.home.fame * this.price[goodAt(good)]));
@@ -317,12 +400,17 @@ export class Farm {
   }
   /** Dollars for selling this many now. A big sale brings its own price down as it goes. */
   worth(good: Good, count: number): number {
-    const { price, glut } = GOOD[good];
+    const { price } = GOOD[good];
+    const glut = this.glutOf(good);
     const p = this.price[goodAt(good)];
     const after = Math.max(PRICE_LOW, p - count * glut);
     return Math.max(count, Math.round(count * price * this.home.fame * ((p + after) / 2)));
   }
 
+  /** How far selling one pushes its price down. */
+  private glutOf(good: Good): number {
+    return GOOD[good].glut * [1, 0.8, 0.64, 0.5][this.has('export')];
+  }
   get stored(): number {
     let n = 0;
     for (const s of this.stock) n += s;
@@ -344,8 +432,14 @@ export class Farm {
   }
   /** Whether it touches a road. Nothing gets in or out otherwise. */
   joined(p: Place): boolean {
-    return block(p.at, SPAN[p.kind]).some((at) => this.byRoad(at));
+    let on = this.joins.get(p);
+    if (on === undefined) {
+      on = block(p.at, SPAN[p.kind]).some((at) => this.byRoad(at));
+      this.joins.set(p, on);
+    }
+    return on;
   }
+  private joins = new WeakMap<Place, boolean>();
   knowsRecipe(i: number): boolean {
     const { makes, needs } = RECIPES[i];
     const taught = { cake: 'baking', jumper: 'knitting', pizza: 'pizza' } as const;
@@ -423,6 +517,7 @@ export class Farm {
     if (!this.siloMap) {
       this.siloMap = [0, ...GOODS.map(() => 0)];
       for (let i = 0; i < this.size; i++) if (this.tile[i] === T.silo && this.byRoad(i)) this.siloMap[this.holds[i]]++;
+      for (const p of this.places) if (p.kind === 'depot' && this.joined(p)) this.siloMap[0] += DEPOT_SILOS;
     }
     return this.siloMap;
   }
@@ -513,15 +608,25 @@ export class Farm {
     }
     return this.pipeMap;
   }
-  /** 1 wherever wells and pipes reach. */
+  get waterRadius(): number {
+    return WATER + 2 * this.has('spray');
+  }
+  /** 1 wherever wells and pipes reach, and beside the river. */
   piped(): Uint8Array {
-    if (!this.wetMap) this.wetMap = spread(this.flowing(), this.tall, WATER);
+    if (!this.wetMap) {
+      this.wetMap = spread(this.flowing(), this.tall, this.waterRadius);
+      for (let i = 0; i < this.size; i++)
+        if (this.tile[i] !== T.wild && this.natureAt(i) === 'river') this.wetMap[i] = 1;
+    }
     return this.wetMap;
   }
 
   /** 1 wherever a hedge keeps off storms and frost. */
   sheltered(): Uint8Array {
-    if (!this.lee) this.lee = this.shelterWith([]);
+    if (!this.lee) {
+      this.lee = this.shelterWith([]);
+      for (let i = 0; i < this.size; i++) if (this.natureAt(i) === 'calm') this.lee[i] = 1;
+    }
     return this.lee;
   }
   /** What would be sheltered with these lines hedged as well. */
@@ -552,6 +657,7 @@ export class Farm {
 
   priceNext(what: Upgrade): number | null {
     if (UPGRADE[what].yard && this.phase < 2) return null;
+    if (UPGRADE[what].valley && this.phase < 3) return null;
     return UPGRADE[what].prices[this.has(what)] ?? null;
   }
 
@@ -599,14 +705,14 @@ export class Farm {
           if (!c.at.every((id) => this.canHedge(id))) return 'Something is in the way.';
           return this.money < c.at.length * BUILD.hedge.price ? 'Not enough money.' : null;
         }
-        const big = c.build === 'factory' || c.build === 'paddock';
-        if (big && this.phase < 2) return 'There is no room for that yet.';
+        const big = isPlace(c.build);
+        if (big && this.phase < (c.build === 'depot' ? 3 : 2)) return 'There is no room for that yet.';
         if (big && c.at.length !== 1) return 'One at a time.';
         const all = this.covers(c.build, c.at);
         const free = all.filter((i) => this.canBuildOn(i, c.build));
         if (free.length === 0 || new Set(all).size !== all.length) return 'Needs empty land.';
         if (free.length < all.length) return 'Something is in the way.';
-        if (big && this.cutsHedge(c.at[0], SPAN[c.build as 'factory' | 'paddock'])) return 'A hedge is in the way.';
+        if (big && this.cutsHedge(c.at[0], SPAN[c.build as keyof typeof SPAN])) return 'A hedge is in the way.';
         if (this.money < c.at.length * BUILD[c.build].price) return 'Not enough money.';
         return null;
       }
@@ -652,8 +758,38 @@ export class Farm {
       case 'house': {
         const next = HOUSES[this.house + 1];
         if (!next) return 'There is nothing bigger.';
+        if (this.house + 1 === SKY && this.plotCount < PLOTS) return 'You must own the whole valley first.';
         return this.money < next.price ? `Needs $${next.price.toLocaleString('en-GB')}.` : null;
       }
+      case 'land': {
+        if (this.phase < 3) return 'You have enough land for now.';
+        if (!LIE[c.plot]) return 'That is not for sale.';
+        if (this.owned[c.plot]) return 'That is yours already.';
+        const [x, y] = plotCorner(c.plot);
+        const beside = [
+          [x - 1, y],
+          [x + PLOT, y],
+          [x, y - 1],
+          [x, y + PLOT],
+        ].some(([a, b]) => this.owns(a, b));
+        if (!beside) return 'It must touch land you own.';
+        const price = this.landPrice(c.plot);
+        return this.money < price ? `Needs $${price.toLocaleString('en-GB')}.` : null;
+      }
+      case 'plan':
+        if (this.phase < 3 || this.droneCount === 0) return 'You need a drone first.';
+        if (!this.owned[c.plot]) return 'That is not your land.';
+        if (!PLANS.includes(c.plan)) return 'Drones cannot grow that.';
+        if (isCrop(c.plan) && !this.knows(c.plan)) return `You have not learnt to grow ${c.plan}.`;
+        return c.plan === 'best' && !this.has('broker') ? 'You need a broker for that.' : null;
+      case 'drone':
+        if (this.phase < 3) return 'Nobody sells those round here.';
+        if (this.droneCount >= DRONES_MOST) return 'That is as many as the sky will hold.';
+        return this.money < this.dronePrice ? `Needs $${this.dronePrice.toLocaleString('en-GB')}.` : null;
+      case 'duty':
+        if (c.from === c.to || !DUTIES.includes(c.from) || !DUTIES.includes(c.to))
+          return 'They are doing that already.';
+        return this.drones[DUTIES.indexOf(c.from)] > 0 ? null : 'There are none to move.';
       case 'hour':
         return this.hour < HOURS ? null : 'The day is over.';
       case 'day':
@@ -663,7 +799,7 @@ export class Farm {
 
   /** Every tile a building would cover. Empty if it hangs over the edge. */
   covers(build: Build, at: readonly number[]): number[] {
-    if (build !== 'factory' && build !== 'paddock') return [...at];
+    if (!isPlace(build)) return [...at];
     const n = SPAN[build];
     return at.flatMap((i) => (i % WIDE > WIDE - n || i + (n - 1) * WIDE >= this.size ? [] : block(i, n)));
   }
@@ -716,6 +852,11 @@ export class Farm {
       making: () => this.places.filter((p) => p.makes >= 0 && this.joined(p)).length,
       paddocks: () => this.places.filter((p) => p.kind === 'paddock' && this.joined(p)).length,
       animals: () => this.places.reduce((n, p) => n + p.count, 0),
+      drones: () => this.droneCount,
+      thinkers: () => this.drones[2],
+      plots: () => this.plotCount,
+      plans: () => this.plans.filter((plan) => plan > 0).length,
+      depots: () => this.places.filter((p) => p.kind === 'depot' && this.joined(p)).length,
       filled: () => this.filled,
       fancy: () => this.places.filter((p) => p.makes >= FANCY).length,
     };
@@ -725,6 +866,10 @@ export class Farm {
   private study(c: Command): void {
     const l = this.lessonNow;
     if (l && 'done' in l.count && l.count.done === c.do) this.lessonDone++;
+    if (this.phase >= 3 && this.lesson < VALLEY_LESSON) {
+      this.lesson = VALLEY_LESSON;
+      this.lessonDone = 0;
+    }
     for (let now = this.lessonNow; now && this.lessonCount >= now.goal; now = this.lessonNow) {
       this.lesson++;
       this.lessonDone = 0;
@@ -810,7 +955,7 @@ export class Farm {
           this.under[i] = Number(both);
         }
         this.building = false;
-        if (c.build === 'factory' || c.build === 'paddock')
+        if (isPlace(c.build))
           this.places.push({ kind: c.build, at: c.at[0], makes: -1, auto: false, animal: -1, count: 0 });
         this.happened.push({ is: 'built', at: [...c.at], build: c.build });
         break;
@@ -818,7 +963,7 @@ export class Farm {
       case 'undo': {
         const { last } = this;
         if (!last) break;
-        if (last.build === 'factory' || last.build === 'paddock') this.places.pop();
+        if (isPlace(last.build)) this.places.pop();
         last.at.forEach((i, n) => {
           this.set(i, this.soils[n][0]);
           this.memory[i] = this.soils[n][1];
@@ -893,8 +1038,7 @@ export class Farm {
         this.ideas -= this.priceNext(c.what)!;
         this.level[UPGRADES.indexOf(c.what)]++;
         if (c.what === 'hand') this.hands.push({ x: WIDE >> 1, y: TALL >> 1 });
-        this.reachMap = null;
-        this.version++;
+        this.redraw();
         this.happened.push({ is: 'learnt', what: c.what });
         break;
       }
@@ -903,8 +1047,29 @@ export class Farm {
         this.money -= this.home.price;
         if (this.house === YARD) this.phase = 2;
         if (this.house === LAND) this.phase = 3;
+        if (this.house === SKY) this.phase = 4;
         this.version++;
         this.happened.push({ is: 'moved', at: this.houseAt, house: this.house });
+        break;
+      case 'land':
+        this.money -= this.landPrice(c.plot);
+        this.open(c.plot);
+        this.last = null;
+        this.redraw();
+        this.happened.push({ is: 'land', plot: c.plot });
+        break;
+      case 'plan':
+        this.plans[c.plot] = PLANS.indexOf(c.plan);
+        this.version++;
+        break;
+      case 'drone':
+        this.money -= this.dronePrice;
+        this.drones[0]++;
+        this.happened.push({ is: 'drone' });
+        break;
+      case 'duty':
+        this.drones[DUTIES.indexOf(c.from)]--;
+        this.drones[DUTIES.indexOf(c.to)]++;
         break;
       case 'hour':
         this.workHour();
@@ -923,26 +1088,31 @@ export class Farm {
     this.version++;
   }
 
+  /** Forgets every map worked out from the tiles. */
+  private redraw(): void {
+    this.version++;
+    this.siloMap = null;
+    this.reachMap = this.wetMap = this.pipeMap = this.lee = null;
+    this.joins = new WeakMap();
+  }
   private building = false;
   private set(at: number, t: number): void {
     this.tile[at] = t;
     this.crop[at] = this.age[at] = this.dry[at] = this.can[at] = this.under[at] = this.holds[at] = 0;
-    this.version++;
-    this.siloMap = null;
-    this.reachMap = this.wetMap = this.pipeMap = this.lee = null;
+    this.redraw();
     // Undo must put back exactly what was there, so any later change to the same tiles ends it.
     if (this.last?.at.includes(at) && !this.building) this.last = null;
   }
 
   private sow(at: number, crop: Crop, hand: number): void {
-    if (crop === 'wheat' && this.seeds > 0) this.seeds--;
+    if (crop === 'wheat' && this.seeds > 0 && hand !== DRONE) this.seeds--;
     else this.money -= CROP[crop].seed;
     this.tile[at] = T.crop;
     this.crop[at] = CROPS.indexOf(crop);
     this.age[at] = this.dry[at] = this.can[at] = 0;
     this.memory[at] = this.crop[at] + 1;
     this.version++;
-    this.happened.push({ is: 'planted', at, crop, hand });
+    if (hand !== DRONE) this.happened.push({ is: 'planted', at, crop, hand });
   }
 
   private pick(at: number, hand: number): void {
@@ -959,7 +1129,7 @@ export class Farm {
       this.crop[at] = this.age[at] = this.dry[at] = this.can[at] = 0;
     }
     this.version++;
-    this.happened.push({ is: 'harvested', at, crop, count, hand });
+    if (hand !== DRONE) this.happened.push({ is: 'harvested', at, crop, count, hand });
   }
 
   private sell(i: number, count: number): void {
@@ -967,13 +1137,15 @@ export class Farm {
     const good = GOODS[i];
     const money = this.worth(good, count);
     this.stock[i] -= count;
-    this.price[i] = Math.max(PRICE_LOW, this.price[i] - count * GOOD[good].glut);
+    this.price[i] = Math.max(PRICE_LOW, this.price[i] - count * this.glutOf(good));
     this.earn(money);
     this.happened.push({ is: 'sold', good, count, money });
   }
   private earn(money: number): void {
     this.money += money;
     this.earned += money;
+    // By now selling has taught all it can. Only drones have ideas.
+    if (this.phase >= 3) return;
     this.crumbs += money;
     const ideas = Math.floor(this.crumbs / PER_IDEA);
     this.crumbs -= ideas * PER_IDEA;
@@ -1066,31 +1238,148 @@ export class Farm {
   private workHour(): void {
     this.hour++;
     for (let n = 0; n <= this.has('tractor'); n++) this.workHands();
+    this.workDrones();
     this.workFactories();
     this.fill();
+  }
+  /** Picks, then sows, then tills, on every plot that has a plan. */
+  private workDrones(): void {
+    const { today } = this;
+    let budget =
+      Math.floor((this.droneJobs * this.hour) / HOURS) - Math.floor((this.droneJobs * (this.hour - 1)) / HOURS);
+    const plots = [...this.plans.keys()].filter((plot) => this.plans[plot] > 0 && this.owned[plot]);
+    if (plots.length === 0) return;
+    // What there was no time for is only counted at the end of the day.
+    const last = this.hour === HOURS;
+    const grown = CROPS.map((c) => this.daysFor(c));
+    const wet = this.piped();
+    const best = this.plans.some((plan) => PLANS[plan] === 'best') ? [this.bestCrop(false), this.bestCrop(true)] : [];
+    const wants = (plot: number, at: number): Crop | null => {
+      const plan = PLANS[this.plans[plot]];
+      const crop = isCrop(plan) ? plan : best[wet[at]];
+      return CROP[crop].thirsty && !wet[at] ? null : crop;
+    };
+    // Room of their own, and the room that all share, kept up to date by hand because this is asked so often.
+    const own = CROPS.map((c, i) => Math.max(0, this.roomOwn(c) - this.stock[i]));
+    let shared = Math.max(0, this.roomShared - this.spilled);
+    let left = 0;
+    for (const plot of plots)
+      for (const at of PLOT_TILES[plot]) {
+        const i = this.crop[at];
+        if (this.tile[at] !== T.crop || this.age[at] < grown[i]) continue;
+        const count = this.gives(at);
+        if (count > own[i] + shared) {
+          if (last) today.full++;
+          continue;
+        }
+        if (budget <= 0) {
+          if (!last) return;
+          left++;
+          continue;
+        }
+        this.pick(at, DRONE);
+        const kept = Math.min(own[i], count);
+        own[i] -= kept;
+        shared -= count - kept;
+        // A tree that is no longer wanted comes out once it is picked.
+        if (this.tile[at] === T.crop && wants(plot, at) !== CROPS[i]) this.lose(at);
+        budget--;
+        today.did++;
+      }
+    for (const from of [T.soil, T.grass])
+      for (const plot of plots)
+        for (const at of PLOT_TILES[plot]) {
+          if (this.tile[at] !== from) continue;
+          const crop = wants(plot, at);
+          if (!crop) continue;
+          const { seed } = CROP[crop];
+          if (budget <= 0) {
+            if (!last) return;
+            left++;
+            continue;
+          }
+          if (from === T.grass) this.tile[at] = T.soil;
+          else {
+            const bought = Math.max(0, seed - this.seedStore);
+            if (this.money < bought + DRONE_KEEP) continue;
+            this.seedStore -= seed - bought;
+            // Sowing charges for the seed, so give back what was in store.
+            this.money += seed - bought;
+            today.seed += seed;
+            today.bought += bought;
+            this.sow(at, crop, DRONE);
+          }
+          budget--;
+          today.did++;
+          this.version++;
+        }
+    if (last) today.left = left;
+  }
+  /** Whatever pays most for each day it takes. */
+  private bestCrop(wet: boolean): Crop {
+    const pays = (c: Crop): number => {
+      const { days, gives, wetGives, seed, again, thirsty } = CROP[c];
+      if (thirsty && !wet) return -1;
+      return ((wet ? wetGives : gives) * this.priceOf(c) - (again > 0 ? 0 : seed)) / (again || days);
+    };
+    return CROPS.filter((c) => this.knows(c)).reduce((a, b) => (pays(b) > pays(a) ? b : a));
+  }
+  /** At night: seeds for tomorrow, and ideas. */
+  private restDrones(): void {
+    const [, seeds, ideas] = this.drones;
+    if (seeds > 0)
+      this.seedStore = Math.max(
+        this.seedStore,
+        Math.min(this.seedStore + seeds * DRONE_SEEDS, SEED_DAYS * seeds * DRONE_SEEDS),
+      );
+    this.ideas += ideas * DRONE_IDEAS;
+    this.yesterday = this.droneCount > 0 ? this.today : null;
+    this.today = blank();
+  }
+  /** The agent takes what is as good as filled. */
+  private deal(): void {
+    if (!this.has('agent')) return;
+    this.orders.forEach((o, order) => {
+      if (!o.taken && this.stock[o.good] * 2 >= o.count && !this.refusal({ do: 'take', order })) o.taken = true;
+    });
   }
   private workHands(): void {
     if (this.hands.length === 0) return;
     const reach = this.reach();
+    // Doing a job never makes one somewhere else, so one look at the farm will do for all of them.
+    const jobs: number[] = [];
+    const gives: number[] = [];
+    const most = CROPS.map((c) => this.roomFor(c));
+    for (let at = 0; at < this.size; at++) {
+      if (!reach[at]) continue;
+      const t = this.tile[at];
+      if (t !== T.crop && !(t === T.soil && this.memory[at] > 0)) continue;
+      if (t === T.crop && !this.ripe(at)) continue;
+      const count = this.gives(at);
+      // Room only ever shrinks while they work.
+      if (t === T.crop && count > most[this.crop[at]]) continue;
+      jobs.push(at);
+      gives.push(count);
+    }
     this.hands.forEach((hand, n) => {
       if (this.money < WAGE) return;
       const room = CROPS.map((c) => this.roomFor(c));
       let best = -1;
       let near = Number.POSITIVE_INFINITY;
-      for (let at = 0; at < this.size; at++) {
-        if (!reach[at]) continue;
-        let extra = 0;
-        if (this.tile[at] === T.crop) {
-          if (!this.ripe(at) || this.gives(at) > room[this.crop[at]]) continue;
-        } else if (this.tile[at] === T.soil && this.memory[at] > 0) {
-          const crop = CROPS[this.memory[at] - 1];
-          if (!(crop === 'wheat' && this.seeds > 0) && this.money < CROP[crop].seed + WAGE) continue;
-          extra = 6;
-        } else continue;
+      for (let k = 0; k < jobs.length; k++) {
+        const at = jobs[k];
+        const crop = this.tile[at] === T.crop;
         const x = at % WIDE;
         const y = (at - x) / WIDE;
-        const d = Math.abs(x - hand.x) + Math.abs(y - hand.y) + extra;
+        const d = Math.abs(x - hand.x) + Math.abs(y - hand.y) + (crop ? 0 : 6);
+        // Most are too far away to be worth a closer look.
         if (d >= near) continue;
+        if (crop) {
+          if (gives[k] > room[this.crop[at]] || !this.ripe(at)) continue;
+        } else {
+          const again = CROPS[this.memory[at] - 1];
+          if (!(again === 'wheat' && this.seeds > 0) && this.money < CROP[again].seed + WAGE) continue;
+        }
         near = d;
         best = at;
       }
@@ -1106,6 +1395,7 @@ export class Farm {
   private nextDay(): void {
     while (this.hour < HOURS) this.workHour();
     this.feed();
+    this.restDrones();
     this.fill();
     const keep = this.kept();
     for (let i = 0; i < GOODS.length; i++) if (!this.hold[i]) this.sell(i, this.stock[i] - keep[i]);
@@ -1126,6 +1416,7 @@ export class Farm {
     this.version++;
     for (const p of this.places) if (p.auto) this.choose(p);
     this.post();
+    this.deal();
     this.gran();
   }
 
@@ -1137,7 +1428,7 @@ export class Farm {
       if (this.tile[i] !== T.crop) continue;
       const crop = CROPS[this.crop[i]];
       if (this.age[i] >= this.daysFor(crop)) continue;
-      const wet = rain || this.can[i] === 1 || (piped[i] === 1 && !drought);
+      const wet = rain || this.can[i] === 1 || (piped[i] === 1 && (!drought || this.natureAt(i) === 'river'));
       if (!wet) this.dry[i] = 1;
       if (wet || !CROP[crop].thirsty) this.age[i]++;
       // Trees only grow when wet, so a dry day costs them time and not fruit.
@@ -1267,6 +1558,9 @@ export class Farm {
       places: this.places.map((p) => ({ ...p })),
       orders: this.orders.map((o) => ({ ...o })),
       filled: this.filled,
+      drones: [...this.drones],
+      plans: [...this.plans],
+      seedStore: this.seedStore,
       rng: this.rng.state,
     };
   }
@@ -1287,7 +1581,7 @@ export class Farm {
     farm.owned.set(list(s.owned, PLOTS, (v) => whole(v, 0, 1) >= 0));
     if (HOME.some((plot) => !farm.owned[plot])) throw new Error('Bad save');
     const maps = [
-      ['tile', T.wild],
+      ['tile', T.depot],
       ['crop', CROPS.length - 1],
       ['age', 250],
       ['dry', 1],
@@ -1339,10 +1633,13 @@ export class Farm {
     farm.lesson = whole(s.lesson, 0, LESSONS.length);
     farm.lessonDone = whole(s.lessonDone, 0, 1000);
     farm.filled = whole(s.filled, 0, most);
+    farm.drones = [...list(s.drones, DUTIES.length, (v) => whole(v, 0, DRONES_MOST) >= 0)];
+    farm.plans = [...list(s.plans, PLOTS, (v) => whole(v, 0, PLANS.length - 1) >= 0)];
+    farm.seedStore = whole(s.seedStore, 0, most);
     if (!Array.isArray(s.places) || !Array.isArray(s.orders)) throw new Error('Bad save');
     let covered = 0;
     farm.places = s.places.map((p) => {
-      if (p.kind !== 'factory' && p.kind !== 'paddock') throw new Error('Bad save');
+      if (!isPlace(p.kind)) throw new Error('Bad save');
       const tiles = farm.covers(p.kind, [whole(p.at, 0, farm.size - 1)]);
       if (tiles.length === 0 || tiles.some((at) => farm.tile[at] !== T[p.kind])) throw new Error('Bad save');
       covered += tiles.length;
@@ -1389,9 +1686,18 @@ export class Farm {
     }
     for (const p of this.hands) h.words([p.x, p.y]);
     for (const p of this.places)
-      h.numbers([p.kind === 'factory' ? 1 : 2, p.at, p.makes, Number(p.auto), p.animal, p.count]);
+      h.numbers([
+        ['factory', 'paddock', 'depot'].indexOf(p.kind) + 1,
+        p.at,
+        p.makes,
+        Number(p.auto),
+        p.animal,
+        p.count,
+      ]);
     for (const o of this.orders) h.numbers([o.good, o.count, o.pays, o.until, Number(o.taken)]);
-    h.numbers([this.filled, this.earned, this.rescued, this.rng.state]);
+    h.words(this.drones);
+    h.words(this.plans);
+    h.numbers([this.seedStore, this.filled, this.earned, this.rescued, this.rng.state]);
     return h.digest();
   }
 }
@@ -1434,3 +1740,5 @@ export function plotTiles(plot: number): number[] {
   const [x, y] = plotCorner(plot);
   return block(y * WIDE + x, PLOT);
 }
+
+const PLOT_TILES = Array.from({ length: PLOTS }, (_, plot) => plotTiles(plot));

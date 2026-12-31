@@ -164,6 +164,14 @@ export class Sounds {
       case 'lesson':
         [659, 880].forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.2, 0.1 + i * 0.1));
         break;
+      case 'land':
+        [0, 0.12].forEach((d) => this.tone('sine', 150, 80, 0.12, 0.4, d));
+        [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f, 0.3, 0.18, 0.26 + i * 0.1));
+        break;
+      case 'drone':
+        this.tone('sawtooth', 90, 260, 0.5, 0.07);
+        this.tone('triangle', 180, 520, 0.5, 0.14);
+        break;
       case 'moved':
         [392, 523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.5, 0.22, i * 0.12));
         break;

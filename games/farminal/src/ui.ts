@@ -1,6 +1,17 @@
 import { siteLinks } from '@sodthis/links';
 import { goodPicture, picture } from './render/sprites';
 import {
+  DEPOT_SILOS,
+  DRONE_IDEAS,
+  DRONE_MORE,
+  DRONE_SEEDS,
+  DRONES_MOST,
+  type Duty,
+  isCrop,
+  LIE,
+  NATURE,
+  type Plan,
+  PLANS,
   ANIMAL,
   ANIMALS,
   type Animal,
@@ -95,6 +106,21 @@ export const ICON = {
   frost: svg(
     `<path ${line} stroke="#bfe6ff" stroke-width="2.200" d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200 3.800 16.800M9.500 4 12 6.500 14.500 4M9.500 20l2.500-2.500 2.500 2.500"/>`,
   ),
+  sprayer: svg(
+    `<path ${line} stroke="#6fd0ec" stroke-width="2.200" d="M12 20v-8M12 12C10 6 5 6 3.500 10M12 12c2-6 7-6 8.500-2M12 11V4"/><path fill="#2b7391" d="M8 19h8v3H8z"/>`,
+  ),
+  ship: svg(
+    `<path fill="#ec4a3f" d="M2.500 14h19l-3 6.500h-13z"/><path fill="#ffcf4a" d="M6 9h5v5H6z"/><path fill="#8fd0e8" d="M12 9h5v5h-5z"/><path fill="#fff6e6" d="M9 4h5v5H9z"/>`,
+  ),
+  phone: svg(
+    `<rect x="7" y="2" width="10" height="20" rx="2.500" fill="#8fa3ad"/><rect x="8.500" y="5" width="7" height="12" rx=".8" fill="#26343f"/><circle cx="12" cy="19.500" r="1.200" fill="#26343f"/>`,
+  ),
+  chart: svg(
+    `<path fill="#4f9fc0" d="M4 14h4v7H4z"/><path fill="#8fd163" d="M10 10h4v11h-4z"/><path fill="#ffc94d" d="M16 5h4v16h-4z"/>`,
+  ),
+  earth: svg(
+    `<path fill="#9a6440" d="M3 13h18v8H3z"/><path fill="#5f3a26" d="M3 17h18v4H3z"/><path fill="#8fd163" d="M11 13c0-5-3-7-6-7 0 4 2 7 6 7zM12.500 13c0-6 3-9 7-9 0 5-3 9-7 9z"/>`,
+  ),
   play: svg('<path fill="currentColor" d="M7 4.500v15l13-7.500z"/>'),
   pause: svg('<path fill="currentColor" d="M6 4.500h4v15H6zM14 4.500h4v15h-4z"/>'),
 } as const;
@@ -109,7 +135,12 @@ const SKY: Record<Weather, { icon: string; name: string }> = {
 const cash = (n: number): string => `$${n.toLocaleString('en-GB')}`;
 
 /** Short enough for the top bar. */
-const brief = (n: number): string => (n < 100_000 ? cash(n) : `$${Math.floor(n / 1000).toLocaleString('en-GB')}k`);
+const brief = (n: number): string =>
+  n < 100_000
+    ? cash(n)
+    : n >= 1_000_000
+      ? `$${(Math.floor(n / 10_000) / 100).toFixed(2)}m`
+      : `$${Math.floor(n / 1000).toLocaleString('en-GB')}k`;
 
 /** What to press next, for the lesson being learnt. */
 export type Press = string | null;
@@ -134,6 +165,10 @@ export interface Actions {
   skip(): void;
   learn(what: Upgrade): void;
   house(): void;
+  land(plot: number): void;
+  plan(plot: number, plan: Plan): void;
+  drone(count: number): void;
+  duty(from: Duty, to: Duty): void;
   menu(): void;
 }
 
@@ -176,6 +211,9 @@ export class Ui {
   private readonly day: HTMLButtonElement;
   private readonly playing: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
+  private readonly valley: HTMLButtonElement;
+  /** The plot picked on the map. */
+  private plot: number | null = null;
   readonly dock: HTMLElement;
   readonly top: HTMLElement;
   private readonly goods: Record<Good, string>;
@@ -198,6 +236,7 @@ export class Ui {
       hedge: picture('hedge'),
       factory: picture('factory'),
       paddock: picture('cows'),
+      depot: picture('depot'),
     };
     this.top = element('div', 'top', root);
     const bar = element('div', 'bar', this.top);
@@ -250,6 +289,11 @@ export class Ui {
     const days = element('div', 'days', this.dock);
     this.playing = button('play', days, () => act.play());
     this.speed = button('speed', days, () => act.speed());
+    this.valley = button('valley', days, () => this.openValley());
+    this.valley.append(image(picture('drone')));
+    this.valley.dataset.press = 'valley';
+    this.valley.setAttribute('aria-label', 'Land and drones');
+    this.valley.hidden = true;
     this.day = button('main next', days, () => act.day(), 'Next day');
     this.day.dataset.press = 'day';
     ideas.dataset.press = 'ideas';
@@ -300,6 +344,9 @@ export class Ui {
     });
     const dark = farm.jobsLeft === 0;
     this.put('dark', String(dark), () => this.day.classList.toggle('glow', dark));
+    this.put('valley', String(farm.phase >= 3), () => {
+      this.valley.hidden = farm.phase < 3;
+    });
     const auto = farm.hands.length > 0;
     this.put('auto', String(auto), () => {
       this.playing.hidden = this.speed.hidden = !auto;
@@ -420,6 +467,7 @@ export class Ui {
       if (row.show === 'builds') {
         for (const k of BUILDS) {
           if (farm.phase < 2 && (k === 'factory' || k === 'paddock')) continue;
+          if (farm.phase < 3 && k === 'depot') continue;
           const b = button('choice', r, () => this.act.build(k));
           b.dataset.press = k;
           b.setAttribute('aria-pressed', String(k === build));
@@ -461,6 +509,7 @@ export class Ui {
   get siloIcon(): string {
     return this.builds.silo;
   }
+  readonly droneIcon = picture('drone');
   get hedgeIcon(): string {
     return this.builds.hedge;
   }
@@ -553,7 +602,12 @@ export class Ui {
     if (!farm) return;
     const card = this.card('Ideas', 'list');
     this.refresh = () => this.openIdeas();
-    element('p', '', card, `You have ${farm.ideas.toLocaleString('en-GB')}. Every $10 you sell makes one.`);
+    element(
+      'p',
+      '',
+      card,
+      `You have ${farm.ideas.toLocaleString('en-GB')}. ${farm.phase < 3 ? 'Every $10 you sell makes one.' : 'Only drones have ideas now.'}`,
+    );
     const first: readonly Upgrade[] = ['dragTill', 'dragWater'];
     const known = [...first, ...UPGRADES.filter((u) => !first.includes(u))].filter((u) => farm.priceNext(u) !== null);
     for (const u of known) {
@@ -581,6 +635,12 @@ export class Ui {
         tractor: ICON.tractor,
         dragTill: ICON.till,
         dragWater: ICON.water,
+        spray: ICON.sprayer,
+        rotors: picture('drone'),
+        export: ICON.ship,
+        agent: ICON.phone,
+        broker: ICON.chart,
+        soil: ICON.earth,
       };
       if (art[u].startsWith('<')) item.insertAdjacentHTML('beforeend', art[u]);
       else item.append(image(art[u]));
@@ -621,7 +681,106 @@ export class Ui {
       () => this.act.house(),
       short > 0 ? `${cash(short)} more needed` : `Build it for ${cash(next.price)}`,
     );
-    b.disabled = short > 0;
+    const land = farm.refusal({ do: 'house' });
+    if (short <= 0 && land) element('p', 'warn', card, land);
+    b.disabled = short > 0 || land !== null;
+  }
+
+  /** Land and drones. */
+  openValley(plot: number | null = this.plot): void {
+    const { farm } = this;
+    if (!farm) return;
+    this.plot = plot;
+    const card = this.card('The valley', 'list');
+    this.refresh = () => this.openValley();
+    const map = element('div', 'map', card);
+    LIE.forEach((nature, i) => {
+      const plan = PLANS[farm.plans[i]];
+      const own = farm.owned[i] === 1;
+      const b = button(`plot ${nature}${own ? ' own' : ''}`, map, () => this.openValley(i));
+      b.setAttribute('aria-pressed', String(i === plot));
+      if (own && isCrop(plan)) b.append(image(this.goods[plan]));
+      else if (own && plan === 'best') b.insertAdjacentHTML('beforeend', ICON.chart);
+      else element('b', '', b, own ? 'Yours' : brief(farm.landPrice(i)));
+      const says = own ? `yours, ${plan === 'none' ? 'no plan' : plan}` : `for sale, ${cash(farm.landPrice(i))}`;
+      b.setAttribute('aria-label', `${NATURE[nature].name}, ${says}`);
+      if (!own) b.classList.toggle('far', farm.refusal({ do: 'land', plot: i })?.startsWith('It must') === true);
+    });
+    if (plot === null) element('p', 'quiet', card, 'Tap a square to buy it, or to say what drones should grow there.');
+    else {
+      const { name, about } = NATURE[LIE[plot]];
+      const words = element('p', '', card);
+      element('b', '', words, name);
+      words.append(`. ${about}`);
+      if (farm.owned[plot]) {
+        const row = element('div', 'plans', card);
+        for (const plan of PLANS) {
+          if (isCrop(plan) && !farm.knows(plan)) continue;
+          if (plan === 'best' && !farm.has('broker')) continue;
+          const text = plan === 'none' ? 'By hand' : plan === 'best' ? 'Best price' : CROP[plan].name;
+          const b = button('', row, () => this.act.plan(plot, plan), text);
+          if (isCrop(plan)) b.prepend(image(this.goods[plan]));
+          b.setAttribute('aria-pressed', String(PLANS[farm.plans[plot]] === plan));
+          b.disabled = farm.droneCount === 0;
+        }
+        if (farm.droneCount === 0) element('p', 'quiet', card, 'Buy a drone, then choose what it grows here.');
+        else if (PLANS[farm.plans[plot]] === 'apples' && LIE[plot] !== 'river')
+          element('p', 'quiet', card, 'Apples are only planted where pipes reach.');
+      } else {
+        const why = farm.refusal({ do: 'land', plot });
+        const b = button('main', card, () => this.act.land(plot), why ?? `Buy it for ${cash(farm.landPrice(plot))}`);
+        b.disabled = why !== null;
+      }
+    }
+
+    element('h3', '', card, farm.droneCount === 1 ? '1 drone' : `${farm.droneCount} drones`);
+    const seen = farm.yesterday;
+    if (seen && farm.drones[0] > 0) {
+      const told = [`Yesterday they did ${seen.did} jobs, of the ${farm.droneJobs} they can do.`];
+      if (seen.left > 0) told.push(`${seen.left} were left undone: more drones would help.`);
+      else if (seen.did < farm.droneJobs * 0.8) told.push('There was not enough to do.');
+      if (seen.bought > 0) told.push(`Seed cost ${cash(seen.bought)}.`);
+      element('p', 'quiet', card, told.join(' '));
+      if (seen.full > 0)
+        element('p', 'warn', card, `${seen.full} crops were not picked, as there was no room for them. Build a depot.`);
+    }
+    const row = element('div', 'item shop', card);
+    row.append(image(picture('drone')));
+    const words = element('div', 'words', row);
+    element('b', '', words, `Drone, ${cash(farm.dronePrice)}`);
+    element(
+      'span',
+      '',
+      words,
+      farm.droneCount === 0 ? 'Farms anywhere, with no road.' : 'Each one costs a little more.',
+    );
+    const five = 5 * farm.dronePrice + 10 * DRONE_MORE;
+    if (farm.droneCount > 0 && farm.droneCount + 5 <= DRONES_MOST && farm.money >= five)
+      button('', row, () => this.act.drone(5), 'Buy 5');
+    const buy = button('main', row, () => this.act.drone(1), farm.droneCount >= DRONES_MOST ? 'Full' : 'Buy 1');
+    buy.disabled = farm.refusal({ do: 'drone' }) !== null;
+    if (farm.droneCount > 0) {
+      const duty = (name: string, about: string, count: number, to: Duty | null): void => {
+        const line = element('div', 'item duty', card);
+        const text = element('div', 'words', line);
+        element('b', '', text, name);
+        element('span', '', text, about);
+        const step = (sign: string, says: string, a: Duty, b: Duty): void => {
+          const s = button('step', line, () => this.act.duty(a, b), sign);
+          s.setAttribute('aria-label', says);
+          s.disabled = farm.refusal({ do: 'duty', from: a, to: b }) !== null;
+        };
+        if (to) step('−', `One fewer on ${name.toLowerCase()}`, to, 'field');
+        element('strong', '', line, String(count));
+        if (to) step('+', `One more on ${name.toLowerCase()}`, 'field', to);
+      };
+      const [field, seeds, ideas] = farm.drones;
+      duty('Fields', 'Till, sow and pick. Everyone not busy below.', field, null);
+      duty('Seeds', `Each makes ${cash(DRONE_SEEDS)} of seed a day. ${cash(farm.seedStore)} in store.`, seeds, 'seeds');
+      duty('Ideas', `Each has ${DRONE_IDEAS} ideas a day.`, ideas, 'ideas');
+    }
+    const next = HOUSES[farm.house + 1];
+    if (next) button('', card, () => this.openHouse(), `Next building: ${next.name}`);
   }
 
   /** A factory or paddock. */
@@ -629,7 +788,7 @@ export class Ui {
     const { farm } = this;
     const p = farm?.placeAt(at);
     if (!farm || !p) return;
-    const card = this.card(p.kind === 'factory' ? 'Factory' : 'Paddock', 'list');
+    const card = this.card(BUILD[p.kind].name, 'list');
     this.refresh = () => this.openPlace(at);
     if (!farm.joined(p)) element('p', 'warn', card, 'It is not touching a road, so nothing can get in or out.');
     const waits = farm.waitsFor(p);
@@ -676,6 +835,9 @@ export class Ui {
         card,
         'In brackets is how many you have. The small sum is what it adds, over selling what goes in.',
       );
+    } else if (p.kind === 'depot') {
+      element('p', '', card, `Holds ${farm.siloSize * DEPOT_SILOS} of anything.`);
+      element('p', 'quiet', card, `Shared room: ${farm.spilled} of ${farm.roomShared} full.`);
     } else {
       const kind = p.animal >= 0 ? ANIMALS[p.animal] : null;
       if (kind && p.count > 0) {

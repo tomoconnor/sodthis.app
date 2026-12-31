@@ -12,9 +12,15 @@ import {
   type Weather,
   TALL,
   WIDE,
+  HOME,
+  isPlace,
+  PLOT,
+  plotCorner,
+  plotOf,
+  SPAN,
 } from '../sim';
 import { type Area, dice, farmGround, MARGIN, stageOf, wild } from './ground';
-import { BOX, boxOf, paintGood, type Sprite, Sprites, SWAYS } from './sprites';
+import { box, BOX, boxOf, paintGood, type Sprite, Sprites, SWAYS } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -78,6 +84,8 @@ export class View {
   showWater = false;
   /** Tint everything a hedge shelters. */
   showShelter = false;
+  /** Put up signs on land that can be bought. */
+  selling = false;
   /** Mark the house: there is money for a better one. */
   callHouse = false;
   selected: number | null = null;
@@ -171,6 +179,15 @@ export class View {
     return this.farm.owns(x, y) ? this.farm.cell(x, y) : null;
   }
 
+  /** Land in the valley that is not the farm's. */
+  plotAt(px: number, py: number): number | null {
+    const p = this.place(px, py);
+    const x = Math.floor(p.x);
+    const y = Math.floor(p.y);
+    if (x < 0 || y < 0 || x >= WIDE || y >= TALL || this.farm.owns(x, y)) return null;
+    return plotOf(y * WIDE + x);
+  }
+
   pop(at: number, text: string, colour = '#fff6e6'): void {
     if (this.pops.length < 60)
       this.pops.push({ x: (at % WIDE) + 0.5, y: Math.floor(at / WIDE), text, colour, born: this.seconds });
@@ -220,6 +237,8 @@ export class View {
     this.drawMarks();
     this.drawStanding();
     this.drawGhost();
+    if (this.selling) this.drawSigns();
+    this.drawDrones();
     if (this.callHouse) this.drawCall();
     this.drawBits();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -393,8 +412,7 @@ export class View {
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1 + 1; x++) this.hedgesFrom(x, y, (name) => this.put(name, x, y));
       if (y === farm.tall) break;
-      for (const p of farm.places)
-        if (Math.floor(p.at / WIDE) + (p.kind === 'factory' ? 1 : 2) === y) this.drawPlace(p);
+      for (const p of farm.places) if (Math.floor(p.at / WIDE) + SPAN[p.kind] - 1 === y) this.drawPlace(p);
       for (let x = x0; x <= x1; x++) {
         const at = y * WIDE + x;
         const t = farm.tile[at];
@@ -423,11 +441,73 @@ export class View {
       put(`${crossing ? 'gate' : 'hedge'}${down ? '-down' : ''}`);
     }
   }
+  /** Over whatever they are set to grow, up and down the rows. The rest hang about the house. */
+  private drawDrones(): void {
+    const { c, farm } = this;
+    const all = Math.min(farm.droneCount, 36);
+    if (all === 0) return;
+    const fields = [...farm.plans.keys()].filter((plot) => farm.plans[plot] > 0 && farm.owned[plot]);
+    const busy = fields.length > 0 ? Math.round((all * farm.drones[0]) / farm.droneCount) : 0;
+    const t = this.still ? 0 : this.seconds;
+    const frame = this.still ? 1 : this.frame % SWAYS;
+    // A few at home are enough to show that they are there.
+    for (let i = 0; i < Math.min(all, busy + 6); i++) {
+      let x: number;
+      let y: number;
+      if (i < busy) {
+        const [px, py] = plotCorner(fields[i % fields.length]);
+        const along = (t * (1.6 + dice(i, 1, 70) * 0.8) + dice(i, 2, 70) * 210) % 210;
+        const row = Math.floor(along / 14);
+        const k = along - row * 14;
+        x = px + (row % 2 ? 14 - k : k);
+        // Slide over to the next row at the end of each.
+        y = py + Math.min(14, row + Math.max(0, k - 13));
+      } else {
+        const a = t * (0.3 + dice(i, 3, 70) * 0.3) + dice(i, 4, 70) * 7;
+        x = (farm.houseAt % WIDE) + 0.5 + Math.cos(a) * (2 + dice(i, 5, 70) * 2);
+        y = Math.floor(farm.houseAt / WIDE) + 0.8 + Math.sin(a) * (1.5 + dice(i, 6, 70) * 1.5);
+      }
+      c.fillStyle = '#24342038';
+      c.beginPath();
+      c.ellipse(x + 0.6, y + 0.7, 0.3, 0.14, 0, 0, 7);
+      c.fill();
+      this.put('drone', x, y - 0.9 + Math.sin(t * 2.5 + i) * 0.05, frame);
+    }
+  }
+  /** On every plot that touches the farm, just over the fence. */
+  private drawSigns(): void {
+    const { c, farm } = this;
+    farm.owned.forEach((on, plot) => {
+      if (on) return;
+      const [x, y] = plotCorner(plot);
+      const half = PLOT / 2;
+      const at = [
+        [x - 1, y + half, x + 2.6, y + half],
+        [x + PLOT, y + half, x + PLOT - 2.6, y + half],
+        [x + half, y - 1, x + half, y + 2.6],
+        [x + half, y + PLOT, x + half, y + PLOT - 2.6],
+      ].find(([a, b]) => farm.owns(Math.floor(a), Math.floor(b)));
+      if (!at) return;
+      const [, , sx, sy] = at;
+      box(c, sx - 0.09, sy - 0.2, 0.18, 1.3, 0.04, '#7b5233');
+      box(c, sx - 1.5, sy - 1.1, 3, 1.2, 0.16, '#7b5233');
+      box(c, sx - 1.42, sy - 1.06, 2.84, 1.02, 0.12, '#fff0d8');
+      c.fillStyle = '#26343f';
+      c.font = '800 0.66px ui-rounded, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('For sale', sx, sy - 0.32);
+    });
+  }
   private drawPlace(p: Place): void {
     const { c, farm } = this;
     const x = p.at % WIDE;
     const y = Math.floor(p.at / WIDE);
     const t = this.still ? 0 : this.seconds;
+    if (p.kind === 'depot') {
+      this.put('depot', x, y);
+      if (!farm.joined(p)) this.note(x + 1, y + 0.2, '!');
+      return;
+    }
     if (p.kind === 'factory') {
       this.put('factory', x, y);
       if (p.makes >= 0) paintGood(c, RECIPES[p.makes].makes, x + 0.25, y + 0.95, 0.6);
@@ -531,15 +611,15 @@ export class View {
     }
     c.fillStyle = ghost.sprite !== 'well' && ghost.sprite !== 'pipe' ? '#fff6e659' : '#5fd0e880';
     for (const at of ghost.gain) c.fillRect((at % WIDE) + 0.08, Math.floor(at / WIDE) + 0.08, 0.84, 0.84);
-    if (ghost.sprite === 'factory' || ghost.sprite === 'paddock') {
-      const n = ghost.sprite === 'factory' ? 2 : 3;
+    if (isPlace(ghost.sprite)) {
+      const n = SPAN[ghost.sprite];
       const x = ghost.cells[0] % WIDE;
       const y = Math.floor(ghost.cells[0] / WIDE);
       c.fillStyle = ghost.good ? '#fff6e6b0' : '#d8344fcc';
       c.beginPath();
       c.roundRect(x + 0.05, y + 0.05, n - 0.1, n - 0.1, 0.25);
       c.fill();
-      if (ghost.sprite === 'factory') this.put('factory', x, y);
+      if (ghost.sprite !== 'paddock') this.put(ghost.sprite, x, y);
       c.strokeStyle = ghost.good ? '#2b2f38' : '#7d1c25';
       c.lineWidth = 0.1;
       c.stroke();
@@ -608,6 +688,8 @@ export class View {
     wash('#ff9a4d', Math.max(0, this.daylight - 0.45) * 0.34);
     // Smoke dulls the colours a little for each factory at work.
     wash('#7f858c', Math.min(0.16, this.farm.places.filter((p) => p.makes >= 0).length * 0.02));
+    // The more it owns, the colder it looks.
+    wash('#4a6580', Math.max(0, this.farm.plotCount - HOME.length) * 0.013);
     if (weather === 'drought') wash('#ffc46b', 0.16);
     if (weather === 'frost') wash('#cfe8ff', 0.3);
     if (weather === 'rain') wash('#34587a', 0.16);
@@ -722,9 +804,9 @@ export class View {
       b.height,
     );
     for (const p of this.farm.places)
-      if (p.kind === 'factory')
+      if (p.kind !== 'paddock')
         c.drawImage(
-          this.sprites.get('factory', 0, size),
+          this.sprites.get(p.kind, 0, size),
           (p.at % WIDE) - b.left,
           Math.floor(p.at / WIDE) - b.top,
           b.width,

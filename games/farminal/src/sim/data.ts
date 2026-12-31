@@ -22,6 +22,7 @@ export const T = {
   paddock: 10,
   /** Not yours yet. */
   wild: 11,
+  depot: 12,
 } as const;
 
 export const CROPS = ['wheat', 'corn', 'berries', 'apples'] as const;
@@ -50,7 +51,7 @@ export const CROP: Record<Crop, CropStats> = {
   apples: { name: 'Apples', seed: 60, days: 7, gives: 5, wetGives: 5, price: 30, thirsty: true, again: 4 },
 };
 
-export const BUILDS = ['road', 'silo', 'well', 'pipe', 'hedge', 'factory', 'paddock'] as const;
+export const BUILDS = ['road', 'silo', 'well', 'pipe', 'hedge', 'factory', 'paddock', 'depot'] as const;
 export type Build = (typeof BUILDS)[number];
 export const BUILD: Record<Build, { readonly name: string; readonly price: number; readonly about: string }> = {
   road: { name: 'Road', price: 10, about: 'You can work near a road.' },
@@ -64,6 +65,7 @@ export const BUILD: Record<Build, { readonly name: string; readonly price: numbe
   },
   factory: { name: 'Factory', price: 700, about: 'Turns what you grow into something dearer. Must touch a road.' },
   paddock: { name: 'Paddock', price: 150, about: 'Room for one kind of animal. Must touch a road.' },
+  depot: { name: 'Depot', price: 2500, about: 'Holds as much as 12 silos. Must touch a road.' },
 };
 
 export const UPGRADES = [
@@ -87,6 +89,12 @@ export const UPGRADES = [
   // Saves store levels in this order, so new ones go at the end.
   'dragTill',
   'dragWater',
+  'spray',
+  'rotors',
+  'export',
+  'agent',
+  'broker',
+  'soil',
 ] as const;
 export type Upgrade = (typeof UPGRADES)[number];
 export interface UpgradeStats {
@@ -96,6 +104,8 @@ export interface UpgradeStats {
   readonly prices: readonly number[];
   /** Not mentioned until the second phase. */
   readonly yard?: boolean;
+  /** Not mentioned until the third. */
+  readonly valley?: boolean;
 }
 export const UPGRADE: Record<Upgrade, UpgradeStats> = {
   corn: { name: 'Corn', about: 'Three days to grow, three cobs each.', prices: [15] },
@@ -124,6 +134,27 @@ export const UPGRADE: Record<Upgrade, UpgradeStats> = {
   },
   dragTill: { name: 'Drag to till', about: 'Drag a box to till everything in it.', prices: [10] },
   dragWater: { name: 'Drag to water', about: 'Drag a box to water everything in it.', prices: [20] },
+  spray: {
+    name: 'Sprinklers',
+    about: 'Wells and pipes water 2 tiles further.',
+    prices: [800, 2500, 6000],
+    valley: true,
+  },
+  rotors: {
+    name: 'Faster rotors',
+    about: 'Drones in the fields do half as much again.',
+    prices: [1200, 3500, 8000],
+    valley: true,
+  },
+  export: {
+    name: 'Export office',
+    about: 'Selling a lot pushes prices down a fifth less.',
+    prices: [1500, 4000, 9000],
+    valley: true,
+  },
+  agent: { name: 'Agent', about: 'Takes any order you already have half of.', prices: [1000], valley: true },
+  broker: { name: 'Broker', about: 'Drones can grow whatever pays best that day.', prices: [4000], valley: true },
+  soil: { name: 'Soil science', about: 'Every harvest gives 1 more, everywhere.', prices: [6000], valley: true },
   tractor: { name: 'Tractors', about: 'Farmhands do two jobs an hour.', prices: [600], yard: true },
   foreman: { name: 'Foreman', about: 'Can choose what a factory makes, afresh each day.', prices: [400], yard: true },
 };
@@ -202,17 +233,28 @@ export const HOUSES: readonly HouseStats[] = [
   {
     name: 'Headquarters',
     price: 38000,
-    about: 'The biggest building for miles.',
+    about: 'The biggest building for miles. Drones, and land to send them to.',
     jobs: 84,
     beds: 8,
     fame: 1.2,
     orders: 3,
+  },
+  {
+    name: 'Tower',
+    price: 400000,
+    about: 'From the top you can see everything you own.',
+    jobs: 84,
+    beds: 8,
+    fame: 1.2,
+    orders: 4,
   },
 ];
 /** Reaching this house ends the first phase. */
 export const YARD = 4;
 /** And this one the second. */
 export const LAND = 7;
+/** And this one the third. It needs every plot. */
+export const SKY = 8;
 
 export const WEATHERS = ['clear', 'rain', 'drought', 'storm', 'frost'] as const;
 export type Weather = (typeof WEATHERS)[number];

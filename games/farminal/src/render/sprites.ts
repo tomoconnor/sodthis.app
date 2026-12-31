@@ -11,6 +11,8 @@ export type Sprite =
   | 'gate'
   | 'gate-down'
   | 'factory'
+  | 'depot'
+  | 'drone'
   | Animal
   | 'well'
   | 'silo'
@@ -23,7 +25,7 @@ export const BOX = { left: 0.5, top: 1.5, width: 2, height: 2.6 } as const;
 /** The same for things that cover more than one tile. */
 export const BIG = { left: 0.5, top: 2.2, width: 4, height: 5 } as const;
 export const boxOf = (name: Sprite): typeof BOX | typeof BIG =>
-  name.startsWith('house') || name === 'factory' ? BIG : BOX;
+  name.startsWith('house') || name === 'factory' || name === 'depot' ? BIG : BOX;
 export const SWAYS = 6;
 
 const SHADOW = '#2434203d';
@@ -344,6 +346,7 @@ function works(c: Ctx, level: number): void {
     [1.9, '#e6dccb', '#bfb29d', '#c9452f'],
     [2.5, '#c9d3d8', '#98a6ae', '#2f6f8f'],
     [3.2, '#93a7b3', '#667a86', '#26343f'],
+    [3.6, '#5d7282', '#3d4e5b', '#1b262f'],
   ][level - 4] as [number, string, string, string];
   const top = 1.84 - tall;
   box(c, 0.04, top, 1.92, tall, 0.05, side);
@@ -396,6 +399,37 @@ function factory(c: Ctx): void {
   // A sign for what it makes.
   box(c, 0.16, 0.86, 0.78, 0.78, 0.12, '#5f3326');
   box(c, 0.2, 0.9, 0.7, 0.7, 0.1, '#fff6e6');
+}
+
+/** A long shed with a round roof, and nothing on it to say whose it is. */
+function depot(c: Ctx): void {
+  disc(c, 1.15, 1.8, 1.08, SHADOW, 0.26);
+  box(c, 0.04, 0.1, 1.92, 1.74, 0.5, '#6d808c');
+  box(c, 0.04, 0.1, 1.6, 1.74, 0.5, '#a9bac4');
+  for (const x of [0.36, 0.72, 1.08, 1.44]) box(c, x, 0.14, 0.05, 0.72, 0.02, '#8a9ca7');
+  box(c, 0.04, 0.86, 1.92, 0.98, 0.04, '#7f929e');
+  box(c, 0.04, 0.86, 1.6, 0.98, 0.04, '#c3d0d7');
+  for (const x of [0.2, 0.92]) {
+    box(c, x, 1.1, 0.6, 0.74, 0.04, '#26343f');
+    for (const y of [1.18, 1.34, 1.5, 1.66]) box(c, x + 0.05, y, 0.5, 0.1, 0.02, '#ffc94d');
+  }
+}
+/** Seen from a little above. The shadow is drawn apart, on the ground. */
+function drone(c: Ctx, frame: number): void {
+  for (const [x, y] of [
+    [0.2, 0.3],
+    [0.8, 0.3],
+    [0.2, 0.68],
+    [0.8, 0.68],
+  ]) {
+    rod(c, 0.5, 0.5, x, y, 0.07, '#26343f');
+    disc(c, x, y - 0.05, 0.2, '#dfeaf08c', 0.1);
+    const w = 0.19 * Math.cos((frame / SWAYS) * Math.PI);
+    rod(c, x - w, y - 0.05, x + w, y - 0.05, 0.035, '#26343f');
+  }
+  disc(c, 0.5, 0.54, 0.2, '#8a9ca7', 0.17);
+  disc(c, 0.5, 0.49, 0.2, '#eef3f5', 0.16);
+  disc(c, 0.5, 0.56, 0.06, '#ec4a3f');
 }
 
 /** Animals face left. `step` is 0 to 1 through a stride. */
@@ -501,6 +535,8 @@ function paint(c: Ctx, name: Sprite, frame: number): void {
   else if (name === 'gate') gate(c, false);
   else if (name === 'gate-down') gate(c, true);
   else if (name === 'factory') factory(c);
+  else if (name === 'depot') depot(c);
+  else if (name === 'drone') drone(c, frame);
   else if (name in BEASTS) BEASTS[name as Animal](c, frame / SWAYS);
   else if (name.startsWith('house')) house(c, Number(name.slice(5)));
   else CROPS[name.slice(0, -1) as Crop](c, Number(name.slice(-1)), Math.sin((frame / SWAYS) * Math.PI * 2) * 0.1);
@@ -767,15 +803,19 @@ export function paintGood(c: Ctx, good: Good, x: number, y: number, size: number
   PRODUCE[good](c);
   c.restore();
 }
-export const picture = (name: 'well' | 'silo' | 'hand' | 'hedge' | 'factory' | Animal | `house${number}`): string =>
-  name.startsWith('house') || name === 'factory'
-    ? draw(name > 'house4' ? 25 : 36, name > 'house4' ? 0.9 : 0.3, name > 'house4' ? 1.75 : 0.7, (c) =>
+export const picture = (
+  name: 'well' | 'silo' | 'hand' | 'hedge' | 'factory' | 'depot' | 'drone' | Animal | `house${number}`,
+): string =>
+  name.startsWith('house') || name === 'factory' || name === 'depot'
+    ? draw(name > 'house4' ? 22 : 36, name > 'house4' ? 1.18 : 0.3, name > 'house4' ? 2.2 : 0.7, (c) =>
         paint(c, name, 0),
       )
     : name in BEASTS
       ? draw(88, 0.05, 0.06, (c) => paint(c, name, 0))
       : name === 'hedge'
         ? draw(76, 0.13, 0.6, (c) => hedge(c, false))
-        : name === 'hand'
-          ? draw(84, 0.07, 0.17, (c) => hand(c, 0))
-          : draw(56, 0.36, 0.78, (c) => paint(c, name, 0));
+        : name === 'drone'
+          ? draw(90, 0.03, 0.03, (c) => drone(c, 0))
+          : name === 'hand'
+            ? draw(84, 0.07, 0.17, (c) => hand(c, 0))
+            : draw(56, 0.36, 0.78, (c) => paint(c, name, 0));

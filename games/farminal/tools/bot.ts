@@ -16,11 +16,16 @@ import {
   T,
   type Upgrade,
   WIDE,
+  DRONE_SEEDS,
+  DUTIES,
+  LIE,
+  NATURE,
+  PLANS,
 } from '../src/sim';
 
 /** Seconds a person is assumed to need. Guesses: these are not playtests. */
 /** `tap` is a job done one tile at a time, before dragging is learned. */
-export const PACE = { job: 0.4, tap: 0.7, tool: 1.5, build: 4, menu: 6, day: 3 };
+export const PACE = { job: 0.4, tap: 0.7, tool: 1.5, build: 4, menu: 6, day: 3, run: 2.5 };
 
 export interface Style {
   readonly name: string;
@@ -35,6 +40,10 @@ export interface Style {
   /** What it does with the yard: paddocks it wants, and most factories. */
   readonly paddocks: number;
   readonly factories: number;
+  /** Ideas wanted in the third phase, in order. */
+  readonly thirds: readonly Upgrade[];
+  /** The share of its drones it puts on ideas. */
+  readonly study: number;
 }
 export const STYLES: readonly Style[] = [
   {
@@ -66,6 +75,21 @@ export const STYLES: readonly Style[] = [
       'hand',
     ],
     paddocks: 4,
+    study: 0.2,
+    thirds: [
+      'rotors',
+      'export',
+      'spray',
+      'soil',
+      'rotors',
+      'export',
+      'agent',
+      'soil',
+      'rotors',
+      'export',
+      'broker',
+      'spray',
+    ],
     factories: 6,
     well: 400,
     hedges: true,
@@ -101,6 +125,8 @@ export const STYLES: readonly Style[] = [
       'hand',
     ],
     paddocks: 3,
+    study: 0.35,
+    thirds: ['rotors', 'rotors', 'agent', 'broker', 'export', 'soil', 'rotors', 'export', 'soil', 'export'],
     factories: 5,
     well: 600,
   },
@@ -121,6 +147,8 @@ export const STYLES: readonly Style[] = [
       'hand',
     ],
     paddocks: 0,
+    study: 0.1,
+    thirds: ['rotors', 'export', 'export', 'rotors', 'export', 'soil', 'rotors', 'soil'],
     factories: 3,
     well: 300,
   },
@@ -149,11 +177,77 @@ export const STYLES: readonly Style[] = [
       'pizza',
     ],
     paddocks: 5,
+    study: 0.5,
+    thirds: ['spray', 'spray', 'agent', 'broker', 'spray', 'soil', 'rotors', 'export', 'rotors'],
     factories: 8,
     wasteful: true,
     well: Number.POSITIVE_INFINITY,
   },
 ];
+
+/** One day of the third phase, left to run on Play, with a look at the numbers and one or two changes. */
+function valley(farm: Farm, style: Style, thirds: Upgrade[], run: (c: Command) => boolean): Day {
+  let seconds = PACE.run;
+  const bought: string[] = [];
+  const did = (c: Command, what: string, cost = PACE.menu): boolean => {
+    if (!run(c)) return false;
+    bought.push(what);
+    seconds += cost;
+    return true;
+  };
+  const seen = farm.yesterday;
+  did({ do: 'house' }, 'Tower');
+  while (thirds.length > 0 && farm.priceNext(thirds[0]) === null) thirds.shift();
+  while (thirds.length > 0 && did({ do: 'learn', what: thirds[0] }, thirds[0])) thirds.shift();
+  const full = (seen?.full ?? 0) > 10 || farm.stored > farm.room * 0.8;
+  if (full && farm.money > BUILD.depot.price) {
+    const spot = [...farm.tile.keys()].find((i) => {
+      const tiles = farm.covers('depot', [i]);
+      const free = tiles.length > 0 && tiles.every((t) => [T.grass, T.soil, T.crop].some((k) => k === farm.tile[t]));
+      return free && tiles.some((t) => farm.byRoad(t));
+    });
+    if (spot !== undefined) {
+      for (const t of farm.covers('depot', [spot])) run({ do: 'clear', at: t });
+      did({ do: 'build', build: 'depot', at: [spot] }, 'depot', PACE.build);
+    }
+  }
+  // Behind with the work means more drones; otherwise more land.
+  const left = seen?.left ?? 0;
+  const behind = farm.droneCount < 2 || left > farm.droneJobs / 4;
+  if (behind || style.wasteful)
+    while (farm.droneCount < 60 && did({ do: 'drone' }, 'drone', 1.5))
+      if (!style.wasteful && farm.money < 2 * farm.dronePrice) break;
+  if (!behind) {
+    const taste = { river: 3, rich: 2, calm: 1, plain: 0 };
+    const [plot] = LIE.map((_, i) => i)
+      .filter((i) => farm.refusal({ do: 'land', plot: i }) === null)
+      .sort((a, b) => taste[LIE[b]] - taste[LIE[a]]);
+    if (plot !== undefined) did({ do: 'land', plot }, NATURE[LIE[plot]].name);
+  }
+  const crops = CROPS.filter((c) => farm.knows(c));
+  farm.plans.forEach((plan, plot) => {
+    if (plan > 0 || !farm.owned[plot]) return;
+    const uses = (c: Crop): number => farm.plans.filter((p) => PLANS[p] === c).length;
+    const fits = crops.filter((c) => !CROP[c].thirsty || LIE[plot] === 'river');
+    const crop =
+      LIE[plot] === 'river' && farm.knows('apples') ? 'apples' : fits.reduce((a, b) => (uses(b) <= uses(a) ? b : a));
+    did({ do: 'plan', plot, plan: crop }, `${crop} on ${plot}`);
+  });
+  // Share them out: enough seeds not to buy any, a fifth or so on ideas while there is anything to learn, the rest in the fields.
+  const count = farm.droneCount;
+  const { bought: spent = 0, seed: sown = 0 } = seen ?? {};
+  const seeds =
+    spent > DRONE_SEEDS / 2 || farm.drones[1] > 0 ? Math.min(Math.round(sown / DRONE_SEEDS), Math.floor(count / 3)) : 0;
+  const ideas = thirds.length > 0 ? Math.round(count * style.study) : 0;
+  const idle = seen && left === 0 && seen.did < farm.droneJobs * 0.85 ? 1 : 0;
+  const want = [count - seeds - ideas, seeds, ideas];
+  const most = (sign: number): number =>
+    want.map((w, i) => sign * (farm.drones[i] - w)).reduce((m, v, i, all) => (v > all[m] ? i : m), 0);
+  const [from, to] = [most(1), most(-1)];
+  if (count > 2 && farm.drones[from] - want[from] >= 1 && want[to] - farm.drones[to] >= 1 && !(idle && to === 0))
+    did({ do: 'duty', from: DUTIES[from], to: DUTIES[to] }, `${DUTIES[from]} to ${DUTIES[to]}`, 3);
+  return { day: farm.day, seconds, money: farm.money, ideas: farm.ideas, jobs: seen?.did ?? 0, bought };
+}
 
 export interface Day {
   day: number;
@@ -176,7 +270,14 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[], unt
     if (ok) log?.push(c);
     return ok;
   };
+  const thirds = [...style.thirds];
   while (farm.phase < until && farm.day < limit) {
+    if (farm.phase >= 3) {
+      const day = valley(farm, style, thirds, run);
+      days.push(day);
+      if (farm.phase < until) run({ do: 'day' });
+      continue;
+    }
     let seconds = PACE.day;
     const bought: string[] = [];
     // Keep a little back for seeds.

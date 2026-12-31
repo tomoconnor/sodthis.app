@@ -28,7 +28,9 @@ function lumps(x: number, y: number, size: number, salt: number): number {
   return top * (1 - q) + low * q;
 }
 /** Where the river is, going down the map. */
-export const riverAt = (y: number): number => -62 + Math.sin(y / 47) * 26 + Math.sin(y / 19 + 1) * 7;
+export const riverAt = (y: number): number =>
+  // Beside the valley for all of its length, and wandering off after that.
+  -11.5 - 13 * (1 - Math.cos((y - 30) / 40)) + 1.5 * Math.sin(y / 19 + 1);
 const riverWide = (y: number): number => 6 + Math.sin(y / 31) * 1.6;
 
 export interface Area {
@@ -139,7 +141,7 @@ export function farmGround(c: Ctx, farm: Farm, a: Area): void {
     for (let x = x0; x < x1; x++) {
       const i = y * WIDE + x;
       const t = farm.tile[i];
-      if (t === T.grass || t === T.silo || t === T.well || t === T.house || t === T.factory) {
+      if (t === T.grass || t === T.silo || t === T.well || t === T.house || t === T.factory || t === T.depot) {
         const k = dice(x, y, 20);
         if (t === T.grass && k < 0.05) flower(c, x + 0.3, y + 0.3, dice(x, y, 21));
         if (k > 0.72) {

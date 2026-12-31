@@ -1,8 +1,22 @@
 import { SaveSlot, type Store } from '@sodthis/save';
-import { edge, Farm, GOODS, HOME, LESSONS, PLOTS, type Snapshot, T, TALL, UPGRADES, WIDE } from './sim';
+import {
+  VALLEY_LESSON,
+  DUTIES,
+  edge,
+  Farm,
+  GOODS,
+  HOME,
+  LESSONS,
+  PLOTS,
+  type Snapshot,
+  T,
+  TALL,
+  UPGRADES,
+  WIDE,
+} from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 7;
+const VERSION = 8;
 
 export interface Settings {
   muted: boolean;
@@ -180,6 +194,21 @@ function fromSixth(old: unknown): unknown {
   }
 }
 
+/** Version 7 had no drones, and no land for sale. */
+function fromSeventh(old: unknown): unknown {
+  try {
+    const s = structuredClone(old) as Snapshot;
+    s.level = UPGRADES.map((_, i) => s.level[i] ?? 0);
+    s.drones = DUTIES.map(() => 0);
+    s.plans = s.owned.map(() => 0);
+    s.seedStore = 0;
+    if (s.phase >= 3) s.lesson = Math.max(s.lesson, VALLEY_LESSON);
+    return s;
+  } catch {
+    return { broken: true };
+  }
+}
+
 /** Each brings a farm one version on, from the first. */
 const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromFirst,
@@ -188,4 +217,5 @@ const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromFourth,
   fromFifth,
   fromSixth,
+  fromSeventh,
 ];

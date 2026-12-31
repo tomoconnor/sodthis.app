@@ -8,7 +8,7 @@ import {
   GOODS,
   type Good,
   goodAt,
-  HOUSES,
+  LAND,
   RECIPES,
   PLOT,
   T,
@@ -276,7 +276,7 @@ describe.each(STYLES.filter((s) => s.name !== 'wheat only'))('$name bot', (style
   it('gets through the second phase', () => {
     const farm = fresh(2);
     play(farm, style, 400, undefined, 3);
-    expect([farm.phase, farm.house]).toEqual([3, HOUSES.length - 1]);
+    expect([farm.phase, farm.house]).toEqual([3, LAND]);
     // Whatever happened, a save of it loads.
     expect(Farm.restore(JSON.parse(JSON.stringify(farm.snapshot()))).hash()).toBe(farm.hash());
   });

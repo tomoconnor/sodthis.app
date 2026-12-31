@@ -2,6 +2,7 @@
 export type Counts =
   | { done: 'till' | 'plant' | 'harvest' | 'water' | 'day' }
   | { have: 'corn' | 'silos' | 'wells' | 'pipes' | 'piped' | 'house' | 'hands' | 'hedges' | 'apples' }
+  | { have: 'drones' | 'plots' | 'plans' | 'depots' | 'thinkers' }
   | { have: 'factories' | 'making' | 'paddocks' | 'animals' | 'filled' | 'fancy' };
 
 export interface Lesson {
@@ -203,4 +204,71 @@ export const LESSONS: readonly Lesson[] = [
     pays: 0,
     press: ['house'],
   },
+  {
+    job: 'Buy 2 drones',
+    how: 'Tap the drone button beside Next day. Drones do farm work anywhere, with no road.',
+    count: { have: 'drones' },
+    goal: 2,
+    pays: 500,
+    press: ['valley'],
+  },
+  {
+    job: 'Give the drones a field',
+    how: 'Tap the drone button, then a square on the map, then a crop. Drones till, sow and pick all of it.',
+    count: { have: 'plans' },
+    goal: 1,
+    pays: 500,
+    press: ['valley'],
+  },
+  {
+    job: 'Buy some land',
+    how: 'Each square on the map is different. Riverside is always wet, and rich soil gives more.',
+    count: { have: 'plots' },
+    goal: 5,
+    pays: 1500,
+    press: ['valley'],
+  },
+  {
+    job: 'Put a drone on ideas',
+    how: 'Drones in the field need work to do. When there is not enough, move some to seeds or ideas.',
+    count: { have: 'thinkers' },
+    goal: 1,
+    pays: 1000,
+    press: ['valley'],
+  },
+  {
+    job: 'Build a depot',
+    how: 'Whole fields fill silos fast, and then the picking stops. A depot holds as much as 12.',
+    count: { have: 'depots' },
+    goal: 1,
+    pays: 2000,
+    press: ['build', 'depot', 'confirm'],
+  },
+  {
+    job: 'Own 10 plots',
+    how: 'More land needs more drones. Grow different things in different fields, or prices sink.',
+    count: { have: 'plots' },
+    goal: 10,
+    pays: 6000,
+    press: ['valley'],
+  },
+  {
+    job: 'Own the whole valley',
+    how: 'Every square on the map. Nobody else was using it.',
+    count: { have: 'plots' },
+    goal: 16,
+    pays: 15000,
+    press: ['valley'],
+  },
+  {
+    job: 'Build the tower',
+    how: 'Tap your house. It would be nice to see all of this at once.',
+    count: { have: 'house' },
+    goal: 8,
+    pays: 0,
+    press: ['house'],
+  },
 ];
+
+/** Where the third phase starts. Jobs left over from before are dropped then, or they would hide it. */
+export const VALLEY_LESSON = LESSONS.findIndex((l) => 'have' in l.count && l.count.have === 'drones');

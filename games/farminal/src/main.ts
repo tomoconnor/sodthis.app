@@ -19,8 +19,12 @@ import {
   type Happening,
   HOURS,
   T,
-  WATER,
   WIDE,
+  isPlace,
+  LIE,
+  PLOT,
+  plotCorner,
+  plotOf,
 } from './sim';
 import { ICON, type Row, type Tool, Ui } from './ui';
 
@@ -178,6 +182,19 @@ function start(root: HTMLElement): void {
     house: () => {
       if (attempt({ do: 'house' })) ui.close();
     },
+    land: (plot) => {
+      if (attempt({ do: 'land', plot })) ui.update();
+    },
+    plan: (plot, what) => {
+      if (attempt({ do: 'plan', plot, plan: what })) ui.update();
+    },
+    drone: (count) => {
+      for (let i = 0; i < count; i++) if (!attempt({ do: 'drone' })) break;
+      ui.update();
+    },
+    duty: (from, to) => {
+      if (attempt({ do: 'duty', from, to })) ui.update();
+    },
     menu: () => menu(),
   });
   ui.farm = farm;
@@ -308,12 +325,21 @@ function start(root: HTMLElement): void {
         for (const at of farm.homeTiles) view.burst(at, '#ecd2a0', 14);
         view.selected = null;
         ui.say(`${farm.home.name}. ${farm.home.about}`, 6);
-        if (farm.phase === 3)
+        if (farm.phase === 4)
           ui.tell('That is as far as it goes', [
             `You did it on day ${farm.day}, having sold $${farm.earned.toLocaleString('en-GB')} of goods.`,
             'The next part is not built yet. You can carry on farming.',
           ]);
         break;
+      case 'land': {
+        const [x, y] = plotCorner(h.plot);
+        for (let i = 1; i < PLOT; i += 3) {
+          view.burst(farm.cell(x + i, y), '#95cf68', 4);
+          view.burst(farm.cell(x + i, y + PLOT - 1), '#95cf68', 4);
+        }
+        vibrate([15, 40, 25]);
+        break;
+      }
       case 'gran':
         ui.tell('A letter from Gran', [
           '“I hear you have run out of money. Here is $60 and some wheat. Your grandfather farmed for fifty years and never once ate the seeds.”',
@@ -328,6 +354,11 @@ function start(root: HTMLElement): void {
   /** The next thing worth knowing, once a day has settled. */
   const guide = (): void => {
     if (ui.open || view.isAway) return;
+    const full = farm.yesterday?.full ?? 0;
+    if (full > 20) {
+      ui.say(`${full} crops were not picked: there is no room for them. A depot would help.`, 5);
+      return;
+    }
     const low = CROPS.find((_, i) => farm.stock[i] > 0 && farm.price[i] < 0.8);
     if (low && farm.day > 3)
       teach('hold', `${CROP[low].name} is cheap today. Tap its price at the top to hold on to it.`, 9);
@@ -427,7 +458,7 @@ function start(root: HTMLElement): void {
   /** Lays a road or pipe from where the finger went down, along and then up or down. */
   const layTo = (cell: number): void => {
     if (!stroke) return;
-    if (build === 'factory' || build === 'paddock') {
+    if (build && isPlace(build)) {
       // Under the finger, and never over the edge.
       const n = SPAN[build];
       const x = Math.min(WIDE - n, Math.max(0, (cell % WIDE) - (n >> 1)));
@@ -576,6 +607,11 @@ function start(root: HTMLElement): void {
 
   const look = (at: number | null): void => {
     if (tool === 'build') tool = 'move';
+    const wild = at === null && from ? view.plotAt(from.x, from.y) : null;
+    if (wild !== null && farm.phase >= 3) {
+      ui.openValley(wild);
+      return;
+    }
     if (at !== null && farm.placeAt(at)) {
       ui.openPlace(at);
       return;
@@ -604,10 +640,15 @@ function start(root: HTMLElement): void {
           view.selected = null;
         },
       });
+    const plan = (): void => {
+      if (farm.droneCount > 0)
+        actions.push({ text: 'Plan field', icon: ui.droneIcon, act: () => ui.openValley(plotOf(at)) });
+    };
     if (farm.hedgesOf(at).length > 0)
       actions.push({ text: 'Cut hedge', icon: ui.hedgeIcon, act: () => run({ do: 'prune', at }) });
     if (t === T.grass) {
       add('Till', ICON.till, { do: 'till', at }, 'till');
+      plan();
       return row('Grass', 'Till it to grow something.');
     }
     if (t === T.soil) {
@@ -621,6 +662,7 @@ function start(root: HTMLElement): void {
               forward({ do: 'plant', at, crop: c }, 'plant');
             },
           });
+      plan();
       return row('Soil', farm.piped()[at] ? 'Watered by pipes.' : 'Ready to sow.');
     }
     const c = farm.cropAt(at);
@@ -628,6 +670,7 @@ function start(root: HTMLElement): void {
       add('Pick', ICON.harvest, { do: 'harvest', at }, 'harvest');
       add('Water', ICON.water, { do: 'water', at }, 'water');
       clear();
+      plan();
       if (farm.ripe(at)) return row(CROP[c].name, `Ready. Gives ${farm.gives(at)}.`);
       const days = farm.daysFor(c) - farm.age[at];
       const wet = farm.can[at] || farm.piped()[at] || farm.weather === 'rain';
@@ -687,11 +730,11 @@ function start(root: HTMLElement): void {
       return ghost;
     }
     const have = build === 'road' ? farm.reach() : farm.piped();
-    if (build === 'factory' || build === 'paddock') {
+    if (isPlace(build)) {
       ghost = { cells: plan, sprite: build, good, gain: [] };
       return ghost;
     }
-    const radius = build === 'road' ? farm.reachRadius : build === 'silo' ? -1 : WATER;
+    const radius = build === 'road' ? farm.reachRadius : build === 'silo' ? -1 : farm.waterRadius;
     const gain = new Set<number>();
     for (const at of plan)
       for (let dy = -radius; dy <= radius; dy++)
@@ -731,6 +774,12 @@ function start(root: HTMLElement): void {
       const any: Upgrade[] = have === 'corn' ? ['corn'] : have === 'hands' ? ['hand'] : ['baking', 'knitting', 'pizza'];
       return any.some((what) => farm.refusal({ do: 'learn', what }) === null) ? first : null;
     }
+    if (first === 'valley') {
+      const have = 'have' in l.count ? l.count.have : '';
+      if (have === 'drones') return farm.refusal({ do: 'drone' }) ? null : first;
+      if (have === 'plots') return LIE.some((_, plot) => farm.refusal({ do: 'land', plot }) === null) ? first : null;
+      return first;
+    }
     if (first === 'house') return farm.refusal({ do: 'house' }) ? null : first;
     if (first === 'water' && !farm.tile.includes(T.crop)) return tool === 'plant' ? null : 'plant';
     return first === tool ? null : first;
@@ -742,16 +791,14 @@ function start(root: HTMLElement): void {
       if (!build || plan.length === 0) return { show: 'builds' };
       const why = farm.refusal({ do: 'build', build, at: plan });
       const gain = ghostNow()?.gain.length ?? 0;
-      const lonely =
-        (build === 'silo' || build === 'factory' || build === 'paddock') &&
-        !farm.covers(build, plan).some((at) => farm.byRoad(at));
+      const lonely = (build === 'silo' || isPlace(build)) && !farm.covers(build, plan).some((at) => farm.byRoad(at));
       const note =
         why ??
         (lonely
           ? 'Not beside a road, so it would not be used.'
           : build === 'silo'
             ? `Holds ${farm.siloSize} more.`
-            : build === 'factory' || build === 'paddock'
+            : isPlace(build)
               ? 'Touching a road. Good.'
               : build === 'road'
                 ? `Reaches ${gain} more tiles.`
@@ -901,6 +948,7 @@ function start(root: HTMLElement): void {
     view.ghost = box?.ghost ?? ghostNow();
     const plumbing = tool === 'build' && (build === 'well' || build === 'pipe');
     view.showWater = plumbing || tool === 'plant';
+    view.selling = farm.phase >= 3;
     view.callHouse = farm.refusal({ do: 'house' }) === null;
     view.showShelter = tool === 'build' && build === 'hedge';
     view.showReach = tool === 'till' || tool === 'plant' || (tool === 'build' && build === 'road');

@@ -503,6 +503,102 @@ svg {
 .speed {
   width: 56px;
 }
+.valley {
+  width: 60px;
+  padding: 0;
+}
+.valley img {
+  width: 38px;
+  height: 38px;
+}
+.map {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  width: min(100%, 340px);
+  margin: 0 auto;
+}
+.plot {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 62px;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 15px;
+  background: #4d7a3d;
+}
+.plot.rich {
+  background: #7b5233;
+}
+.plot.river {
+  background: linear-gradient(90deg, #2f7898 34%, #4d7a3d 34%);
+}
+.plot.calm {
+  background: #2f5f3d;
+}
+.plot.own {
+  box-shadow: inset 0 0 0 2px #fff6e6;
+}
+.plot.far {
+  opacity: 0.5;
+}
+.plot[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 4px #ffc94d;
+}
+.plot img,
+.plot svg {
+  width: 36px;
+  height: 36px;
+}
+.card h3 {
+  margin: 6px 0 0;
+  font-size: 18px;
+}
+.plans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plans button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 48px;
+  padding: 0 12px;
+}
+.plans img {
+  width: 28px;
+  height: 28px;
+}
+.plans [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px #ffc94d;
+}
+div.item.duty {
+  flex-wrap: nowrap;
+}
+.duty button,
+.shop button:not(.main) {
+  background: #26343f;
+}
+@media (min-width: 360px) {
+  div.item.shop {
+    flex-wrap: nowrap;
+  }
+  .shop button {
+    flex: none;
+  }
+}
+.duty .step {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  font-size: 22px;
+}
+.duty strong {
+  min-width: 28px;
+  text-align: center;
+}
 .sheet {
   position: absolute;
   inset: 0;
@@ -687,8 +783,19 @@ div.item {
   background: #1b262fd9;
 }
 @media (max-width: 359px) {
+  .bar {
+    gap: 4px;
+  }
   .bar > * {
-    padding: 0 7px;
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  .bar .money {
+    font-size: 16px;
+  }
+  .ideas svg {
+    width: 18px;
   }
   .price {
     width: 71px;

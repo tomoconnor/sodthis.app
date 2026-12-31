@@ -100,7 +100,8 @@ export const ANIMAL: Record<Animal, AnimalStats> = {
 };
 
 /** Tiles across. */
-export const SPAN = { factory: 2, paddock: 3 } as const;
+export const SPAN = { factory: 2, paddock: 3, depot: 2 } as const;
+export const isPlace = (build: string): build is keyof typeof SPAN => build in SPAN;
 export interface Place {
   kind: keyof typeof SPAN;
   /** The top left tile. */
