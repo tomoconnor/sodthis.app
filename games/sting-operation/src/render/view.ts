@@ -32,6 +32,8 @@ export interface Look {
   /** Mark every free spot. */
   readonly choosing: boolean;
   readonly routes: Forecast | null;
+  /** Nests to ring, because the next wave comes from them. */
+  readonly nests: readonly number[];
   readonly danger: boolean;
   readonly smell: boolean;
   readonly still: boolean;
@@ -57,6 +59,7 @@ export class View {
   private readonly shots: THREE.InstancedMesh;
   private readonly slices: THREE.InstancedMesh;
   private readonly halo: THREE.InstancedMesh;
+  private readonly openings: THREE.InstancedMesh;
   private readonly fears: THREE.InstancedMesh;
   private readonly scents: THREE.InstancedMesh;
   private readonly arrows: THREE.InstancedMesh;
@@ -116,6 +119,7 @@ export class View {
     );
     this.slices = many(sliceGeometry(), painted(), SLICES, true);
     this.halo = many(new THREE.RingGeometry(0.75, 0.95, 24).rotateX(-Math.PI / 2), shine(0xffffff, 0.9), SLICES);
+    this.openings = many(this.halo.geometry, this.halo.material as THREE.Material, 8);
     this.halo.renderOrder = 3;
     (this.halo.material as THREE.Material).depthTest = false;
     // Danger is spikes and smell is dots, so they can be told apart without the colour.
@@ -519,6 +523,13 @@ export class View {
         this.dots.setMatrixAt(dots++, spin);
       }
     }
+    let rings = 0;
+    for (const i of look.nests) {
+      const { x, y } = level.nests[i];
+      const beat = look.still ? 1.1 : 1.1 + 0.12 * Math.sin(this.clock * 5);
+      this.openings.setMatrixAt(rings++, m.makeScale(beat, 1, beat).setPosition(x, 1.7, y));
+    }
+    show(this.openings, rings);
     show(this.arrows, arrows);
     show(this.dots, dots);
   }

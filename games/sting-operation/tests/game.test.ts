@@ -279,3 +279,35 @@ describe('repeatable', () => {
     expect(run(true)).toBe(run(false));
   });
 });
+
+it('has no place in the first level that only one gun spot can reach', () => {
+  const sim = new Sim(LEVEL);
+  const lonely: string[] = [];
+  for (let c = 0; c < sim.room.cells; c++) {
+    if (!sim.room.open(c)) continue;
+    const [x, y] = [sim.room.x(c), sim.room.y(c)];
+    // Wasps can hug the wall, so ask about the far edge of the cell.
+    const edge = x < 2 ? 1.1 : x > LEVEL.w - 2 ? LEVEL.w - 1.1 : x;
+    const spots = LEVEL.spots.filter(
+      (s, i) => sim.view('icing', i)[c] && Math.hypot(edge - s.x, y - s.y) <= ITEMS.icing.range,
+    );
+    // From the lower nest to the cake. They all have to cross this.
+    if (spots.length < 2 && y > 5 && y < 16) lonely.push(`${x},${y}`);
+  }
+  expect(lonely).toEqual([]);
+});
+
+it('wasps always reach the cake from anywhere near it', () => {
+  const sim = quiet();
+  const { cake } = sim.level;
+  for (let dx = -2.4; dx <= 2.4; dx += 0.15)
+    for (let dy = -2.4; dy <= 2.4; dy += 0.15) {
+      if (!sim.room.open(sim.room.cell(cake.x + dx, cake.y + dy))) continue;
+      const w = sim.addWasp('worker', { x: cake.x + dx, y: cake.y + dy });
+      until(sim, () => w.slice >= 0, 60 * 4);
+      sim.slices[w.slice].is = 'cake';
+      w.slice = -1;
+      w.health = 0;
+      sim.step();
+    }
+});

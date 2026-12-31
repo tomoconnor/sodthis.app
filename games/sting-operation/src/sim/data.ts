@@ -10,7 +10,7 @@ export interface ItemStats {
 }
 
 export const ITEMS: Readonly<Record<ItemKind, ItemStats>> = {
-  icing: { name: 'Icing gun', price: 50, range: 3.8, fear: 0.55 },
+  icing: { name: 'Icing gun', price: 50, range: 4.4, fear: 0.55 },
   newspaper: { name: 'Newspaper', price: 40, range: 2.1, fear: 0.3 },
   jar: { name: 'Jam jar', price: 25, range: 2.6, fear: 0.1 },
   candle: { name: 'Candle', price: 20, range: 3.2, fear: 0 },

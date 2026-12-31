@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { LEVEL } from '../src/content';
-import { cluster, idle, play, type Recording, replay } from '../tools/bots';
+import { idle, play, type Recording, replay, spread } from '../tools/bots';
 import saved from './fixtures/slice.json';
 
 it('the recorded win still wins, to the bit', () => {
@@ -10,7 +10,7 @@ it('the recorded win still wins, to the bit', () => {
   expect(sim.hash()).toBe(saved.hash);
 });
 
-it('doing nothing loses, and piling everything up costs slices', () => {
+it('doing nothing loses, and so does ignoring where they fly', () => {
   expect(play(LEVEL, idle).won).toBe(false);
-  expect(play(LEVEL, cluster).left).toBeLessThan(8);
+  expect(play(LEVEL, spread).won).toBe(false);
 });

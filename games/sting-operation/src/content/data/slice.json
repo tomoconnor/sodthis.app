@@ -33,7 +33,9 @@
     [2, 10], [7, 10], [12, 10], [4, 10], [10, 10],
     [5, 13], [9, 13],
     [2, 16], [12, 16],
-    [2, 19], [7, 19], [12, 19]
+    [2, 19], [7, 19], [12, 19],
+    [1, 7], [13, 7],
+    [1, 13], [13, 13]
   ],
   "items": ["icing", "newspaper", "jar", "candle"],
   "crumbs": 130,
@@ -43,38 +45,35 @@
       { "wasp": "worker", "nest": 0, "count": 6, "after": 60, "every": 110 }
     ],
     [
-      { "wasp": "worker", "nest": 0, "count": 12, "after": 60, "every": 80 }
+      { "wasp": "worker", "nest": 0, "count": 10, "after": 60, "every": 85 }
     ],
     [
-      { "wasp": "scout", "nest": 0, "count": 2, "after": 30, "every": 120 },
-      { "wasp": "worker", "nest": 0, "count": 8, "after": 420, "every": 60 },
-      { "wasp": "worker", "nest": 0, "count": 8, "after": 1100, "every": 30 }
+      { "wasp": "scout", "nest": 0, "count": 2, "after": 30, "every": 150 },
+      { "wasp": "worker", "nest": 0, "count": 12, "after": 480, "every": 75 }
+    ],
+    [
+      { "wasp": "worker", "nest": 0, "count": 8, "after": 60, "every": 80 },
+      { "wasp": "worker", "nest": 1, "count": 6, "after": 500, "every": 90 }
+    ],
+    [
+      { "wasp": "scout", "nest": 1, "count": 2, "after": 30, "every": 150 },
+      { "wasp": "worker", "nest": 0, "count": 10, "after": 420, "every": 70 },
+      { "wasp": "worker", "nest": 1, "count": 8, "after": 800, "every": 75 }
     ],
     [
       { "wasp": "worker", "nest": 0, "count": 14, "after": 60, "every": 60 },
-      { "wasp": "worker", "nest": 1, "count": 10, "after": 400, "every": 70 }
+      { "wasp": "scout", "nest": 0, "count": 2, "after": 600, "every": 120 },
+      { "wasp": "worker", "nest": 1, "count": 12, "after": 900, "every": 60 }
     ],
     [
       { "wasp": "scout", "nest": 1, "count": 3, "after": 30, "every": 90 },
-      { "wasp": "worker", "nest": 0, "count": 16, "after": 360, "every": 45 },
-      { "wasp": "worker", "nest": 1, "count": 12, "after": 700, "every": 50 }
+      { "wasp": "worker", "nest": 0, "count": 16, "after": 360, "every": 50 },
+      { "wasp": "worker", "nest": 1, "count": 14, "after": 900, "every": 50 }
     ],
     [
-      { "wasp": "worker", "nest": 0, "count": 14, "after": 60, "every": 30 },
-      { "wasp": "worker", "nest": 1, "count": 14, "after": 600, "every": 30 },
-      { "wasp": "scout", "nest": 0, "count": 3, "after": 900, "every": 60 },
-      { "wasp": "worker", "nest": 0, "count": 12, "after": 1300, "every": 30 }
-    ],
-    [
-      { "wasp": "scout", "nest": 0, "count": 4, "after": 30, "every": 60 },
-      { "wasp": "worker", "nest": 0, "count": 24, "after": 300, "every": 32 },
-      { "wasp": "worker", "nest": 1, "count": 20, "after": 700, "every": 36 }
-    ],
-    [
-      { "wasp": "worker", "nest": 0, "count": 20, "after": 60, "every": 24 },
-      { "wasp": "worker", "nest": 1, "count": 20, "after": 500, "every": 24 },
-      { "wasp": "worker", "nest": 0, "count": 20, "after": 1000, "every": 20 },
-      { "wasp": "worker", "nest": 1, "count": 14, "after": 1300, "every": 20 }
+      { "wasp": "worker", "nest": 0, "count": 14, "after": 60, "every": 45 },
+      { "wasp": "worker", "nest": 1, "count": 14, "after": 600, "every": 45 },
+      { "wasp": "worker", "nest": 0, "count": 17, "after": 1200, "every": 35 }
     ]
   ]
 }

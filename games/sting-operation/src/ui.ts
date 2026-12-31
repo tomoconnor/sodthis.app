@@ -45,6 +45,23 @@ const PLURAL: Readonly<Record<WaspKind, readonly [string, string]>> = {
   scout: ['scout', 'scouts'],
 };
 
+/** Which wave to show, from 0: the next one between waves. */
+const waveOf = (sim: Sim): number =>
+  Math.min(sim.phase === 'build' ? sim.wave : sim.wave - 1, sim.level.waves.length - 1);
+
+const wasp = (coat: string, thin: number): string =>
+  `<svg viewBox="0 0 120 60" aria-hidden="true"><g fill="#e8f6fa"><ellipse cx="50" cy="16" rx="11" ry="16" transform="rotate(-18 50 16)"/><ellipse cx="68" cy="16" rx="11" ry="16" transform="rotate(14 68 16)"/></g><g transform="translate(0 ${36 - 13 * thin}) scale(1 ${thin})"><path fill="#1d1620" d="M92 6l18 7-18 7z"/><rect x="30" width="66" height="26" rx="13" fill="${coat}"/><path fill="#1d1620" d="M54 0h9v26h-9zM74 0h9v26h-9z"/><circle cx="29" cy="13" r="12" fill="#1d1620"/><circle cx="24" cy="10" r="3.5" fill="#fff"/></g></svg>`;
+
+/** What to say the first time each kind of wasp turns up. */
+export const MEET: Readonly<Record<WaspKind, { title: string; text: string; picture: string }>> = {
+  worker: { title: 'Workers', text: 'They take a slice each and carry it home.', picture: wasp('#ffc94d', 1) },
+  scout: {
+    title: 'Scouts',
+    text: 'The blue ones. They take no cake, but they look at your defences. If one gets home, the whole swarm keeps away from what it saw. Kill them first. Jam does not tempt them.',
+    picture: wasp('#7fe0e0', 0.75),
+  },
+};
+
 export interface Actions {
   readonly pick: (item: ItemKind) => void;
   readonly dragStart: (item: ItemKind) => void;
@@ -76,6 +93,7 @@ export class Ui {
   private readonly cake: HTMLElement[] = [];
   private readonly slices: HTMLElement;
   private readonly crumbs: HTMLElement;
+  private readonly wave: HTMLElement;
   private readonly strip: HTMLElement;
   private readonly shop = new Map<ItemKind, HTMLButtonElement>();
   private readonly hint: HTMLElement;
@@ -92,6 +110,7 @@ export class Ui {
     this.slices.setAttribute('role', 'img');
     for (let i = 0; i < SLICES; i++) this.cake.push(element('i', '', this.slices));
     this.crumbs = element('div', 'crumbs', this.bar);
+    this.wave = element('div', 'wave', this.bar);
     const pause = element('button', 'menu', this.bar);
     pause.setAttribute('aria-label', 'Pause');
     pause.addEventListener('click', act.pause);
@@ -176,6 +195,10 @@ export class Ui {
     this.slices.setAttribute('aria-label', `${sim.count('cake')} slices on the cake, ${sim.count('stolen')} stolen`);
     this.crumbs.textContent = String(sim.crumbs);
     this.crumbs.setAttribute('aria-label', `${sim.crumbs} crumbs`);
+    const waves = sim.level.waves.length;
+    this.wave.textContent = '';
+    element('span', '', this.wave, 'Wave');
+    element('b', '', this.wave, `${waveOf(sim) + 1}/${waves}`);
     for (const [item, b] of this.shop) {
       b.setAttribute('aria-disabled', String(sim.crumbs < ITEMS[item].price));
       b.classList.toggle('on', (topic.on === 'choose' || topic.on === 'confirm') && topic.item === item);
@@ -247,12 +270,11 @@ export class Ui {
       const b = this.button(which === 'danger' ? 'Danger' : 'Smell', () => act.toggle(which), `look ${which}`);
       b.setAttribute('aria-pressed', String(looks[which]));
     }
-    const wave = sim.level.waves[Math.min(sim.phase === 'build' ? sim.wave : sim.wave - 1, sim.level.waves.length - 1)];
+    const wave = sim.level.waves[waveOf(sim)];
     const counts = new Map<WaspKind, number>();
     for (const g of wave) counts.set(g.wasp, (counts.get(g.wasp) ?? 0) + g.count);
     const list = [...counts].map(([k, n]) => `${n} ${PLURAL[k][n === 1 ? 0 : 1]}`).join(', ');
-    const n = sim.phase === 'build' ? sim.wave + 1 : sim.wave;
-    this.words(`Wave ${n} of ${sim.level.waves.length}`, list);
+    this.words(sim.phase === 'build' ? 'Coming next' : 'In this wave', list);
     if (sim.phase === 'build') this.button('Start', act.wave, 'main');
     else {
       const b = this.button(fast ? '2x' : '1x', act.speed, fast ? 'main' : '');
@@ -288,8 +310,8 @@ export class Panel {
   }
 
   /** The first option is the main one. Labels are read again after each tap. */
-  show(title: string, lines: readonly string[], options: readonly Option[]): void {
-    this.card.textContent = '';
+  show(title: string, lines: readonly string[], options: readonly Option[], picture = ''): void {
+    this.card.innerHTML = picture;
     this.card.setAttribute('aria-label', title);
     element('h1', '', this.card, title);
     for (const line of lines) element('p', '', this.card, line);

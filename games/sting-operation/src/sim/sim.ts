@@ -41,7 +41,9 @@ export interface Wasp {
   wait: number;
   /** Where in each cell it likes to fly, so that a swarm is not a queue. */
   readonly lane: Point;
-  readonly sweet: boolean;
+  sweet: boolean;
+  /** Ticks spent chasing jam. */
+  chase: number;
   /** Spots a scout has noticed. */
   readonly seen: Set<number>;
 }
@@ -81,6 +83,7 @@ const GRAB_REACH = 1.25;
 const GRAB_TICKS = 45;
 const LOOK_TICKS = 100;
 const HUNGRY_TICKS = 120;
+const CHASE_TICKS = 240;
 const RETHINK_TICKS = 90;
 /** A new way must cost under this much of what is left of the old one. */
 const WORTH_CHANGING = 0.8;
@@ -408,6 +411,7 @@ export class Sim {
       wait: 0,
       lane: { x: (this.rng.next() - 0.5) * 0.7, y: (this.rng.next() - 0.5) * 0.7 },
       sweet: kind === 'worker' && this.rng.next() < SWEET_TOOTH,
+      chase: 0,
       seen: new Set(),
     };
     this.wasps.push(w);
@@ -496,6 +500,12 @@ export class Sim {
     if (w.at === w.path.length - 1 && d < 0.75) {
       if (w.doing !== 'in') {
         this.arrive(w);
+        return;
+      }
+      if (this.count('cake') > 0 && far(w.x - cake.x, w.y - cake.y) < 2.5) {
+        // Close to the cake but not touching it yet, so keep going.
+        const near = far(cake.x - w.x, cake.y - w.y);
+        this.drift(w, (cake.x - w.x) / near, (cake.y - w.y) / near, WASPS[w.kind].speed);
         return;
       }
       // Got there, and there is nothing to eat.
@@ -590,6 +600,8 @@ export class Sim {
         this.kill(w, it, true);
         if (it.held === JAR.holds) this.changed = true;
       } else this.drift(w, (at.x - w.x) / d, (at.y - w.y) / d, WASPS[w.kind].speed);
+      // A corner can be in the way, so nothing chases jam for ever.
+      if (++w.chase > CHASE_TICKS) w.sweet = false;
       // Whatever it was doing before, it has to find its way again from here.
       w.at = Math.max(0, w.path.length - 1);
       if (this.room.cell(w.x, w.y) !== c) this.route(w);
@@ -788,7 +800,16 @@ export class Sim {
     h.words(this.home);
     for (const s of this.slices) h.numbers([STATES.indexOf(s.is), s.x, s.y]);
     for (const w of this.wasps) {
-      h.words([w.id, w.kind === 'scout' ? 1 : 0, DOINGS.indexOf(w.doing), w.slice, w.at, w.wait, w.sweet ? 1 : 0]);
+      h.words([
+        w.id,
+        w.kind === 'scout' ? 1 : 0,
+        DOINGS.indexOf(w.doing),
+        w.slice,
+        w.at,
+        w.wait,
+        w.sweet ? 1 : 0,
+        w.chase,
+      ]);
       h.numbers([w.x, w.y, w.vx, w.vy, w.health, w.lane.x, w.lane.y]);
       h.words(w.path);
       h.words([...w.seen]);

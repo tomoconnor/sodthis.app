@@ -5,7 +5,7 @@ import { LEVEL } from './content';
 import { type Look, type Plan, View } from './render/view';
 import { Saves } from './save';
 import { type Command, DT, type Forecast, type Happening, type ItemKind, ITEMS, JAR, Sim, SLICES } from './sim';
-import { type Option, Panel, type Topic, Ui } from './ui';
+import { MEET, type Option, Panel, type Topic, Ui } from './ui';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('Missing #app');
@@ -271,6 +271,31 @@ function start(root: HTMLElement): void {
       );
   };
 
+  /** Introduces whatever the next wave brings that has not been seen in this level before. */
+  const introduce = (): void => {
+    const { waves, nests, w } = sim.level;
+    const next = waves[sim.wave];
+    const before = waves.slice(0, sim.wave).flat();
+    const wasp = next.find((g) => !before.some((b) => b.wasp === g.wasp))?.wasp;
+    const nest = next.find((g) => !before.some((b) => b.nest === g.nest))?.nest;
+    const go: Option = { text: () => 'Got it', act: () => setPaused(false) };
+    if (wasp) {
+      setPaused(true);
+      panel.show(MEET[wasp].title, [MEET[wasp].text], [go], MEET[wasp].picture);
+    } else if (nest !== undefined) {
+      const side = nests[nest].x < w / 3 ? 'on the left' : nests[nest].x > (w * 2) / 3 ? 'on the right' : 'at the top';
+      setPaused(true);
+      panel.show(
+        'Another nest',
+        [
+          `The next wave also comes from the nest ${side}.`,
+          'Yellow arrows show their way in. Moving your defences is free now.',
+        ],
+        [go],
+      );
+    }
+  };
+
   const listen = (h: Happening): void => {
     view.happen(h, still());
     sounds.happen(h);
@@ -293,12 +318,14 @@ function start(root: HTMLElement): void {
       );
     else if (h.is === 'cleared') {
       predict();
+      if (sim.wave > 1) introduce();
       if (sim.wave === 1)
         ui.say('Red spikes: wasps died here, so others stay away. Moving things is free between waves.', 9);
     } else if (h.is === 'won' || h.is === 'lost') finish(h.is === 'won');
   };
 
-  window.addEventListener('pointerdown', () => sounds.unlock());
+  // Phones only let sound start as the finger lifts, not as it lands.
+  for (const type of ['pointerup', 'touchend', 'click']) window.addEventListener(type, () => sounds.unlock());
   window.addEventListener('keydown', (e) => {
     sounds.unlock();
     if (e.repeat) return;
@@ -346,6 +373,7 @@ function start(root: HTMLElement): void {
       selected,
       choosing: item !== null,
       routes,
+      nests: sim.phase === 'build' ? [...new Set(sim.level.waves[sim.wave].map((g) => g.nest))] : [],
       danger: settings.danger,
       smell: settings.smell,
       still: still(),

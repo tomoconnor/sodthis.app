@@ -10,14 +10,36 @@ export class Sounds {
   private buzz!: { notes: OscillatorNode[]; gain: GainNode; filter: BiquadFilterNode };
   private readonly last = new Map<string, number>();
   private run = 0;
+  /** Set when a touch failed to bring the sound back, or its clock has stopped. */
+  private stuck = false;
+  private clock = { sound: -1, real: 0 };
+  private nextBuzz = 0;
 
   constructor(private muted: boolean) {}
 
-  /** Browsers only allow audio to start inside a touch or key press. Safe to call on every one. */
+  /**
+   * Browsers only allow audio to start inside a touch or key press. Call it on every one, when the finger lifts.
+   * Phones cut the sound off for calls, locking and switching apps, and do not always let it start again: so if one
+   * touch does not bring it back, the next starts afresh.
+   */
   unlock(): void {
     try {
+      const real = performance.now();
+      const { ctx } = this;
+      if (ctx) {
+        const waited = real - this.clock.real > 400;
+        // Some phones say it is running when nothing is coming out: then its clock does not move.
+        const frozen = ctx.state === 'running' && waited && ctx.currentTime === this.clock.sound;
+        if (frozen || (this.stuck && waited && ctx.state !== 'running')) {
+          void ctx.close().catch(() => undefined);
+          this.ctx = null;
+          this.last.clear();
+        }
+      }
       if (!this.ctx) this.build(new AudioContext());
-      if (this.ctx?.state !== 'running') void this.ctx?.resume().catch(() => undefined);
+      this.stuck = this.ctx?.state !== 'running';
+      if (this.stuck) void this.ctx?.resume().catch(() => undefined);
+      this.clock = { sound: this.ctx?.currentTime ?? -1, real };
     } catch {
       this.ctx = null; // No audio on this device: play on in silence.
     }
@@ -58,7 +80,10 @@ export class Sounds {
 
   /** How many wasps are about, and how many have cake. Call every frame, with 0 while paused. */
   swarm(count: number, carrying: number): void {
-    if (!this.ctx) return;
+    const real = performance.now();
+    // Every change is remembered until it is over, so do not make 60 of them a second.
+    if (!this.ctx || (real < this.nextBuzz && count > 0)) return;
+    this.nextBuzz = real + 90;
     const at = this.ctx.currentTime;
     this.buzz.gain.gain.setTargetAtTime(count === 0 ? 0 : 0.03 + 0.09 * Math.min(1, count / 24), at, 0.15);
     // Wasps with cake are smug about it.
@@ -159,6 +184,7 @@ export class Sounds {
     osc.connect(e.gain);
     osc.start(e.at);
     osc.stop(e.at + length);
+    osc.onended = () => e.gain.disconnect();
   }
 
   /** A short burst of filtered noise. */
@@ -172,5 +198,6 @@ export class Sounds {
     band.frequency.value = pitch;
     src.connect(band).connect(e.gain);
     src.start(e.at, Math.random() * 0.8, length);
+    src.onended = () => e.gain.disconnect();
   }
 }
