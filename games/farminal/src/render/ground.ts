@@ -1,0 +1,231 @@
+import { CROPS, type Farm, T, WIDE } from '../sim';
+import { box } from './sprites';
+
+type Ctx = CanvasRenderingContext2D;
+
+/** The farm sits in the middle of a square of land this many tiles across. */
+export const MARGIN = 3;
+
+/** A number from 0 to 1 that is always the same for the same place. */
+export function dice(x: number, y: number, salt = 0): number {
+  let t = Math.imul(x | 0, 0x1f123bb5) ^ Math.imul(y | 0, 0x5f356495) ^ Math.imul(salt + 1, 0x6c8e9cf5);
+  t = Math.imul(t ^ (t >>> 15), 0x2c1b3c6d);
+  t = Math.imul(t ^ (t >>> 12), 0x297a2d39);
+  return ((t ^ (t >>> 15)) >>> 0) / 0x100000000;
+}
+/** Smooth hills and hollows between 0 and 1, `size` tiles across. */
+function lumps(x: number, y: number, size: number, salt: number): number {
+  const u = x / size;
+  const v = y / size;
+  const i = Math.floor(u);
+  const j = Math.floor(v);
+  const a = u - i;
+  const b = v - j;
+  const p = a * a * (3 - 2 * a);
+  const q = b * b * (3 - 2 * b);
+  const top = dice(i, j, salt) * (1 - p) + dice(i + 1, j, salt) * p;
+  const low = dice(i, j + 1, salt) * (1 - p) + dice(i + 1, j + 1, salt) * p;
+  return top * (1 - q) + low * q;
+}
+/** Where the river is, going down the map. */
+export const riverAt = (y: number): number => -62 + Math.sin(y / 47) * 26 + Math.sin(y / 19 + 1) * 7;
+const riverWide = (y: number): number => 6 + Math.sin(y / 31) * 1.6;
+
+export interface Area {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+const inFarm = (x: number, y: number, tall: number, by = 0): boolean =>
+  x >= -by && x < WIDE + by && y >= -by && y < tall + by;
+
+/** Wild land: meadow, woods and the river. The same place always looks the same, at any size. */
+export function* wild(c: Ctx, a: Area, tall: number, fine: boolean): Generator<void> {
+  c.fillStyle = '#74ac58';
+  c.fillRect(a.x0, a.y0, a.x1 - a.x0, a.y1 - a.y0);
+  // Meadows of slightly different greens.
+  const patch = 9;
+  for (let j = Math.floor(a.y0 / patch) - 1; j <= a.y1 / patch + 1; j++)
+    for (let i = Math.floor(a.x0 / patch) - 1; i <= a.x1 / patch + 1; i++) {
+      const k = lumps(i * patch, j * patch, 60, 5);
+      c.fillStyle = k > 0.56 ? '#80b65c' : k < 0.4 ? '#69a153' : '#74ac58';
+      c.beginPath();
+      const r = patch * (0.7 + dice(i, j, 2) * 0.5);
+      c.ellipse((i + dice(i, j, 3)) * patch, (j + dice(i, j, 4)) * patch, r, r * 0.8, 0, 0, 7);
+      c.fill();
+    }
+  yield;
+  for (const [colour, extra] of [
+    ['#d9c48c', 1.2],
+    ['#3f8fb5', 0],
+    ['#5cb1d1', -2.2],
+  ] as const) {
+    c.fillStyle = colour;
+    c.beginPath();
+    for (let y = a.y0 - 4; y <= a.y1 + 4; y += 2) c.lineTo(riverAt(y) - riverWide(y) - extra, y);
+    for (let y = a.y1 + 4; y >= a.y0 - 4; y -= 2) c.lineTo(riverAt(y) + riverWide(y) + extra, y);
+    c.fill();
+  }
+  yield;
+  const step = 2;
+  let row = 0;
+  for (let j = Math.floor(a.y0 / step) - 2; j <= a.y1 / step + 2; j++) {
+    for (let i = Math.floor(a.x0 / step) - 2; i <= a.x1 / step + 2; i++) {
+      const x = (i + 0.2 + dice(i, j, 6) * 0.6) * step;
+      const y = (j + 0.2 + dice(i, j, 7) * 0.6) * step;
+      if (inFarm(x, y, tall, 2.4)) continue;
+      if (Math.abs(x - riverAt(y)) < riverWide(y) + 2) continue;
+      const wood = lumps(x, y, 34, 8) * 0.75 + lumps(x, y, 11, 9) * 0.25;
+      const chance = dice(i, j, 10);
+      if (chance < (wood - 0.44) * 3.4) tree(c, x, y, 0.9 + dice(i, j, 11) * 0.5, dice(i, j, 12), fine);
+      else if (fine && chance > 0.93) flower(c, x, y, dice(i, j, 13));
+      else if (fine && chance > 0.86) {
+        c.fillStyle = '#5c9449';
+        for (const d of [-0.12, 0, 0.12]) c.fillRect(x + d, y - Math.abs(d), 0.06, 0.22);
+      }
+    }
+    if (++row % 8 === 0) yield;
+  }
+}
+function tree(c: Ctx, x: number, y: number, r: number, kind: number, fine: boolean): void {
+  const [dark, mid, light] = kind > 0.5 ? ['#2f6b3f', '#458a4c', '#61a857'] : ['#3a7440', '#549549', '#78b352'];
+  c.fillStyle = '#24342040';
+  c.beginPath();
+  c.ellipse(x + 0.3 * r, y + 0.35 * r, r, r * 0.6, 0, 0, 7);
+  c.fill();
+  for (const [colour, dy, k] of [
+    [dark, 0, 1],
+    [mid, -0.3, 0.85],
+    [light, -0.55, 0.5],
+  ] as const) {
+    if (!fine && colour === light) continue;
+    c.fillStyle = colour;
+    c.beginPath();
+    c.arc(x - (1 - k) * 0.4, y - 0.5 * r + dy * r, r * k, 0, 7);
+    c.fill();
+  }
+}
+function flower(c: Ctx, x: number, y: number, kind: number): void {
+  c.fillStyle = kind < 0.4 ? '#fff6e6' : kind < 0.7 ? '#ffd95e' : '#f49ab8';
+  for (const [dx, dy] of [
+    [0, 0],
+    [0.3, 0.16],
+    [0.1, 0.36],
+  ]) {
+    c.beginPath();
+    c.arc(x + dx, y + dy, 0.09, 0, 7);
+    c.fill();
+  }
+}
+
+/** The farm's own ground: grass, soil, roads and pipes, and the fence round it. */
+export function farmGround(c: Ctx, farm: Farm, a: Area): void {
+  const { tall } = farm;
+  const x0 = Math.max(0, Math.floor(a.x0));
+  const y0 = Math.max(0, Math.floor(a.y0));
+  const x1 = Math.min(WIDE, Math.ceil(a.x1));
+  const y1 = Math.min(tall, Math.ceil(a.y1));
+  c.fillStyle = '#95cf68';
+  c.fillRect(-0.4, -0.4, WIDE + 0.8, tall + 0.8);
+  const at = (x: number, y: number): number => (inFarm(x, y, tall) ? farm.tile[y * WIDE + x] : -1);
+  const earth = (x: number, y: number): boolean => at(x, y) === T.soil || at(x, y) === T.crop;
+  const flowing = farm.flowing();
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const i = y * WIDE + x;
+      const t = farm.tile[i];
+      if (t === T.grass || t === T.silo || t === T.well) {
+        const k = dice(x, y, 20);
+        if (t === T.grass && k < 0.05) flower(c, x + 0.3, y + 0.3, dice(x, y, 21));
+        if (k > 0.72) {
+          c.fillStyle = k > 0.86 ? '#7dba54' : '#aee082';
+          for (const d of [0, 0.1, 0.2])
+            c.fillRect(x + 0.25 + k * 0.3 + d, y + 0.4 + k * 0.2 - (d === 0.1 ? 0.06 : 0), 0.05, 0.16);
+        }
+      } else if (t === T.soil || t === T.crop) {
+        const wet = farm.can[i] === 1;
+        // A dark lip below makes it look dug in.
+        c.fillStyle = '#6aa049';
+        if (!earth(x, y + 1)) c.fillRect(x, y + 1, 1, 0.1);
+        c.fillStyle = wet ? '#6f4530' : '#9a6440';
+        c.fillRect(x, y, 1.01, 1.01);
+        c.fillStyle = wet ? '#5b3626' : '#855333';
+        for (const d of [0.12, 0.45, 0.78]) c.fillRect(x, y + d, 1.01, 0.13);
+        if (!earth(x, y - 1)) {
+          c.fillStyle = '#5f3a26';
+          c.fillRect(x, y, 1, 0.1);
+        }
+        if (t === T.soil && farm.memory[i] > 0) {
+          c.fillStyle = ['#ffcf4a', '#ffd84f', '#e2447e', '#ec4a3f'][farm.memory[i] - 1];
+          c.fillRect(x + 0.44, y + 0.44, 0.12, 0.12);
+        }
+      } else if (t === T.road) {
+        const joins = (dx: number, dy: number): boolean => at(x + dx, y + dy) === T.road;
+        const r = 0.28;
+        const corners = [
+          joins(-1, 0) || joins(0, -1) ? 0 : r,
+          joins(1, 0) || joins(0, -1) ? 0 : r,
+          joins(1, 0) || joins(0, 1) ? 0 : r,
+          joins(-1, 0) || joins(0, 1) ? 0 : r,
+        ];
+        c.fillStyle = '#b98f5c';
+        c.beginPath();
+        c.roundRect(x, y + (joins(0, 1) ? 0 : 0.1), 1, 1, corners);
+        c.fill();
+        c.fillStyle = '#ecd2a0';
+        c.beginPath();
+        c.roundRect(x, y, 1.01, joins(0, 1) ? 1.01 : 0.98, corners);
+        c.fill();
+        c.fillStyle = '#d9b983';
+        for (let n = 0; n < 3; n++) {
+          c.beginPath();
+          c.arc(x + 0.2 + dice(x, y, 30 + n) * 0.6, y + 0.2 + dice(x, y, 40 + n) * 0.6, 0.05, 0, 7);
+          c.fill();
+        }
+      } else if (t === T.pipe) {
+        const on = flowing[i] === 1;
+        const joins = (dx: number, dy: number): boolean =>
+          at(x + dx, y + dy) === T.pipe || at(x + dx, y + dy) === T.well;
+        for (const [colour, w, dy] of [
+          ['#24342040', 0.34, 0.1],
+          [on ? '#2b7391' : '#6f7a7d', 0.34, 0],
+          [on ? '#5fd0e8' : '#aab4b5', 0.2, -0.03],
+        ] as const) {
+          c.fillStyle = colour;
+          const m = (1 - w) / 2;
+          c.beginPath();
+          c.roundRect(x + m, y + m + dy, w, w, 0.08);
+          if (joins(1, 0)) c.rect(x + 0.5, y + m + dy, 0.51, w);
+          if (joins(-1, 0)) c.rect(x, y + m + dy, 0.5, w);
+          if (joins(0, 1)) c.rect(x + m, y + 0.5 + dy, w, 0.51);
+          if (joins(0, -1)) c.rect(x + m, y + dy, w, 0.5);
+          c.fill();
+        }
+      }
+    }
+  fence(c, tall);
+}
+
+function fence(c: Ctx, tall: number): void {
+  const e = 0.55;
+  for (const [colour, dy] of [
+    ['#24342038', 0.2],
+    ['#fff6e6', 0],
+  ] as const) {
+    for (const y of [-e, tall + e - 0.2])
+      for (const d of [0, 0.2]) box(c, -e, y - 0.35 + d + dy, WIDE + 2 * e, 0.09, 0.04, colour);
+    for (const x of [-e, WIDE + e - 0.1]) box(c, x, -e - 0.3 + dy, 0.1, tall + 2 * e, 0.04, colour);
+    for (let x = 0; x <= WIDE; x += 2)
+      for (const y of [-e, tall + e - 0.2]) box(c, x - 0.06, y - 0.5 + dy, 0.14, 0.55, 0.05, colour);
+    for (let y = 0; y <= tall; y += 2)
+      for (const x of [-e - 0.02, WIDE + e - 0.12]) box(c, x, y - 0.5 + dy, 0.14, 0.55, 0.05, colour);
+  }
+}
+
+/** Which drawing a growing crop needs: 0 to 2 while growing, 3 when ripe. */
+export function stageOf(farm: Farm, at: number): 0 | 1 | 2 | 3 {
+  if (farm.ripe(at)) return 3;
+  return Math.min(2, Math.floor((farm.age[at] / farm.daysFor(CROPS[farm.crop[at]])) * 3)) as 0 | 1 | 2;
+}

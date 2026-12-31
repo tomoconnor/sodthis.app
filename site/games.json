@@ -10,6 +10,16 @@
     "accent": "#ffc94d"
   },
   {
+    "slug": "farminal",
+    "title": "Farminal",
+    "blurb": "A relaxing farming game.",
+    "loading": "Waking the chickens…",
+    "picture": "A small green farm with rows of corn and berries, red-topped silos and three farmhands in straw hats",
+    "paper": "#79b55a",
+    "ink": "#1b2a1c",
+    "accent": "#ffcf4a"
+  },
+  {
     "slug": "hedge-fund",
     "title": "Hedge Fund",
     "blurb": "Multiply your bankers through the gates, cut the hedges and stop the gnomes. Thirty levels and an endless mode.",

@@ -5,7 +5,7 @@ Monorepo for https://sodthis.app: playable versions of the games in mobile ads. 
 ## Commands
 
 ```
-npm run dev <slug>                # silt, hedge-fund, hose-job, bulldosh, sting-operation or site
+npm run dev <slug>                # silt, hedge-fund, hose-job, bulldosh, sting-operation, farminal or site
 npm run phone <slug>              # for a phone; often already running, so reuse it and do not stop it
 npm run check                     # lint, type check, tests, build: see below for when
 npm test -w @sodthis/<slug>       # one game

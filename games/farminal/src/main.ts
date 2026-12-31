@@ -1,0 +1,730 @@
+import './style.css';
+import { Sounds } from './audio/sounds';
+import { vibrate } from './audio/vibrate';
+import { type Ghost, View } from './render/view';
+import { Saves } from './save';
+import {
+  BUILD,
+  type Build,
+  CROP,
+  CROPS,
+  type Command,
+  type Crop,
+  Farm,
+  type Happening,
+  HOURS,
+  T,
+  WATER,
+  WIDE,
+} from './sim';
+import { ICON, type Row, type Tool, Ui } from './ui';
+
+const app = document.querySelector<HTMLElement>('#app');
+if (!app) throw new Error('Missing #app');
+
+/** One day at normal speed. */
+const DAY_MS = 2500;
+/** Hours when the rest of a day is hurried through. */
+const HURRY_MS = 28;
+const SPEEDS = [1, 2, 4];
+/** A finger that has moved less than this is still a tap. */
+const SLOP = 9;
+/** Wait this long before a still finger starts work, in case a second one is about to join it. */
+const WAIT_MS = 110;
+const COLOUR: Record<Crop, string> = { wheat: '#ffcf4a', corn: '#ffd84f', berries: '#e2447e', apples: '#ec4a3f' };
+
+function start(root: HTMLElement): void {
+  const saves = new Saves();
+  const { settings } = saves;
+  const sounds = new Sounds(settings.muted);
+  const view = new View(root);
+  const device = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let farm = saves.load() ?? new Farm(newSeed());
+  let tool: Tool = 'move';
+  let crop: Crop = 'wheat';
+  let build: Build | null = null;
+  /** Tiles being considered for building. */
+  let plan: number[] = [];
+  let planned: number[] = [];
+  let playing = false;
+  let speed = 1;
+  let owed = 0;
+  /** Set while the rest of a day is hurried through. */
+  let hurrying = false;
+  /** Set when the day should end once the finger lifts. */
+  let dusk = false;
+  let last = performance.now();
+  let drawn = 0;
+  let unsaved = false;
+  let preparing: Generator<void> | null = null;
+
+  const told = (what: string): boolean => settings.told.includes(what);
+  /** Says something once, the first time it matters. */
+  const teach = (what: string, text: string, seconds = 9): boolean => {
+    if (told(what)) return false;
+    settings.told.push(what);
+    ui.say(text, seconds);
+    return true;
+  };
+
+  const run = (c: Command): boolean => {
+    const ok = farm.run(c);
+    if (ok) unsaved = true;
+    return ok;
+  };
+  /** Does it, or says why not. */
+  const attempt = (c: Command): boolean => {
+    const why = farm.refusal(c);
+    if (why) ui.say(why, 2.5);
+    return run(c);
+  };
+
+  const pick = (t: Tool): void => {
+    view.selected = null;
+    plan = [];
+    planned = [];
+    build = null;
+    // A second tap on a tool puts it down.
+    tool = tool === t && t !== 'move' ? 'move' : t;
+    if (tool === 'clear') ui.say('Drag over whatever should go. There is no refund.', 5);
+  };
+  const forward = (c: Command, t: Tool): void => {
+    if (!attempt(c)) return;
+    tool = t;
+    view.selected = null;
+    if (!told('drag')) teach('drag', 'Now drag to do more of the same. Two fingers move the farm.');
+    endIfDark();
+  };
+
+  const ui = new Ui(root, {
+    tool: pick,
+    crop: (c) => {
+      crop = c;
+      if (tool !== 'plant') pick('plant');
+    },
+    build: (b) => {
+      build = b;
+      plan = [];
+      planned = [];
+      tool = 'build';
+      ui.say(`${BUILD[b].about} ${b === 'road' || b === 'pipe' ? 'Drag to lay it.' : 'Tap where it should go.'}`, 6);
+    },
+    confirm: () => {
+      if (!build || plan.length === 0) return;
+      if (attempt({ do: 'build', build, at: plan })) {
+        plan = [];
+        planned = [];
+        vibrate(15);
+      }
+    },
+    cancel: () => {
+      plan = [];
+      planned = [];
+    },
+    undo: () => void run({ do: 'undo' }),
+    day: () => {
+      hurrying = true;
+      owed = 0;
+    },
+    play: () => {
+      playing = !playing;
+      hurrying = false;
+      owed = 0;
+    },
+    speed: () => {
+      speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    },
+    home: () => view.home(ui.top.offsetHeight, ui.dock.offsetHeight),
+    sell: (c) => {
+      run({ do: 'sell', crop: c });
+      ui.update();
+    },
+    hold: (c, on) => {
+      run({ do: 'hold', crop: c, on });
+      ui.update();
+    },
+    learn: (what) => {
+      if (!attempt({ do: 'learn', what })) return;
+      ui.update();
+      if (what === 'corn' || what === 'berries' || what === 'apples') crop = what;
+      if (what === 'hand') teach('play', 'Farmhands pick and sow again. Press play and the days pass by themselves.');
+      if (what === 'apples') teach('apples', 'Apples need water every day they grow. Build a well and some pipes.');
+    },
+    step: () => {
+      if (!run({ do: 'step' })) return;
+      ui.tell('That is as far as it goes', [
+        `You did it on day ${farm.day}, having sold $${farm.earned.toLocaleString('en-GB')} of crops.`,
+        'The next part is not built yet. You can carry on farming.',
+      ]);
+    },
+    menu: () => menu(),
+  });
+  ui.farm = farm;
+
+  const menu = (): void =>
+    ui.openMenu([
+      { text: () => 'Back to the farm', act: () => ui.close() },
+      {
+        text: () => (settings.muted ? 'Sound: off' : 'Sound: on'),
+        act: () => {
+          settings.muted = !settings.muted;
+          sounds.setMuted(settings.muted);
+          saves.flush();
+        },
+      },
+      {
+        text: () => (still() ? 'Movement: less' : 'Movement: full'),
+        act: () => {
+          settings.still = !still();
+          saves.flush();
+        },
+      },
+      // Only for trying out, so it is not in the built game.
+      ...(import.meta.env.DEV ? [{ text: () => 'Test: the zoom out', act: leave }] : []),
+      {
+        text: () => 'Start again',
+        act: () =>
+          ui.tell('Start again?', ['This farm will be gone for good.'], 'Yes, start again', () => {
+            farm = new Farm(newSeed());
+            settings.told = [];
+            reset();
+          }),
+      },
+    ]);
+  const still = (): boolean => settings.still ?? device.matches;
+
+  const reset = (): void => {
+    ui.farm = farm;
+    view.load(farm);
+    tool = 'move';
+    crop = 'wheat';
+    build = null;
+    plan = [];
+    planned = [];
+    playing = hurrying = dusk = false;
+    owed = 0;
+    unsaved = true;
+    resize();
+    view.home(ui.top.offsetHeight, ui.dock.offsetHeight);
+    greet();
+  };
+  const greet = (): void => {
+    if (farm.day === 1 && farm.jobs === 0) teach('till', 'Tap Till, then drag over the grass beside the road.', 40);
+  };
+
+  // What happened, in sound and pictures.
+
+  let picked = new Map<Crop, { count: number; at: number }>();
+  const show = (h: Happening): void => {
+    sounds.happen(h);
+    switch (h.is) {
+      case 'tilled':
+        view.burst(h.at, '#6f4530', 4);
+        break;
+      case 'planted':
+        if (h.hand < 0) view.burst(h.at, '#8fd163', 3);
+        break;
+      case 'watered':
+        view.burst(h.at, '#6fd0ec', 4);
+        break;
+      case 'harvested': {
+        view.burst(h.at, COLOUR[h.crop], h.hand < 0 ? 6 : 3);
+        if (h.hand < 0) view.pop(h.at, `+${h.count}`, COLOUR[h.crop]);
+        const p = picked.get(h.crop);
+        picked.set(h.crop, { count: (p?.count ?? 0) + h.count, at: h.at });
+        break;
+      }
+      case 'cleared':
+        view.burst(h.at, '#b98f5c', 8);
+        break;
+      case 'built':
+        for (const at of h.at.slice(0, 12)) view.burst(at, '#ecd2a0', 4);
+        break;
+      case 'sold':
+        view.pop(
+          farm.cell(6 + 6 * CROPS.indexOf(h.crop), Math.max(1, Math.round(view.y) - 2)),
+          `+$${h.money}`,
+          '#ffc94d',
+        );
+        break;
+      case 'dawn':
+        view.newDay(h.weather);
+        if (h.weather === 'rain') teach('rain', 'Rain. Everything is watered today.');
+        if (h.weather === 'drought') teach('drought', 'A drought. Pipes run dry, but your watering can still works.');
+        break;
+      case 'storm':
+        if (h.lost > 0) ui.say(`A storm flattened ${h.lost} ${h.lost === 1 ? 'crop' : 'crops'}.`, 5);
+        else teach('storm', 'A storm, but it missed your crops.');
+        vibrate([60, 40, 90]);
+        break;
+      case 'frost':
+        ui.say(h.lost > 0 ? `Frost. ${h.lost} crops lost.` : 'Frost, but there was nothing to lose.', 6);
+        break;
+      case 'gran':
+        ui.tell('A letter from Gran', [
+          '“I hear you have run out of money. Here is $60 and some wheat. Your grandfather farmed for fifty years and never once ate the seeds.”',
+          'She has underlined “never once”.',
+        ]);
+        break;
+      default:
+        break;
+    }
+  };
+
+  /** The next thing worth knowing, once a day has settled. */
+  const guide = (): void => {
+    if (ui.open || view.isAway) return;
+    const soil = farm.tile.reduce((n, t) => n + Number(t === T.soil), 0);
+    const crops = farm.tile.reduce((n, t) => n + Number(t === T.crop), 0);
+    let ripe = false;
+    for (let i = 0; i < farm.size && !ripe; i++) ripe = farm.ripe(i);
+    if (soil >= 8 && crops === 0 && teach('sow', 'Good. Now tap Sow and drag over the soil.', 30)) return;
+    if (crops >= 8 && farm.day === 1 && teach('next', 'Press Next day, and it will grow.', 30)) return;
+    if (ripe && teach('pick', 'Ripe! Tap Pick and drag over the gold.', 30)) return;
+    if (farm.stored > 0 && teach('sell', 'Your harvest sells overnight. Every $10 makes an idea.')) return;
+    if (
+      farm.stored >= farm.room - 2 &&
+      farm.room > 0 &&
+      teach('silo', 'The silo is full. Build another beside the road.')
+    )
+      return;
+    if (
+      !farm.refusal({ do: 'learn', what: 'corn' }) &&
+      teach('ideas', 'You have ideas to spend. Tap the light bulb.', 14)
+    )
+      return;
+    const low = CROPS.find((_, i) => farm.stock[i] > 0 && farm.price[i] < 0.8);
+    if (low && farm.day > 3)
+      teach('hold', `${CROP[low].name} is cheap today. Tap its price at the top to hold on to it.`, 9);
+  };
+
+  // Fingers. With a tool, one finger works. Without one it moves the farm. Two always move and zoom.
+
+  const fingers = new Map<number, { x: number; y: number }>();
+  let from: { x: number; y: number; at: number } | null = null;
+  let stroke: { cell: number | null; done: number; why: string | null; begun: boolean } | null = null;
+  let moved = false;
+  let pinch: { far: number; zoom: number; x: number; y: number } | null = null;
+
+  const commandFor = (at: number): Command | null =>
+    tool === 'plant'
+      ? { do: 'plant', at, crop }
+      : tool === 'till' || tool === 'water' || tool === 'harvest' || tool === 'clear'
+        ? { do: tool, at }
+        : null;
+  const work = (cell: number | null): void => {
+    if (cell === null || !stroke) return;
+    if (tool === 'build') {
+      layTo(cell);
+      return;
+    }
+    // A quick finger skips tiles, so do every one on the way.
+    for (const at of between(stroke.cell ?? cell, cell)) {
+      if (at === stroke.cell) continue;
+      const c = commandFor(at);
+      if (!c) continue;
+      const why = farm.refusal(c);
+      if (run(c)) {
+        stroke.done++;
+        if (stroke.done % 3 === 1) vibrate(6);
+      } else stroke.why = why;
+    }
+    stroke.cell = cell;
+  };
+  const between = (a: number, b: number): number[] => {
+    const [ax, ay, bx, by] = [a % WIDE, Math.floor(a / WIDE), b % WIDE, Math.floor(b / WIDE)];
+    const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+    return Array.from({ length: steps + 1 }, (_, i) =>
+      farm.cell(Math.round(ax + ((bx - ax) * i) / (steps || 1)), Math.round(ay + ((by - ay) * i) / (steps || 1))),
+    );
+  };
+  /** Lays a road or pipe from where the finger went down, along and then up or down. */
+  const layTo = (cell: number): void => {
+    if (!stroke) return;
+    if (build === 'silo' || build === 'well') {
+      plan = [cell];
+      return;
+    }
+    stroke.cell ??= cell;
+    const [ax, ay] = [stroke.cell % WIDE, Math.floor(stroke.cell / WIDE)];
+    const [bx, by] = [cell % WIDE, Math.floor(cell / WIDE)];
+    const path: number[] = [];
+    for (let x = ax; x !== bx; x += Math.sign(bx - ax)) path.push(farm.cell(x, ay));
+    for (let y = ay; y !== by; y += Math.sign(by - ay)) path.push(farm.cell(bx, y));
+    path.push(cell);
+    // Cross what is already there without paying for it twice.
+    const all = new Set([...planned, ...path].filter((i) => farm.tile[i] !== T.road && farm.tile[i] !== T.pipe));
+    plan = [...all];
+  };
+  const begin = (): void => {
+    if (!from || stroke?.begun) return;
+    if (tool === 'move' || (tool === 'build' && !build)) return;
+    stroke = { cell: null, done: 0, why: null, begun: true };
+    work(view.tileAt(from.x, from.y));
+  };
+  const endIfDark = (): void => {
+    if (farm.jobsLeft === 0 && !playing) dusk = true;
+  };
+
+  view.canvas.addEventListener('pointerdown', (e) => {
+    if (view.isAway) return;
+    // Only so that a drag carries on over the panels. It fails for made-up touches, which do not need it.
+    try {
+      view.canvas.setPointerCapture(e.pointerId);
+    } catch {}
+    fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+    if (fingers.size === 1) {
+      from = { x: e.offsetX, y: e.offsetY, at: performance.now() };
+      moved = false;
+      stroke = null;
+    } else if (fingers.size === 2) {
+      finish(true);
+      from = null;
+      const [a, b] = [...fingers.values()];
+      pinch = { far: Math.hypot(a.x - b.x, a.y - b.y), zoom: view.zoom, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+  });
+  view.canvas.addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    const [dx, dy] = [e.offsetX - f.x, e.offsetY - f.y];
+    f.x = e.offsetX;
+    f.y = e.offsetY;
+    if (pinch && fingers.size >= 2) {
+      const [a, b] = [...fingers.values()];
+      const [mx, my] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      view.x -= (mx - pinch.x) / view.zoom;
+      view.y -= (my - pinch.y) / view.zoom;
+      pinch.x = mx;
+      pinch.y = my;
+      view.zoomAt(mx, my, pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / Math.max(20, pinch.far)));
+      return;
+    }
+    if (!from) return;
+    if (!moved && Math.hypot(e.offsetX - from.x, e.offsetY - from.y) < SLOP) return;
+    if (!moved) {
+      moved = true;
+      begin();
+    }
+    if (stroke?.begun) work(view.tileAt(e.offsetX, e.offsetY));
+    else {
+      view.x -= dx / view.zoom;
+      view.y -= dy / view.zoom;
+      view.clamp();
+    }
+  });
+  /** The end of a stroke. */
+  const finish = (cancelled: boolean): void => {
+    if (!stroke) return;
+    if (tool === 'build') {
+      if (cancelled) plan = [...planned];
+      else planned = [...plan];
+    } else if (stroke.done === 0 && stroke.why && !cancelled) ui.say(stroke.why, 2.5);
+    if (farm.jobsLeft === 0 && stroke.done > 0) endIfDark();
+    stroke = null;
+    guide();
+  };
+  const lift = (e: PointerEvent): void => {
+    sounds.unlock();
+    if (!fingers.delete(e.pointerId)) return;
+    if (fingers.size < 2) pinch = null;
+    if (fingers.size > 0 || !from) return;
+    const cancelled = e.type === 'pointercancel';
+    if (!moved && !cancelled && !stroke) {
+      if (tool === 'move' || (tool === 'build' && !build)) look(view.tileAt(from.x, from.y));
+      else begin();
+    }
+    finish(cancelled);
+    from = null;
+  };
+  view.canvas.addEventListener('pointerup', lift);
+  view.canvas.addEventListener('pointercancel', lift);
+  view.canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      if (!view.isAway) view.zoomAt(e.offsetX, e.offsetY, view.zoom * Math.exp(-e.deltaY * 0.0016));
+    },
+    { passive: false },
+  );
+  // Sound can only start again inside a touch, so try on every one.
+  window.addEventListener('pointerup', () => sounds.unlock(), { capture: true });
+  window.addEventListener('keydown', (e) => {
+    sounds.unlock();
+    if (e.key === 'Escape') {
+      if (ui.open) ui.close();
+      else if (view.isAway) view.comeBack();
+      else pick('move');
+    }
+  });
+
+  const look = (at: number | null): void => {
+    if (tool === 'build') tool = 'move';
+    view.selected = at === view.selected ? null : at;
+  };
+  /** The tile that was tapped, and only what makes sense there. */
+  const tileRow = (at: number): Row => {
+    const t = farm.tile[at];
+    const far = farm.reach()[at] ? '' : 'Too far from a road.';
+    const actions: (Row & { show: 'tile' })['actions'] = [];
+    const add = (text: string, icon: string, c: Command, next: Tool): void => {
+      if (farm.refusal(c) === null) actions.push({ text, icon, act: () => forward(c, next) });
+    };
+    const row = (title: string, note: string): Row => ({ show: 'tile', title, note: far || note, actions });
+    const clear = (): void =>
+      void actions.push({
+        text: 'Clear',
+        icon: ICON.clear,
+        act: () => {
+          run({ do: 'clear', at });
+          view.selected = null;
+        },
+      });
+    if (t === T.grass) {
+      add('Till', ICON.till, { do: 'till', at }, 'till');
+      return row('Grass', 'Till it to grow something.');
+    }
+    if (t === T.soil) {
+      for (const c of CROPS)
+        if (farm.refusal({ do: 'plant', at, crop: c }) === null)
+          actions.push({
+            text: CROP[c].name,
+            icon: ui.cropIcon(c),
+            act: () => {
+              crop = c;
+              forward({ do: 'plant', at, crop: c }, 'plant');
+            },
+          });
+      return row('Soil', farm.piped()[at] ? 'Watered by pipes.' : 'Ready to sow.');
+    }
+    const c = farm.cropAt(at);
+    if (c) {
+      add('Pick', ICON.harvest, { do: 'harvest', at }, 'harvest');
+      add('Water', ICON.water, { do: 'water', at }, 'water');
+      clear();
+      if (farm.ripe(at)) return row(CROP[c].name, `Ready. Gives ${farm.gives(at)}.`);
+      const days = farm.daysFor(c) - farm.age[at];
+      const wet = farm.can[at] || farm.piped()[at] || farm.weather === 'rain';
+      const water = CROP[c].thirsty
+        ? wet
+          ? 'Watered.'
+          : 'Will not grow dry.'
+        : farm.dry[at]
+          ? 'Has been dry.'
+          : wet
+            ? 'Watered.'
+            : 'Dry.';
+      return row(CROP[c].name, `${days} ${days === 1 ? 'day' : 'days'} to go. ${water}`);
+    }
+    clear();
+    const name = (Object.keys(BUILD) as Build[]).find((b) => T[b] === t)!;
+    const note =
+      name === 'silo'
+        ? farm.byRoad(at)
+          ? `Holds ${farm.siloSize}.`
+          : 'Not beside a road, so it is not used.'
+        : name === 'pipe' && !farm.flowing()[at]
+          ? 'Dry: join it to a well.'
+          : BUILD[name].about;
+    actions[actions.length - 1].text = 'Clear';
+    return { show: 'tile', title: BUILD[name].name, note, actions };
+  };
+
+  /** What building this would do, shown before paying. */
+  let ghostKey = '';
+  let ghost: Ghost | null = null;
+  const ghostNow = (): Ghost | null => {
+    if (!build || plan.length === 0) return null;
+    const good = farm.refusal({ do: 'build', build, at: plan }) === null;
+    const key = `${build} ${plan.join()} ${good} ${farm.version}`;
+    if (key === ghostKey && ghost) return ghost;
+    ghostKey = key;
+    const have = build === 'road' ? farm.reach() : farm.piped();
+    const radius = build === 'road' ? farm.reachRadius : build === 'silo' ? -1 : WATER;
+    const gain = new Set<number>();
+    for (const at of plan)
+      for (let dy = -radius; dy <= radius; dy++)
+        for (let dx = -radius; dx <= radius; dx++) {
+          const x = (at % WIDE) + dx;
+          const y = Math.floor(at / WIDE) + dy;
+          if (x < 0 || x >= WIDE || y < 0 || y >= farm.tall) continue;
+          const i = farm.cell(x, y);
+          if (!have[i] && !plan.includes(i)) gain.add(i);
+        }
+    ghost = { cells: plan, sprite: build, good, gain: [...gain] };
+    return ghost;
+  };
+  const rowNow = (): Row => {
+    if (view.selected !== null && tool === 'move') return tileRow(view.selected);
+    if (tool === 'plant') return { show: 'crops' };
+    if (tool === 'build') {
+      if (!build || plan.length === 0) return { show: 'builds' };
+      const why = farm.refusal({ do: 'build', build, at: plan });
+      const gain = ghostNow()?.gain.length ?? 0;
+      const lonely = build === 'silo' && !farm.byRoad(plan[0]);
+      const note =
+        why ??
+        (lonely
+          ? 'Not beside a road, so it would not be used.'
+          : build === 'silo'
+            ? `Holds ${farm.siloSize} more.`
+            : build === 'road'
+              ? `Reaches ${gain} more tiles.`
+              : `Would water ${gain} more tiles.`);
+      const name = plan.length > 1 ? `${plan.length} ${build === 'road' ? 'roads' : 'pipes'}` : BUILD[build].name;
+      return { show: 'confirm', text: `${name}: $${plan.length * BUILD[build].price}`, note, ok: why === null };
+    }
+    return { show: 'none' };
+  };
+
+  // The rough zoom out.
+
+  const caption = document.createElement('button');
+  caption.className = 'caption';
+  caption.type = 'button';
+  caption.hidden = true;
+  root.append(caption);
+  caption.addEventListener('click', () => (view.arrived ? view.comeBack() : view.skip()));
+  const leave = (): void => {
+    ui.close();
+    playing = hurrying = false;
+    pick('move');
+    preparing = view.prepare();
+  };
+
+  // Time.
+
+  const pass = (ms: number): void => {
+    if (ui.open || view.isAway || preparing) return;
+    if (dusk && fingers.size === 0) {
+      dusk = false;
+      hurrying = true;
+      ui.say('It is getting dark.', 1.5);
+      owed = -450;
+    }
+    if (!playing && !hurrying) return;
+    owed += ms * (hurrying ? 1 : speed);
+    const hour = hurrying ? HURRY_MS : DAY_MS / HOURS;
+    // With no farmhands there is nothing to watch.
+    if (hurrying && farm.hands.length === 0 && owed >= 0) {
+      owed = 0;
+      hurrying = false;
+      run({ do: 'day' });
+      return;
+    }
+    while (owed >= hour) {
+      owed -= hour;
+      if (farm.hour < HOURS) run({ do: 'hour' });
+      if (farm.hour >= HOURS) {
+        // Never end the day in the middle of a stroke.
+        if (stroke) {
+          owed = 0;
+          return;
+        }
+        run({ do: 'day' });
+        if (hurrying) {
+          hurrying = false;
+          owed = 0;
+          return;
+        }
+      }
+    }
+  };
+
+  const resize = (): void => {
+    view.resize(root.clientWidth, root.clientHeight);
+    view.clamp();
+  };
+  const save = (): void => {
+    if (!unsaved) return;
+    unsaved = false;
+    saves.write(farm);
+  };
+
+  const tick = (now: number): void => {
+    requestAnimationFrame(tick);
+    const ms = Math.min(100, now - last);
+    last = now;
+    if (from && !stroke && !moved && fingers.size === 1 && now - from.at > WAIT_MS) begin();
+    if (preparing) {
+      // A few milliseconds a frame, so that the farm never freezes.
+      const until = performance.now() + 9;
+      while (performance.now() < until)
+        if (preparing.next().done) {
+          preparing = null;
+          view.leave();
+          if (!still()) sounds.soar();
+          break;
+        }
+    }
+    const { day } = farm;
+    pass(ms);
+    const news = farm.happened;
+    farm.happened = [];
+    picked = new Map();
+    for (const h of news) show(h);
+    for (const [c, p] of picked)
+      if (news.some((h) => h.is === 'harvested' && h.hand >= 0 && h.crop === c) && playing === false && hurrying)
+        view.pop(p.at, `+${p.count}`, COLOUR[c]);
+    if (farm.day !== day) {
+      save();
+      guide();
+    }
+    // Thirty frames a second is plenty when nobody is touching it, and keeps a phone cool.
+    const rest = fingers.size === 0 && !view.busy && !preparing;
+    if (rest && now - drawn < 31) return;
+    const dt = Math.min(0.1, (now - drawn) / 1000);
+    drawn = now;
+    view.still = still();
+    view.ghost = ghostNow();
+    view.showReach = tool === 'till' || tool === 'plant' || (tool === 'build' && build === 'road');
+    view.daylight = Math.max(farm.jobs / farm.jobsADay, farm.hour / HOURS);
+    view.draw(dt);
+    root.classList.toggle('away', view.isAway);
+    caption.hidden = !view.isAway;
+    const words = view.arrived ? 'That is your farm. Tap to go back.' : 'Skip';
+    if (caption.textContent !== words) caption.textContent = words;
+    const quiet = view.isAway || ui.open;
+    sounds.air(!quiet && (farm.weather === 'rain' || farm.weather === 'storm'), !quiet && farm.weather === 'clear');
+    ui.show({ farm, tool, crop, build, row: rowNow(), playing, speed });
+  };
+
+  new ResizeObserver(resize).observe(root);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      playing = hurrying = false;
+      save();
+    }
+    last = performance.now();
+  });
+  window.addEventListener('pagehide', save);
+
+  view.load(farm);
+  resize();
+  ui.show({ farm, tool, crop, build, row: { show: 'none' }, playing, speed });
+  view.home(ui.top.offsetHeight, ui.dock.offsetHeight);
+  view.draw(0);
+  if (saves.lost) ui.tell('A fresh start', ['Your saved farm could not be read, so this is a new one. Sorry.']);
+  greet();
+  requestAnimationFrame(tick);
+  if (new URLSearchParams(location.search).has('debug'))
+    Object.assign(window, {
+      farminal: {
+        get farm() {
+          return farm;
+        },
+        set farm(f: Farm) {
+          farm = f;
+          reset();
+        },
+        view,
+        ui,
+        leave,
+      },
+    });
+}
+
+/** Which farm this is. Only this choice is left to chance: the rest follows from it. */
+const newSeed = (): number => (Math.random() * 0x100000000) >>> 0;
+
+start(app);

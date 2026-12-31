@@ -1,0 +1,693 @@
+import { CROPS, type Farm, T, type Weather, WIDE } from '../sim';
+import { type Area, dice, farmGround, MARGIN, stageOf, wild } from './ground';
+import { BOX, type Sprite, Sprites, SWAYS } from './sprites';
+
+type Ctx = CanvasRenderingContext2D;
+
+/** The world map is this many cells each way, and the farm is the middle one. */
+const WORLD = 30;
+const MIDDLE = 15;
+const CHUNK = 10;
+/** Pixels per tile that drawings are kept at. */
+const SIZES = [16, 24, 32, 48, 64, 96];
+/** Below this many pixels a tile, everything is a still picture. */
+const FAR = 9;
+export const ZOOM = { min: 10.5, max: 64 };
+const SECONDS = 8;
+
+interface Chunk {
+  canvas: HTMLCanvasElement;
+  size: number;
+  looks: number;
+  used: number;
+}
+interface Pop {
+  x: number;
+  y: number;
+  text: string;
+  colour: string;
+  born: number;
+}
+interface Bit {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  born: number;
+  colour: string;
+}
+/** What is being considered, but not yet done. */
+export interface Ghost {
+  cells: readonly number[];
+  sprite: Sprite | 'road' | 'pipe';
+  good: boolean;
+  /** Tiles that would newly be in reach, or watered. */
+  gain: readonly number[];
+}
+interface Still {
+  canvas: HTMLCanvasElement;
+  area: Area;
+}
+
+export class View {
+  readonly canvas = document.createElement('canvas');
+  /** Middle of the screen, in tiles, and pixels per tile. */
+  x = WIDE / 2;
+  y = 15;
+  zoom = 22;
+  ghost: Ghost | null = null;
+  /** Shade everywhere too far from a road. */
+  showReach = false;
+  selected: number | null = null;
+  still = false;
+  /** 0 at dawn, 1 at dusk. */
+  daylight = 0;
+  /** The pull back from the farm, from 0 to 1, or null. */
+  private away: { t: number; from: { x: number; y: number; zoom: number }; back: boolean } | null = null;
+  private stills: { world: Still; near: Still; farm: Still } | null = null;
+  private readonly c: Ctx;
+  private readonly sprites = new Sprites();
+  private readonly chunks = new Map<string, Chunk>();
+  private pops: Pop[] = [];
+  private bits: Bit[] = [];
+  private readonly walkers: { x: number; y: number; gait: number }[] = [];
+  private farm!: Farm;
+  private width = 1;
+  private height = 1;
+  private dpr = 1;
+  private seconds = 0;
+  private frame = 0;
+  private dawn = -9;
+  private flash = -9;
+  private seen: { version: number; reach: Uint8Array } = { version: -1, reach: new Uint8Array(0) };
+
+  constructor(root: HTMLElement) {
+    this.c = this.canvas.getContext('2d', { alpha: false })!;
+    root.prepend(this.canvas);
+  }
+
+  load(farm: Farm): void {
+    this.farm = farm;
+    this.chunks.clear();
+    this.pops = [];
+    this.bits = [];
+    this.walkers.length = 0;
+    this.seen.version = -1;
+  }
+
+  resize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    // Three pixels to one looks no better here, and makes a phone warm.
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(width * this.dpr);
+    this.canvas.height = Math.round(height * this.dpr);
+  }
+  /** The whole width of the farm, with the road in the middle of what the panels leave free. */
+  home(top: number, bottom: number): void {
+    const free = this.height - top - bottom;
+    this.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, Math.max(24, this.width / WIDE, free / this.farm.tall)));
+    this.x = WIDE / 2;
+    this.y = 15 - (top - bottom) / 2 / this.zoom;
+  }
+  get smallest(): number {
+    return Math.min(ZOOM.min, this.width / (WIDE + 2));
+  }
+  /** Keeps some of the farm on the screen. */
+  clamp(): void {
+    this.zoom = Math.max(this.smallest, Math.min(ZOOM.max, this.zoom));
+    this.x = Math.max(0, Math.min(WIDE, this.x));
+    this.y = Math.max(0, Math.min(this.farm.tall, this.y));
+  }
+  /** Zooms about a point on the screen, so that what is under the fingers stays there. */
+  zoomAt(px: number, py: number, zoom: number): void {
+    const before = this.place(px, py);
+    this.zoom = Math.max(this.smallest, Math.min(ZOOM.max, zoom));
+    const after = this.place(px, py);
+    this.x += before.x - after.x;
+    this.y += before.y - after.y;
+    this.clamp();
+  }
+  /** Screen to tiles. */
+  place(px: number, py: number): { x: number; y: number } {
+    return { x: this.x + (px - this.width / 2) / this.zoom, y: this.y + (py - this.height / 2) / this.zoom };
+  }
+  tileAt(px: number, py: number): number | null {
+    const p = this.place(px, py);
+    const x = Math.floor(p.x);
+    const y = Math.floor(p.y);
+    return x >= 0 && x < WIDE && y >= 0 && y < this.farm.tall ? this.farm.cell(x, y) : null;
+  }
+
+  pop(at: number, text: string, colour = '#fff6e6'): void {
+    if (this.pops.length < 60)
+      this.pops.push({ x: (at % WIDE) + 0.5, y: Math.floor(at / WIDE), text, colour, born: this.seconds });
+  }
+  burst(at: number, colour: string, count = 5): void {
+    if (this.still || this.bits.length > 160) return;
+    for (let i = 0; i < count; i++)
+      this.bits.push({
+        x: (at % WIDE) + 0.5,
+        y: Math.floor(at / WIDE) + 0.6,
+        vx: (Math.random() - 0.5) * 3,
+        vy: -1.5 - Math.random() * 2.5,
+        born: this.seconds,
+        colour,
+      });
+  }
+  newDay(weather: Weather): void {
+    this.dawn = this.seconds;
+    if (weather === 'storm') this.flash = this.seconds + 0.5;
+  }
+
+  /** Whether anything is moving that needs drawing at full speed. */
+  get busy(): boolean {
+    return this.away !== null || this.pops.length > 0 || this.bits.length > 0;
+  }
+  get isAway(): boolean {
+    return this.away !== null;
+  }
+  get arrived(): boolean {
+    return this.away !== null && !this.away.back && this.away.t >= 1;
+  }
+
+  draw(dt: number): void {
+    this.seconds += dt;
+    this.frame++;
+    if (this.away) this.drawAway(dt);
+    else this.drawFarm();
+  }
+
+  // The farm, close up.
+
+  private drawFarm(): void {
+    const { c, dpr, width, height, zoom, farm } = this;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.drawChunks();
+    c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (width / 2 - this.x * zoom), dpr * (height / 2 - this.y * zoom));
+    this.drawMarks();
+    this.drawStanding();
+    this.drawGhost();
+    this.drawBits();
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.drawSky(farm.weather);
+    this.drawPops();
+  }
+
+  /** Ground is drawn once in squares and kept until something in it changes. */
+  private drawChunks(): void {
+    const { c, zoom, width, height } = this;
+    const want = zoom * this.dpr;
+    const size = SIZES.find((s) => s >= want * 0.95) ?? SIZES[SIZES.length - 1];
+    const left = this.x - width / 2 / zoom;
+    const top = this.y - height / 2 / zoom;
+    const x1 = Math.floor((left + width / zoom) / CHUNK);
+    const y1 = Math.floor((top + height / zoom) / CHUNK);
+    let made = 0;
+    for (let j = Math.floor(top / CHUNK); j <= y1; j++)
+      for (let i = Math.floor(left / CHUNK); i <= x1; i++) {
+        const key = `${i},${j}`;
+        let chunk = this.chunks.get(key);
+        const looks = this.looksOf(i, j);
+        // While zooming, use the old size for a moment rather than redraw them all in one go.
+        const stale = !chunk || chunk.looks !== looks;
+        if (stale || (chunk?.size !== size && made < 2)) {
+          chunk = this.makeChunk(i, j, size, looks, chunk?.canvas);
+          this.chunks.set(key, chunk);
+          made++;
+        }
+        chunk!.used = this.frame;
+        // Whole device pixels, or hairlines show between the squares.
+        const px = (v: number): number => Math.round(v * this.dpr) / this.dpr;
+        const x = px((i * CHUNK - left) * zoom);
+        const y = px((j * CHUNK - top) * zoom);
+        c.drawImage(
+          chunk!.canvas,
+          x,
+          y,
+          px(((i + 1) * CHUNK - left) * zoom) - x,
+          px(((j + 1) * CHUNK - top) * zoom) - y,
+        );
+      }
+    if (this.chunks.size > 60)
+      for (const [key, k] of this.chunks) if (this.frame - k.used > 200) this.chunks.delete(key);
+  }
+
+  /** A number that changes when a square of ground would look different. */
+  private looksOf(i: number, j: number): number {
+    const { farm } = this;
+    if (i < 0 || j < 0 || i * CHUNK >= WIDE || j * CHUNK >= farm.tall) return farm.tall;
+    const flowing = farm.flowing();
+    let h = farm.tall;
+    for (let y = Math.max(0, j * CHUNK - 1); y <= Math.min(farm.tall - 1, (j + 1) * CHUNK); y++)
+      for (let x = Math.max(0, i * CHUNK - 1); x <= Math.min(WIDE - 1, (i + 1) * CHUNK); x++) {
+        const at = y * WIDE + x;
+        const t = farm.tile[at] === T.crop ? T.soil : farm.tile[at];
+        h = Math.imul(
+          h ^ (t | (farm.can[at] << 4) | (flowing[at] << 5) | (farm.tile[at] === T.soil ? farm.memory[at] << 6 : 0)),
+          0x01000193,
+        );
+        h ^= h >>> 13;
+      }
+    return h;
+  }
+
+  private makeChunk(i: number, j: number, size: number, looks: number, old?: HTMLCanvasElement): Chunk {
+    const canvas = old ?? document.createElement('canvas');
+    canvas.width = canvas.height = CHUNK * size;
+    const c = canvas.getContext('2d', { alpha: false })!;
+    const area = { x0: i * CHUNK, y0: j * CHUNK, x1: (i + 1) * CHUNK, y1: (j + 1) * CHUNK };
+    c.scale(size, size);
+    c.translate(-area.x0, -area.y0);
+    this.paintGround(c, area, true);
+    return { canvas, size, looks, used: this.frame };
+  }
+  private paintGround(c: Ctx, area: Area, fine: boolean): void {
+    const { tall } = this.farm;
+    const inside = area.x0 >= 1 && area.y0 >= 1 && area.x1 <= WIDE - 1 && area.y1 <= tall - 1;
+    if (!inside) for (const _ of wild(c, area, tall, fine));
+    if (area.x1 > -2 && area.y1 > -2 && area.x0 < WIDE + 2 && area.y0 < tall + 2) farmGround(c, this.farm, area);
+  }
+
+  private drawMarks(): void {
+    const { c, farm } = this;
+    if (this.seen.version !== farm.version) this.seen = { version: farm.version, reach: farm.reach() };
+    if (this.showReach) {
+      const { reach } = this.seen;
+      c.fillStyle = '#1d3a2e4d';
+      for (let y = 0; y < farm.tall; y++) {
+        let from = -1;
+        for (let x = 0; x <= WIDE; x++) {
+          const far = x < WIDE && !reach[y * WIDE + x];
+          if (far && from < 0) from = x;
+          if (!far && from >= 0) {
+            c.fillRect(from, y, x - from, 1);
+            from = -1;
+          }
+        }
+      }
+    }
+    if (this.selected !== null) {
+      const x = this.selected % WIDE;
+      const y = Math.floor(this.selected / WIDE);
+      c.strokeStyle = '#2b2f38';
+      c.lineWidth = 0.18;
+      c.strokeRect(x, y, 1, 1);
+      c.strokeStyle = '#fff6e6';
+      c.lineWidth = 0.1;
+      c.strokeRect(x, y, 1, 1);
+    }
+  }
+
+  private put(name: Sprite, x: number, y: number, frame = 0): void {
+    const want = this.zoom * this.dpr;
+    const size = SIZES.find((s) => s >= want * 0.95) ?? SIZES[SIZES.length - 1];
+    this.c.drawImage(this.sprites.get(name, frame, size), x - BOX.left, y - BOX.top, BOX.width, BOX.height);
+  }
+
+  private drawStanding(): void {
+    const { farm, zoom, width, height } = this;
+    const x0 = Math.max(0, Math.floor(this.x - width / 2 / zoom) - 1);
+    const x1 = Math.min(WIDE - 1, Math.ceil(this.x + width / 2 / zoom));
+    const y0 = Math.max(0, Math.floor(this.y - height / 2 / zoom) - 1);
+    const y1 = Math.min(farm.tall - 1, Math.ceil(this.y + height / 2 / zoom) + 2);
+    this.moveHands();
+    const wind = farm.weather === 'storm' ? 2.4 : farm.weather === 'rain' ? 1.4 : 0.8;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const at = y * WIDE + x;
+        const t = farm.tile[at];
+        if (t === T.crop) {
+          // A breeze crosses the field from left to right.
+          const sway = this.still ? 0 : Math.floor(this.seconds * wind * SWAYS * 0.5 - x * 0.7 - y * 0.3);
+          this.put(`${CROPS[farm.crop[at]]}${stageOf(farm, at)}`, x, y, ((sway % SWAYS) + SWAYS) % SWAYS);
+        } else if (t === T.well) this.put('well', x, y);
+        else if (t === T.silo) this.put(farm.byRoad(at) ? 'silo' : 'silo-off', x, y);
+      }
+      for (const w of this.walkers)
+        if (Math.floor(w.y + 0.5) === y) this.put('hand', w.x, w.y, Math.floor(w.gait) % SWAYS);
+    }
+  }
+  /** Farmhands jump from job to job in the rules, so walk them there. */
+  private moveHands(): void {
+    const { hands } = this.farm;
+    while (this.walkers.length < hands.length) this.walkers.push({ ...hands[this.walkers.length], gait: 0 });
+    hands.forEach((h, i) => {
+      const w = this.walkers[i];
+      // Two on the same tile would hide each other.
+      const dx = h.x + (i % 2 ? 0.25 : -0.2) - w.x;
+      const dy = h.y + (i % 3) * 0.12 - w.y;
+      const far = Math.hypot(dx, dy);
+      if (far < 0.03) {
+        w.gait = 0;
+        return;
+      }
+      const k = this.still ? 1 : Math.min(1, 0.12 + 0.05 / far);
+      w.x += dx * k;
+      w.y += dy * k;
+      w.gait += 0.35;
+    });
+  }
+
+  private drawGhost(): void {
+    const { c, ghost } = this;
+    if (!ghost) return;
+    c.fillStyle = ghost.sprite === 'road' || ghost.sprite === 'silo' ? '#fff6e659' : '#5fd0e880';
+    for (const at of ghost.gain) c.fillRect((at % WIDE) + 0.08, Math.floor(at / WIDE) + 0.08, 0.84, 0.84);
+    for (const at of ghost.cells) {
+      const x = at % WIDE;
+      const y = Math.floor(at / WIDE);
+      c.fillStyle = !ghost.good
+        ? '#d8344fcc'
+        : ghost.sprite === 'pipe'
+          ? '#2b7391'
+          : ghost.sprite === 'road'
+            ? '#ecd2a0'
+            : '#fff6e6b0';
+      c.beginPath();
+      c.roundRect(x + 0.05, y + 0.05, 0.9, 0.9, 0.2);
+      c.fill();
+      if (ghost.sprite !== 'road' && ghost.sprite !== 'pipe') this.put(ghost.sprite, x, y);
+      c.strokeStyle = ghost.good ? '#2b2f38' : '#7d1c25';
+      c.lineWidth = 0.08;
+      c.stroke();
+    }
+  }
+
+  private drawBits(): void {
+    const { c } = this;
+    this.bits = this.bits.filter((b) => this.seconds - b.born < 0.55);
+    for (const b of this.bits) {
+      const t = this.seconds - b.born;
+      c.fillStyle = b.colour;
+      const r = 0.1 * (1 - t);
+      c.fillRect(b.x + b.vx * t - r, b.y + b.vy * t + 6 * t * t - r, 2 * r, 2 * r);
+    }
+  }
+  private drawPops(): void {
+    const { c, zoom, width, height } = this;
+    this.pops = this.pops.filter((p) => this.seconds - p.born < 0.9);
+    c.textAlign = 'center';
+    c.font = '800 17px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    c.lineJoin = 'round';
+    c.lineWidth = 4;
+    c.strokeStyle = '#26343f';
+    for (const p of this.pops) {
+      const t = (this.seconds - p.born) / 0.9;
+      const x = (p.x - this.x) * zoom + width / 2;
+      const y = (p.y - this.y) * zoom + height / 2 - (this.still ? 6 : 30 * t);
+      c.globalAlpha = Math.min(1, 3 * (1 - t));
+      c.strokeText(p.text, x, y);
+      c.fillStyle = p.colour;
+      c.fillText(p.text, x, y);
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** Weather and the time of day, over everything. */
+  private drawSky(weather: Weather): void {
+    const { c, width, height, seconds } = this;
+    const wash = (colour: string, alpha: number): void => {
+      if (alpha <= 0.004) return;
+      c.globalAlpha = alpha;
+      c.fillStyle = colour;
+      c.fillRect(0, 0, width, height);
+      c.globalAlpha = 1;
+    };
+    wash('#ff9a4d', Math.max(0, this.daylight - 0.45) * 0.34);
+    if (weather === 'drought') wash('#ffc46b', 0.16);
+    if (weather === 'frost') wash('#cfe8ff', 0.3);
+    if (weather === 'rain') wash('#34587a', 0.16);
+    if (weather === 'storm') wash('#1f2c48', 0.32);
+    if (weather === 'rain' || weather === 'storm') {
+      c.strokeStyle = '#d8efff8c';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      const slant = weather === 'storm' ? 9 : 4;
+      const fall = this.still ? 0 : seconds * 620;
+      for (let i = 0; i < (weather === 'storm' ? 110 : 65); i++) {
+        const y = ((dice(i, 1) * 900 + fall * (0.8 + dice(i, 2) * 0.4)) % (height + 40)) - 20;
+        const x = (dice(i, 3) * (width + 60) - y * 0.02 * slant + width) % (width + 60);
+        c.moveTo(x, y);
+        c.lineTo(x - slant * 0.5, y + 13);
+      }
+      c.stroke();
+    }
+    if (weather === 'frost' || weather === 'drought') {
+      c.fillStyle = weather === 'frost' ? '#ffffff' : '#ffe9b8';
+      for (let i = 0; i < 26; i++) {
+        const t = this.still ? 0 : seconds;
+        c.globalAlpha = 0.35 + 0.35 * Math.sin(t * 2 + i);
+        const y =
+          weather === 'frost'
+            ? (dice(i, 5) * height + t * 22) % height
+            : height - ((dice(i, 5) * height + t * 14) % height);
+        c.fillRect((dice(i, 4) * width + Math.sin(t + i) * 8) % width, y, 3, 3);
+      }
+      c.globalAlpha = 1;
+    }
+    const since = seconds - this.dawn;
+    wash('#141f3d', since < 0.5 ? 0.55 * (1 - since / 0.5) : 0);
+    if (!this.still) wash('#ffffff', seconds > this.flash && seconds < this.flash + 0.18 ? 0.5 : 0);
+  }
+
+  // Pulling back from the farm to the whole world.
+
+  /** One world cell, in tiles. */
+  private get cellSize(): number {
+    return Math.max(WIDE, this.farm.tall) + 2 * MARGIN;
+  }
+  /** The corner of the farm's own cell. */
+  private get corner(): { x: number; y: number } {
+    return { x: (WIDE - this.cellSize) / 2, y: (this.farm.tall - this.cellSize) / 2 };
+  }
+
+  /** Draws the far pictures a little at a time. Call until it is done, before `leave`. */
+  *prepare(): Generator<void> {
+    const cell = this.cellSize;
+    const { x, y } = this.corner;
+    const area = (cells: number): Area => ({
+      x0: x - cells * cell,
+      y0: y - cells * cell,
+      x1: x + (cells + (cells === MIDDLE ? 0 : 1)) * cell,
+      y1: y + (cells + (cells === MIDDLE ? 0 : 1)) * cell,
+    });
+    const make = function* (a: Area, pixels: number, tall: number, fine: boolean): Generator<void, Still> {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = pixels;
+      const c = canvas.getContext('2d')!;
+      c.scale(pixels / (a.x1 - a.x0), pixels / (a.y1 - a.y0));
+      c.translate(-a.x0, -a.y0);
+      yield* wild(c, a, tall, fine);
+      return { canvas, area: a };
+    };
+    const { tall } = this.farm;
+    const near = yield* make(area(2), 1500, tall, true);
+    const world = yield* make(area(MIDDLE), 1800, tall, false);
+    this.shore(world);
+    // The real farm, crops and all.
+    const size = 24;
+    const canvas = document.createElement('canvas');
+    const a = { x0: -1, y0: -2, x1: WIDE + 1, y1: tall + 1 };
+    canvas.width = (a.x1 - a.x0) * size;
+    canvas.height = (a.y1 - a.y0) * size;
+    const c = canvas.getContext('2d')!;
+    c.scale(size, size);
+    c.translate(-a.x0, -a.y0);
+    farmGround(c, this.farm, a);
+    for (let at = 0; at < this.farm.size; at++) {
+      const t = this.farm.tile[at];
+      const name: Sprite | null =
+        t === T.crop
+          ? `${CROPS[this.farm.crop[at]]}${stageOf(this.farm, at)}`
+          : t === T.well
+            ? 'well'
+            : t === T.silo
+              ? 'silo'
+              : null;
+      if (name)
+        c.drawImage(
+          this.sprites.get(name, 0, size),
+          (at % WIDE) - BOX.left,
+          Math.floor(at / WIDE) - BOX.top,
+          BOX.width,
+          BOX.height,
+        );
+    }
+    // Browsers put off the real work until a picture is first used, which would make the journey stutter.
+    for (const ready of [world.canvas, near.canvas, canvas]) {
+      this.c.drawImage(ready, 0, 0, 64, 64);
+      this.c.getImageData(0, 0, 1, 1);
+      yield;
+    }
+    this.stills = { world, near, farm: { canvas, area: a } };
+  }
+  /** A wobbly coast, between a square and a circle, round a world `n` across with its corner at 0,0. */
+  private coast(n: number, inset: number): Path2D {
+    const path = new Path2D();
+    for (let i = 0; i <= 240; i++) {
+      const a = (i / 240) * Math.PI * 2;
+      const [cos, sin] = [Math.cos(a), Math.sin(a)];
+      const square = 1 / Math.max(Math.abs(cos), Math.abs(sin));
+      const wobble = Math.sin(a * 9) * 0.013 + Math.sin(a * 23 + 1) * 0.008;
+      const far = Math.min((square * 0.62 + 0.4256 + wobble) * (0.5 - inset), 0.499 * square) * n;
+      path.lineTo(n / 2 + cos * far, n / 2 + sin * far);
+    }
+    path.closePath();
+    return path;
+  }
+  /** Leaves only what is inside the coast, with sand round it. */
+  private shore({ canvas }: Still): void {
+    const c = canvas.getContext('2d')!;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.strokeStyle = '#e6d29a';
+    c.lineWidth = 16;
+    c.stroke(this.coast(canvas.width, 0.018));
+    c.globalCompositeOperation = 'destination-in';
+    c.fill(this.coast(canvas.width, 0.014));
+  }
+
+  /** Starts pulling back. `prepare` must have finished. */
+  leave(): void {
+    if (this.stills) this.away = { t: 0, from: { x: this.x, y: this.y, zoom: this.zoom }, back: false };
+  }
+  /** Straight to the end of whichever way it is going. */
+  skip(): void {
+    if (this.away) this.away.t = this.away.back ? 0 : 1;
+  }
+  comeBack(): void {
+    if (this.away) this.away.back = true;
+  }
+
+  private drawAway(dt: number): void {
+    const { away, stills, width, height, corner, cellSize } = this;
+    if (!away || !stills) return;
+    away.t = Math.max(0, Math.min(1, away.t + (away.back ? -2.2 : 1) * (dt / SECONDS)));
+    if (away.back && away.t === 0) {
+      Object.assign(this, away.from);
+      this.away = null;
+      this.stills = null;
+      this.drawFarm();
+      return;
+    }
+    const last = Math.min(width, height) / (WORLD * cellSize * 1.04);
+    const middle = { x: corner.x, y: corner.y };
+    if (this.still) {
+      // No movement: three still views, each fading into the next.
+      const stops = [away.from.zoom, Math.min(away.from.zoom, width / (cellSize * 3.4)), last];
+      const at = away.t * 2;
+      const i = Math.min(1, Math.floor(at));
+      const mix = Math.min(1, Math.max(0, (at - i - 0.3) / 0.5));
+      this.drawFrom(i === 0 ? away.from : { x: WIDE / 2, y: this.farm.tall / 2 }, stops[i], 1, away.t);
+      if (mix > 0) this.drawFrom(i === 0 ? { x: WIDE / 2, y: this.farm.tall / 2 } : middle, stops[i + 1], mix, away.t);
+      return;
+    }
+    // Slow to leave and slow to stop, and an even pull in between.
+    const s = away.t * away.t * away.t * (away.t * (away.t * 6 - 15) + 10);
+    const zoom = Math.exp(Math.log(away.from.zoom) * (1 - s) + Math.log(last) * s);
+    const k = s * s;
+    this.drawFrom(
+      { x: away.from.x * (1 - k) + middle.x * k, y: away.from.y * (1 - k) + middle.y * k },
+      zoom,
+      1,
+      away.t,
+    );
+    this.drawClouds(zoom, away.t);
+  }
+
+  private drawFrom(at: { x: number; y: number }, zoom: number, alpha: number, t: number): void {
+    const { c, dpr, width, height, stills } = this;
+    if (!stills) return;
+    if (zoom >= FAR) {
+      const was = { x: this.x, y: this.y, zoom: this.zoom };
+      Object.assign(this, { x: at.x, y: at.y, zoom });
+      this.drawFarm();
+      Object.assign(this, was);
+      return;
+    }
+    c.globalAlpha = alpha;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#4796b4';
+    c.fillRect(0, 0, width, height);
+    c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (width / 2 - at.x * zoom), dpr * (height / 2 - at.y * zoom));
+    const { world, near, farm } = stills;
+    const show = (s: Still): void =>
+      c.drawImage(s.canvas, s.area.x0, s.area.y0, s.area.x1 - s.area.x0, s.area.y1 - s.area.y0);
+    c.imageSmoothingQuality = 'high';
+    show(world);
+    // The finer picture only while it is bigger than the coarse one can show.
+    const fine = Math.min(1, Math.max(0, (zoom - 1.1) / 0.9));
+    if (fine > 0) {
+      c.globalAlpha = alpha * fine;
+      show(near);
+    }
+    const lines = Math.min(1, Math.max(0, (1.6 - zoom) / 0.9));
+    if (lines > 0) this.drawCells(zoom, alpha * lines);
+    c.globalAlpha = alpha;
+    show(farm);
+    if (lines > 0) this.drawFlag(zoom, alpha * lines, t);
+    c.globalAlpha = 1;
+  }
+  /** Hedges between the farms that are not there yet. */
+  private drawCells(zoom: number, alpha: number): void {
+    const { c, corner, cellSize } = this;
+    const half = MIDDLE * cellSize;
+    c.save();
+    c.translate(corner.x - half, corner.y - half);
+    c.clip(this.coast(2 * half, 0.022));
+    c.globalAlpha = alpha * 0.28;
+    c.strokeStyle = '#1d4a35';
+    c.lineWidth = 1 / zoom;
+    c.beginPath();
+    for (let i = 1; i < WORLD; i++) {
+      c.moveTo(i * cellSize, 0);
+      c.lineTo(i * cellSize, 2 * half);
+      c.moveTo(0, i * cellSize);
+      c.lineTo(2 * half, i * cellSize);
+    }
+    c.stroke();
+    c.restore();
+  }
+  private drawFlag(zoom: number, alpha: number, t: number): void {
+    const { c, corner, cellSize } = this;
+    c.globalAlpha = alpha;
+    const px = 1 / zoom;
+    c.strokeStyle = '#fff6e6';
+    c.lineWidth = 1.5 * px;
+    c.strokeRect(corner.x, corner.y, cellSize, cellSize);
+    if (t < 1) return;
+    const pulse = this.still ? 0.4 : (this.seconds * 0.7) % 1;
+    c.globalAlpha = alpha * (1 - pulse);
+    c.strokeStyle = '#ffc94d';
+    c.lineWidth = 3 * px;
+    c.beginPath();
+    c.arc(corner.x + cellSize / 2, corner.y + cellSize / 2, (12 + 26 * pulse) * px, 0, 7);
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+  /** Clouds pass on the way up, so that it feels high. */
+  private drawClouds(zoom: number, t: number): void {
+    const { c, dpr, width, height } = this;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sheet = this.sprites.get('cloud', 0, 96);
+    for (let i = 0; i < 9; i++) {
+      // Each is met at its own height, then falls away below.
+      const met = 6 - i * 0.62;
+      const size = (zoom / met) * (70 + dice(i, 50) * 45) * 2;
+      if (zoom > met * 2.6 || size < 3) continue;
+      const near = Math.min(1, (met * 2.6 - zoom) / (met * 0.9));
+      c.globalAlpha = 0.85 * near * Math.min(1, size / 30) * (t > 0.97 ? (1 - t) / 0.03 : 1);
+      const a = i * 2.4 + dice(i, 51);
+      // Never in front of the farm.
+      const away = (zoom / met) * (215 + dice(i, 52) * 170);
+      c.drawImage(
+        sheet,
+        width / 2 + Math.cos(a) * away - size,
+        height / 2 + Math.sin(a) * away * 1.5 - size,
+        size * 2,
+        size * 2.6,
+      );
+    }
+    c.globalAlpha = 1;
+  }
+}

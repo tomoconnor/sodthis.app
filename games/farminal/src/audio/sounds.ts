@@ -1,0 +1,210 @@
+import type { Happening } from '../sim';
+
+const VOLUME = 0.5;
+/** A cheerful scale, for picking crops quickly. */
+const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+
+/** Every sound is synthesised; nothing is downloaded. Silent until unlock() is called from a touch. */
+export class Sounds {
+  private ctx: AudioContext | null = null;
+  private out!: GainNode;
+  private hiss!: AudioBuffer;
+  private rain!: GainNode;
+  private readonly last = new Map<string, number>();
+  private run = 0;
+  /** Set when a touch failed to bring the sound back, or its clock has stopped. */
+  private stuck = false;
+  private clock = { sound: -1, real: 0 };
+  private nextBird = 0;
+  private falling = false;
+
+  constructor(private muted: boolean) {}
+
+  /**
+   * Browsers only allow audio to start inside a touch or key press. Call it on every one, when the finger lifts.
+   * Phones cut the sound off for calls, locking and switching apps, and do not always let it start again: so if one
+   * touch does not bring it back, the next starts afresh.
+   */
+  unlock(): void {
+    try {
+      const real = performance.now();
+      const { ctx } = this;
+      if (ctx) {
+        const waited = real - this.clock.real > 400;
+        // Some phones say it is running when nothing is coming out: then its clock does not move.
+        const frozen = ctx.state === 'running' && waited && ctx.currentTime === this.clock.sound;
+        if (frozen || (this.stuck && waited && ctx.state !== 'running')) {
+          void ctx.close().catch(() => undefined);
+          this.ctx = null;
+          this.last.clear();
+        }
+      }
+      if (!this.ctx) this.build(new AudioContext());
+      this.stuck = this.ctx?.state !== 'running';
+      if (this.stuck) void this.ctx?.resume().catch(() => undefined);
+      this.clock = { sound: this.ctx?.currentTime ?? -1, real };
+    } catch {
+      this.ctx = null; // No audio on this device: play on in silence.
+    }
+  }
+
+  private build(ctx: AudioContext): void {
+    this.out = ctx.createGain();
+    this.out.gain.value = this.muted ? 0 : VOLUME;
+    this.out.connect(ctx.destination);
+    this.hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = this.hiss.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    const drops = ctx.createBufferSource();
+    drops.buffer = this.hiss;
+    drops.loop = true;
+    const soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 1900;
+    this.rain = ctx.createGain();
+    this.rain.gain.value = 0;
+    drops.connect(soft).connect(this.rain).connect(this.out);
+    drops.start();
+    this.falling = false;
+    this.ctx = ctx;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.ctx) this.out.gain.setTargetAtTime(muted ? 0 : VOLUME, this.ctx.currentTime, 0.01);
+  }
+
+  /** Rain while it rains, and a bird now and then when it is fine. Call every frame. */
+  air(raining: boolean, fine: boolean): void {
+    if (!this.ctx) return;
+    if (raining !== this.falling) {
+      this.falling = raining;
+      this.rain.gain.setTargetAtTime(raining ? 0.09 : 0, this.ctx.currentTime, 0.5);
+    }
+    const now = performance.now();
+    if (!fine || now < this.nextBird) return;
+    if (this.nextBird > 0) {
+      const f = 2300 + Math.random() * 900;
+      for (let i = 0; i < 2 + Math.random() * 3; i++)
+        this.tone('sine', f, f * (i % 2 ? 0.86 : 1.22), 0.07, 0.035, i * 0.11);
+    }
+    this.nextBird = now + 5000 + Math.random() * 9000;
+  }
+
+  happen(h: Happening): void {
+    switch (h.is) {
+      case 'tilled':
+        if (this.ready('till', 0.04)) this.puff(420 + Math.random() * 160, 0.09, 0.4);
+        break;
+      case 'planted':
+        if (this.ready('plant', 0.04)) this.tone('sine', 330 + Math.random() * 60, 620, 0.07, h.hand < 0 ? 0.26 : 0.07);
+        break;
+      case 'watered':
+        if (this.ready('water', 0.05)) {
+          this.puff(2600, 0.12, 0.13);
+          this.tone('sine', 900 + Math.random() * 500, 1700, 0.05, 0.06);
+        }
+        break;
+      case 'harvested':
+        if (this.ready('pick', 0.035)) this.pluck(h.hand < 0 ? 0.24 : 0.07);
+        break;
+      case 'cleared':
+        this.puff(600, 0.16, 0.45);
+        this.tone('sine', 160, 60, 0.16, 0.3);
+        break;
+      case 'built':
+        [0, 0.09, 0.18].forEach((d) => this.tone('sine', 230, 110, 0.09, 0.36, d));
+        this.tone('triangle', 659, 659, 0.16, 0.12, 0.24);
+        break;
+      case 'undone':
+        this.tone('triangle', 520, 330, 0.14, 0.2);
+        break;
+      case 'sold':
+        if (!this.ready('sold', 0.1)) break;
+        this.tone('square', 1319, 1319, 0.05, 0.05);
+        this.tone('triangle', 1760, 1760, 0.22, 0.16, 0.06);
+        break;
+      case 'learnt':
+        [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.2, 0.2, i * 0.07));
+        break;
+      case 'dawn':
+        [392, 494, 587].forEach((f, i) => this.tone('triangle', f, f, 0.3, 0.1, 0.12 + i * 0.09));
+        break;
+      case 'storm':
+        this.puff(120, 1.6, 1.2);
+        this.tone('sine', 70, 34, 1.4, 0.5, 0.1);
+        break;
+      case 'frost':
+        [2093, 1760, 1397, 1175].forEach((f, i) => this.tone('sine', f, f, 0.5, 0.1, i * 0.12));
+        break;
+      case 'gran':
+        [440, 554, 659, 554].forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.18, i * 0.14));
+        break;
+      case 'moved':
+        [392, 523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.5, 0.22, i * 0.12));
+        break;
+    }
+  }
+
+  /** The wind, and one long falling chord, on the way up. */
+  soar(): void {
+    this.puff(320, 1, 0.5);
+    [523, 392, 330, 262, 196].forEach((f, i) => this.tone('sine', f, f * 0.98, 2.6, 0.14, i * 1.35));
+  }
+
+  /** Crops picked close together climb a scale. */
+  private pluck(volume: number): void {
+    const now = this.ctx?.currentTime ?? 0;
+    this.run = now - (this.last.get('run') ?? 0) > 0.7 ? 0 : (this.run + 1) % (2 * SCALE.length - 2);
+    this.last.set('run', now);
+    const f = SCALE[this.run < SCALE.length ? this.run : 2 * SCALE.length - 2 - this.run];
+    this.tone('triangle', f, f, 0.16, volume);
+    this.puff(1500, 0.04, volume * 0.6);
+  }
+
+  /** Stops one kind of sound from piling up on itself. */
+  private ready(name: string, gap: number): boolean {
+    const now = this.ctx?.currentTime ?? 0;
+    if (now - (this.last.get(name) ?? -1) < gap) return false;
+    this.last.set(name, now);
+    return true;
+  }
+
+  private envelope(length: number, volume: number, delay: number): { gain: GainNode; at: number } | null {
+    if (this.ctx?.state !== 'running' || this.muted) return null;
+    const at = this.ctx.currentTime + delay;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+    gain.connect(this.out);
+    return { gain, at };
+  }
+
+  private tone(type: OscillatorType, from: number, to: number, length: number, volume: number, delay = 0): void {
+    const e = this.envelope(length, volume, delay);
+    if (!e || !this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, e.at);
+    osc.frequency.exponentialRampToValueAtTime(to, e.at + length);
+    osc.connect(e.gain);
+    osc.start(e.at);
+    osc.stop(e.at + length);
+    osc.onended = () => e.gain.disconnect();
+  }
+
+  /** A short burst of filtered noise. */
+  private puff(pitch: number, length: number, volume: number): void {
+    const e = this.envelope(length, volume, 0);
+    if (!e || !this.ctx) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.hiss;
+    const band = this.ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = pitch;
+    src.connect(band).connect(e.gain);
+    src.start(e.at, Math.random() * 0.8, length);
+    src.onended = () => e.gain.disconnect();
+  }
+}
