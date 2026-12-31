@@ -40,7 +40,7 @@ The name, art, characters, palette and layout are not reused.
 - **Piles**: a gem rolls to a neighbour at least two lower (three on a diagonal). Every move lowers the pile, so it
   always comes to rest. Only cells near a change are visited; direction and tie-breaks alternate.
 - **Edges**: from the places the dozer can stand, work out which cells every blade size can clear. The ground outside
-  them rises one gem per cell, so gems roll back into reach. It is worked out again when a gate opens.
+  them rises two gems per cell, too steep for even one layer to rest on, so gems roll back into reach. It is worked out again when a gate opens.
 - **Ledger**: on the ground + sold = start, for each type.
 - **State** is one snapshot, used for saves and the state hash.
 
