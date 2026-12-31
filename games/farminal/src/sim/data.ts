@@ -1,8 +1,12 @@
 /** The numbers. Money is whole dollars; days and tiles are whole too. */
 
-export const WIDE = 30;
-export const START_TALL = 30;
-export const MAX_TALL = 120;
+/** The whole valley, in tiles. The farm starts as the middle of it and is sold the rest in square plots. */
+export const WIDE = 60;
+export const TALL = 60;
+export const PLOT = 15;
+export const PLOTS = 16;
+/** Plots owned from the start. */
+export const HOME = [5, 6, 9, 10] as const;
 
 export const T = {
   grass: 0,
@@ -16,6 +20,8 @@ export const T = {
   // 8 was a hedge, which now grows on the lines between tiles.
   factory: 9,
   paddock: 10,
+  /** Not yours yet. */
+  wild: 11,
 } as const;
 
 export const CROPS = ['wheat', 'corn', 'berries', 'apples'] as const;

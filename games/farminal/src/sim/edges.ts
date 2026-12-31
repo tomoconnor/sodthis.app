@@ -1,11 +1,11 @@
-import { MAX_TALL, WIDE } from './data';
+import { TALL, WIDE } from './data';
 
 /**
  * The lines between tiles, where hedges grow. Each has a number: two for every corner of the grid, the first
  * for the line running right from it and the second for the line running down.
  */
 const ACROSS = WIDE + 1;
-export const EDGES = 2 * ACROSS * (MAX_TALL + 1);
+export const EDGES = 2 * ACROSS * (TALL + 1);
 
 export interface Edge {
   /** The corner it starts from. */

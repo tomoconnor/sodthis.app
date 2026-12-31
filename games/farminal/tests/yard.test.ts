@@ -10,6 +10,7 @@ import {
   goodAt,
   HOUSES,
   RECIPES,
+  PLOT,
   T,
   UPGRADES,
   WIDE,
@@ -34,8 +35,10 @@ const quiet = (farm: Farm): void => {
   for (const a of farm.ahead) a.weather = 'clear';
   farm.orders = [];
 };
+/** A tile, counted from the corner the farm starts with. */
+const tileAt = (x: number, y: number): number => (y + PLOT) * WIDE + x + PLOT;
 /** Touching the starting road, from below. */
-const BELOW = 16 * WIDE + 13;
+const BELOW = tileAt(13, 16);
 const ok = (farm: Farm, c: Command): void => expect(farm.run(c), farm.refusal(c) ?? c.do).toBe(true);
 const stock = (farm: Farm, g: Good): number => farm.stock[goodAt(g)];
 
@@ -71,8 +74,8 @@ describe('factories', () => {
 
   it('do nothing away from a road', () => {
     const farm = works();
-    ok(farm, { do: 'build', build: 'factory', at: [0] });
-    ok(farm, { do: 'make', at: 0, recipe: recipe('flour') });
+    ok(farm, { do: 'build', build: 'factory', at: [tileAt(0, 0)] });
+    ok(farm, { do: 'make', at: tileAt(0, 0), recipe: recipe('flour') });
     farm.stock[0] = 10;
     ok(farm, { do: 'hour' });
     expect(stock(farm, 'flour')).toBe(0);
@@ -119,7 +122,7 @@ describe('factories', () => {
     ok(farm, { do: 'build', build: 'paddock', at: [BELOW] });
     ok(farm, { do: 'undo' });
     expect(farm.hash()).toBe(before);
-    for (const at of [28, WIDE * 28, BELOW - WIDE])
+    for (const at of [tileAt(28, 0), tileAt(0, 28), BELOW - WIDE])
       expect(farm.run({ do: 'build', build: 'paddock', at: [at] })).toBe(false);
   });
 });

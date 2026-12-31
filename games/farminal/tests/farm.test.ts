@@ -12,6 +12,9 @@ import {
   LESSONS,
   SILO,
   START_MONEY,
+  HOME,
+  PLOT,
+  plotTiles,
   T,
   type UPGRADES,
   WAGE,
@@ -38,8 +41,12 @@ const learn = (farm: Farm, what: (typeof UPGRADES)[number]): void => {
   farm.ideas = 10_000;
   expect(farm.run({ do: 'learn', what })).toBe(true);
 };
+/** A tile, counted from the corner the farm starts with. */
+const tileAt = (x: number, y: number): number => (y + PLOT) * WIDE + x + PLOT;
+/** Away from the road and everything else. */
+const LONE = tileAt(10, 3);
 /** Beside the starting road. */
-const HERE = 14 * WIDE + 15;
+const HERE = tileAt(15, 14);
 
 describe('crops', () => {
   it('grows wheat in two days, and leaves the soil ready to sow again', () => {
@@ -113,9 +120,9 @@ describe('the day', () => {
 
   it('only allows work near a road', () => {
     const farm = farmIn();
-    expect(farm.refusal({ do: 'till', at: 0 })).toBe('Too far from a road.');
-    farm.run({ do: 'build', build: 'road', at: [3 * WIDE + 3] });
-    expect(farm.refusal({ do: 'till', at: 0 })).toBe(null);
+    expect(farm.refusal({ do: 'till', at: tileAt(0, 0) })).toBe('Too far from a road.');
+    farm.run({ do: 'build', build: 'road', at: [tileAt(3, 3)] });
+    expect(farm.refusal({ do: 'till', at: tileAt(0, 0) })).toBe(null);
   });
 });
 
@@ -123,7 +130,7 @@ describe('water', () => {
   it('flows from a well through joined pipes, and not past a gap', () => {
     const farm = farmIn();
     farm.money = 1000;
-    const y = 5 * WIDE;
+    const y = tileAt(0, 5);
     farm.run({ do: 'build', build: 'pipe', at: [y + 6, y + 7, y + 9] });
     expect(farm.piped()[y + 6]).toBe(0);
     farm.run({ do: 'build', build: 'well', at: [y + 5] });
@@ -172,19 +179,19 @@ describe('building', () => {
 
   it('refuses all of it if any part is blocked or too dear', () => {
     const farm = farmIn();
-    const silo = 14 * WIDE + 13;
+    const silo = tileAt(13, 14);
     expect(farm.run({ do: 'build', build: 'pipe', at: [HERE, silo] })).toBe(false);
     expect(farm.run({ do: 'build', build: 'pipe', at: [HERE, HERE] })).toBe(false);
-    expect(farm.run({ do: 'build', build: 'well', at: [0, 1, 2] })).toBe(false);
+    expect(farm.run({ do: 'build', build: 'well', at: [0, 1, 2].map((x) => tileAt(x, 0)) })).toBe(false);
     expect(farm.money).toBe(START_MONEY);
   });
 
   it('only counts silos beside a road', () => {
     const farm = farmIn();
     expect(farm.room).toBe(SILO);
-    farm.run({ do: 'build', build: 'silo', at: [0] });
+    farm.run({ do: 'build', build: 'silo', at: [tileAt(0, 0)] });
     expect(farm.room).toBe(SILO);
-    farm.run({ do: 'build', build: 'road', at: [1] });
+    farm.run({ do: 'build', build: 'road', at: [tileAt(1, 0)] });
     expect(farm.room).toBe(2 * SILO);
   });
 });
@@ -193,38 +200,43 @@ describe('hedges', () => {
   it('take up no land, share a side, and shelter both sides', () => {
     const farm = farmIn();
     farm.money = 1000;
-    const box = edgesRound(65, 65 + 3 * WIDE + 3);
+    const box = edgesRound(tileAt(5, 2), tileAt(8, 5));
     expect(box.length).toBe(16);
     expect(farm.run({ do: 'build', build: 'hedge', at: box })).toBe(true);
     expect(farm.money).toBe(1000 - 16 * BUILD.hedge.price);
-    expect(farm.tile.slice(60, 200).every((t) => t === T.grass)).toBe(true);
-    const next = edgesRound(69, 69 + 3 * WIDE + 3).filter((id) => farm.canHedge(id));
+    expect(
+      plotTiles(HOME[0])
+        .slice(30, 90)
+        .every((i) => farm.tile[i] === T.grass),
+    ).toBe(true);
+    const next = edgesRound(tileAt(9, 2), tileAt(12, 5)).filter((id) => farm.canHedge(id));
     expect(next.length).toBe(12);
     const lee = farm.sheltered();
     // Row 3 of a field in columns 5 to 8: three more tiles on each side.
-    expect([1, 2, 5, 8, 11, 12].map((x) => lee[3 * WIDE + x])).toEqual([0, 1, 1, 1, 1, 0]);
+    expect([1, 2, 5, 8, 11, 12].map((x) => lee[tileAt(x, 3)])).toEqual([0, 1, 1, 1, 1, 0]);
   });
 
   it('can be undone, or cleared from bare ground', () => {
     const farm = farmIn();
     const before = farm.hash();
-    farm.run({ do: 'build', build: 'hedge', at: edgesRound(65, 65) });
+    farm.run({ do: 'build', build: 'hedge', at: edgesRound(LONE, LONE) });
     farm.run({ do: 'undo' });
     expect(farm.hash()).toBe(before);
-    farm.run({ do: 'build', build: 'hedge', at: edgesRound(65, 65) });
-    farm.tile[65] = T.soil;
-    expect(farm.run({ do: 'prune', at: 65 })).toBe(true);
-    expect([farm.hedges.includes(1), farm.tile[65]]).toEqual([false, T.soil]);
-    farm.tile[65] = T.grass;
-    farm.run({ do: 'build', build: 'hedge', at: edgesRound(65, 65) });
-    expect(farm.run({ do: 'clear', at: 65 })).toBe(true);
+    farm.run({ do: 'build', build: 'hedge', at: edgesRound(LONE, LONE) });
+    farm.tile[LONE] = T.soil;
+    expect(farm.run({ do: 'prune', at: LONE })).toBe(true);
+    expect([farm.hedges.includes(1), farm.tile[LONE]]).toEqual([false, T.soil]);
+    farm.tile[LONE] = T.grass;
+    farm.run({ do: 'build', build: 'hedge', at: edgesRound(LONE, LONE) });
+    expect(farm.run({ do: 'clear', at: LONE })).toBe(true);
     expect(farm.hedges.includes(1)).toBe(false);
-    expect(farm.run({ do: 'clear', at: 65 })).toBe(false);
+    expect(farm.run({ do: 'clear', at: LONE })).toBe(false);
   });
 
   it('will not grow off the farm or through the house', () => {
     const farm = farmIn();
-    expect(farm.canHedge(edge(0, 0, false))).toBe(true);
+    expect(farm.canHedge(edge(PLOT, PLOT, false))).toBe(true);
+    expect(farm.canHedge(edge(PLOT, PLOT - 1, false))).toBe(false);
     expect(farm.canHedge(edge(WIDE, 0, false))).toBe(false);
     expect(farm.canHedge(edge(0, farm.tall + 1, false))).toBe(false);
     const x = farm.houseAt % WIDE;
@@ -234,7 +246,7 @@ describe('hedges', () => {
 });
 
 describe('pipes under roads', () => {
-  const road = 15 * WIDE + 13;
+  const road = tileAt(13, 15);
   const wet = (farm: Farm): number => farm.piped()[road + 6 - 2 * WIDE];
   it('carry water, and leave the road working', () => {
     const farm = farmIn();
@@ -250,17 +262,17 @@ describe('pipes under roads', () => {
 
   it('can be laid first, and are left when the road is cleared', () => {
     const farm = farmIn();
-    farm.run({ do: 'build', build: 'pipe', at: [100] });
+    farm.run({ do: 'build', build: 'pipe', at: [LONE] });
     const before = farm.hash();
-    expect(farm.run({ do: 'build', build: 'road', at: [100] })).toBe(true);
-    expect([farm.tile[100], farm.under[100]]).toEqual([T.road, 1]);
+    expect(farm.run({ do: 'build', build: 'road', at: [LONE] })).toBe(true);
+    expect([farm.tile[LONE], farm.under[LONE]]).toEqual([T.road, 1]);
     farm.run({ do: 'undo' });
     expect(farm.hash()).toBe(before);
-    farm.run({ do: 'build', build: 'road', at: [100] });
-    farm.run({ do: 'clear', at: 100 });
-    expect([farm.tile[100], farm.under[100]]).toEqual([T.pipe, 0]);
-    farm.run({ do: 'clear', at: 100 });
-    expect(farm.tile[100]).toBe(T.grass);
+    farm.run({ do: 'build', build: 'road', at: [LONE] });
+    farm.run({ do: 'clear', at: LONE });
+    expect([farm.tile[LONE], farm.under[LONE]]).toEqual([T.pipe, 0]);
+    farm.run({ do: 'clear', at: LONE });
+    expect(farm.tile[LONE]).toBe(T.grass);
   });
 });
 
@@ -428,7 +440,7 @@ describe('lessons', () => {
     farm.money = 1000;
     return farm;
   };
-  const silo = 16 * WIDE + 14;
+  const silo = tileAt(14, 16);
 
   it('count jobs, pay, and move on', () => {
     const farm = farmIn();
@@ -456,11 +468,11 @@ describe('lessons', () => {
 
   it('only count pipes that carry water', () => {
     const farm = at(1);
-    farm.run({ do: 'build', build: 'well', at: [100] });
+    farm.run({ do: 'build', build: 'well', at: [LONE] });
     expect(farm.lessonNow?.job).toContain('pipes');
-    farm.run({ do: 'build', build: 'pipe', at: [102, 103] });
+    farm.run({ do: 'build', build: 'pipe', at: [LONE + 2, LONE + 3] });
     expect(farm.lessonCount).toBe(0);
-    farm.run({ do: 'build', build: 'pipe', at: [101] });
+    farm.run({ do: 'build', build: 'pipe', at: [LONE + 1] });
     expect(farm.lessonCount).toBe(3);
   });
 });
@@ -482,7 +494,7 @@ describe('Gran', () => {
     farm.money = 0;
     farm.seeds = 0;
     nextDay(farm);
-    const at = 100;
+    const at = LONE;
     expect(farm.run({ do: 'build', build: 'road', at: [at] })).toBe(true);
     expect(farm.run({ do: 'build', build: 'silo', at: [at + 1] })).toBe(true);
     expect(farm.run({ do: 'till', at: at + 2 })).toBe(true);

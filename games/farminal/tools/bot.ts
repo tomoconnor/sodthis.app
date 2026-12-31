@@ -164,6 +164,9 @@ export interface Day {
   bought: string[];
 }
 
+/** The farm as it starts. */
+const home = new Farm(0).bounds;
+
 /** Plays until it reaches phase `until`. Returns what happened each day. */
 export function play(farm: Farm, style: Style, limit = 400, log?: Command[], until = 2): Day[] {
   const days: Day[] = [];
@@ -206,8 +209,9 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[], unt
     const keep = 250;
     /** Land set aside below a second road for factories, and above it for animals. */
     const yard = (): void => {
-      const y = farm.tall - 5;
-      const road = Array.from({ length: 24 }, (_, i) => farm.cell(3 + i, y));
+      const { x0, y1 } = home;
+      const y = y1 - 5;
+      const road = Array.from({ length: 24 }, (_, i) => farm.cell(x0 + 3 + i, y));
       if (farm.tile[road[0]] !== T.road) {
         if (farm.money < 240 + keep) return;
         for (const at of road) run({ do: 'clear', at });
@@ -216,7 +220,7 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[], unt
       const spot = (kind: 'factory' | 'paddock'): number | null => {
         const n = kind === 'factory' ? 2 : 3;
         const top = kind === 'factory' ? y + 1 : y - 3;
-        for (let x = 3; x + n <= 27; x += n) {
+        for (let x = x0 + 3; x + n <= x0 + 27; x += n) {
           const at = farm.cell(x, top);
           if (!farm.placeAt(at)) return at;
         }
@@ -343,8 +347,8 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[], unt
         }).length;
       let most = 8;
       let field: [number, number] | null = null;
-      for (let y = 0; y < farm.tall; y += 6)
-        for (let x = 0; x < WIDE; x += 6)
+      for (let y = home.y0; y < home.y1; y += 6)
+        for (let x = home.x0; x < home.x1; x += 6)
           if (open(x, y) > most) {
             most = open(x, y);
             field = [x, y];
@@ -370,7 +374,7 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[], unt
       const y = farm.tall >> 1;
       const road = Array.from({ length: 5 }, (_, d) => [
         farm.cell((WIDE >> 1) + 3 + d, y),
-        farm.cell(12 - d, y),
+        farm.cell((WIDE >> 1) - 3 - d, y),
       ]).flat();
       const at = road.filter(free);
       if (at.length > 0) build('road', at);

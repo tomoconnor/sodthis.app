@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Saves } from '../src/save';
-import { type Command, CROPS, Farm, GOODS, T } from '../src/sim';
+import { type Command, Farm, T } from '../src/sim';
 import { fresh, play, STYLES } from '../tools/bot';
 
 const memory = (start: Record<string, string> = {}) => {
@@ -43,7 +44,7 @@ describe('the same seed and commands', () => {
     expect([log.length, first.hash()]).toMatchInlineSnapshot(`
       [
         1215,
-        "ab4f0389",
+        "694055e1",
       ]
     `);
   });
@@ -64,7 +65,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 6, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 7, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),
@@ -87,46 +88,27 @@ describe('saving', () => {
       expect(new Saves(() => memory({ [KEY]: text })).load()).toBe(null);
   });
 
-  it('brings a farm from before the farmhouse along', () => {
-    const now = fresh(3);
-    play(now, STYLES[0], 12);
-    const { house, houseAt, lesson, lessonDone, places, orders, filled, under, holds, hedges, ...old } = now.snapshot();
-    const crops = <V>(list: V[]): V[] => list.slice(0, CROPS.length);
-    old.stock = crops(old.stock);
-    old.hold = crops(old.hold);
-    old.price = crops(old.price);
-    for (const a of old.ahead) a.push = crops(a.push);
-    old.level.length = 8;
-    for (const at of now.homeTiles) old.tile[at] = 0;
-    // Early start was the seventh upgrade.
-    old.level.splice(6, 0, 2);
-    old.phase = 2;
-    const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 1, settings: {}, farm: old }) }));
+  // Real saves, one a line, each written by the version it came from. When the save changes, add one more.
+  const old = readFileSync(new URL('./fixtures/saves.txt', import.meta.url), 'utf8')
+    .trim()
+    .split('\n');
+  it.each(old.map((text, i) => [i + 1, text] as const))('brings a farm along from version %i', (version, text) => {
+    const { farm: was, ...rest } = JSON.parse(text);
+    expect(rest.version).toBe(version);
+    const saves = new Saves(() => memory({ [KEY]: text }));
     const farm = saves.load();
-    expect(saves.lost).toBe(false);
-    expect([farm?.phase, farm?.house, farm?.ideas]).toEqual([1, 0, old.ideas + 155 + 1500]);
-    expect([farm?.day, farm?.money, farm?.stock.slice(0, 4)]).toEqual([old.day, old.money, old.stock]);
-    expect(farm?.stock.length).toBe(GOODS.length);
-    expect(farm?.hands.length).toBe(now.hands.length);
-    expect(farm?.tile.filter((t) => t === T.road).length).toBe(now.tile.filter((t) => t === T.road).length);
-  });
-
-  it('gives back the tiles that hedges used to fill', () => {
-    const farm = fresh(1);
-    const { under, holds, hedges, ...old } = farm.snapshot();
-    old.tile[40] = old.tile[41] = 8;
-    const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 3, settings: {}, farm: old }) }));
-    const back = saves.load();
-    expect([back?.tile[40], back?.hedges.reduce((n, on) => n + on, 0)]).toEqual([T.grass, 7]);
-  });
-
-  it('leaves dragging to be learned on a farm from before it was an idea', () => {
-    const farm = fresh(1);
-    const old = farm.snapshot();
-    old.level = old.level.slice(0, -2);
-    const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 4, settings: {}, farm: old }) }));
-    const back = saves.load();
-    expect([back?.has('dragTill'), back?.has('dragWater'), back?.hash()]).toEqual([0, 0, farm.hash()]);
+    if (!farm) throw new Error('Lost');
+    expect([farm.day, farm.money, farm.hands.length]).toEqual([was.day, was.money, was.hands.length]);
+    expect(farm.stock.slice(0, was.stock.length)).toEqual(was.stock);
+    const count = (tile: number[] | Uint8Array, t: number): number => [...tile].filter((v) => v === t).length;
+    for (const t of [T.road, T.silo, T.well, T.pipe, T.factory, T.paddock])
+      expect(count(farm.tile, t)).toBe(count(was.tile, t));
+    if (version > 1) expect([farm.house, count(farm.tile, T.crop)]).toEqual([was.house, count(was.tile, T.crop)]);
+    // In versions 2 and 3 each hedge filled a tile. The land comes back, and the hedge goes round it.
+    if (count(was.tile, 8) > 0) expect(farm.hedges.includes(1)).toBe(true);
+    if (was.hedges) expect(count(farm.hedges, 1)).toBe(was.hedges.length);
+    for (let d = 0; d < 5; d++) expect(farm.run({ do: 'day' })).toBe(true);
+    expect(Farm.restore(farm.snapshot()).hash()).toBe(farm.hash());
   });
 
   it('carries on without storage', () => {

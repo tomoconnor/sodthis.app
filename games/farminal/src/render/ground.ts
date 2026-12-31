@@ -1,4 +1,4 @@
-import { CROPS, type Farm, T, WIDE } from '../sim';
+import { CROPS, type Farm, PLOT, plotCorner, T, TALL, WIDE } from '../sim';
 import { box } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -38,11 +38,12 @@ export interface Area {
   y1: number;
 }
 
-const inFarm = (x: number, y: number, tall: number, by = 0): boolean =>
-  x >= -by && x < WIDE + by && y >= -by && y < tall + by;
+/** Whether a place is on the farm, or within `by` of it. */
+const nearFarm = (farm: Farm, x: number, y: number, by: number): boolean =>
+  [-by, by].some((dx) => [-by, by].some((dy) => farm.owns(Math.floor(x + dx), Math.floor(y + dy))));
 
 /** Wild land: meadow, woods and the river. The same place always looks the same, at any size. */
-export function* wild(c: Ctx, a: Area, tall: number, fine: boolean): Generator<void> {
+export function* wild(c: Ctx, a: Area, farm: Farm, fine: boolean): Generator<void> {
   c.fillStyle = '#74ac58';
   c.fillRect(a.x0, a.y0, a.x1 - a.x0, a.y1 - a.y0);
   // Meadows of slightly different greens.
@@ -75,7 +76,7 @@ export function* wild(c: Ctx, a: Area, tall: number, fine: boolean): Generator<v
     for (let i = Math.floor(a.x0 / step) - 2; i <= a.x1 / step + 2; i++) {
       const x = (i + 0.2 + dice(i, j, 6) * 0.6) * step;
       const y = (j + 0.2 + dice(i, j, 7) * 0.6) * step;
-      if (inFarm(x, y, tall, 2.4)) continue;
+      if (nearFarm(farm, x, y, 2.4)) continue;
       if (Math.abs(x - riverAt(y)) < riverWide(y) + 2) continue;
       const wood = lumps(x, y, 34, 8) * 0.75 + lumps(x, y, 11, 9) * 0.25;
       const chance = dice(i, j, 10);
@@ -122,14 +123,16 @@ function flower(c: Ctx, x: number, y: number, kind: number): void {
 
 /** The farm's own ground: grass, soil, roads and pipes, and the fence round it. */
 export function farmGround(c: Ctx, farm: Farm, a: Area): void {
-  const { tall } = farm;
   const x0 = Math.max(0, Math.floor(a.x0));
   const y0 = Math.max(0, Math.floor(a.y0));
   const x1 = Math.min(WIDE, Math.ceil(a.x1));
-  const y1 = Math.min(tall, Math.ceil(a.y1));
+  const y1 = Math.min(TALL, Math.ceil(a.y1));
   c.fillStyle = '#95cf68';
-  c.fillRect(-0.4, -0.4, WIDE + 0.8, tall + 0.8);
-  const at = (x: number, y: number): number => (inFarm(x, y, tall) ? farm.tile[y * WIDE + x] : -1);
+  farm.owned.forEach((on, plot) => {
+    const [x, y] = plotCorner(plot);
+    if (on) c.fillRect(x - 0.4, y - 0.4, PLOT + 0.8, PLOT + 0.8);
+  });
+  const at = (x: number, y: number): number => (farm.owns(x, y) ? farm.tile[y * WIDE + x] : -1);
   const earth = (x: number, y: number): boolean => at(x, y) === T.soil || at(x, y) === T.crop;
   const flowing = farm.flowing();
   for (let y = y0; y < y1; y++)
@@ -215,7 +218,7 @@ export function farmGround(c: Ctx, farm: Farm, a: Area): void {
     }
   for (const p of farm.places)
     if (p.kind === 'paddock') paddock(c, p.at % WIDE, Math.floor(p.at / WIDE), farm.joined(p));
-  fence(c, tall);
+  fence(c, farm);
 }
 /** Three tiles by three of grass, with rails round it, and a gate while it is on a road. */
 function paddock(c: Ctx, x: number, y: number, open: boolean): void {
@@ -246,20 +249,39 @@ function paddock(c: Ctx, x: number, y: number, open: boolean): void {
   box(c, x + 1.16, y + 0.45, 0.68, 0.14, 0.04, '#e0b04c');
 }
 
-function fence(c: Ctx, tall: number): void {
+/** Rails wherever the farm meets land that is not part of it. */
+function fence(c: Ctx, farm: Farm): void {
   const e = 0.55;
   for (const [colour, dy] of [
     ['#24342038', 0.2],
     ['#fff6e6', 0],
-  ] as const) {
-    for (const y of [-e, tall + e - 0.2])
-      for (const d of [0, 0.2]) box(c, -e, y - 0.35 + d + dy, WIDE + 2 * e, 0.09, 0.04, colour);
-    for (const x of [-e, WIDE + e - 0.1]) box(c, x, -e - 0.3 + dy, 0.1, tall + 2 * e, 0.04, colour);
-    for (let x = 0; x <= WIDE; x += 2)
-      for (const y of [-e, tall + e - 0.2]) box(c, x - 0.06, y - 0.5 + dy, 0.14, 0.55, 0.05, colour);
-    for (let y = 0; y <= tall; y += 2)
-      for (const x of [-e - 0.02, WIDE + e - 0.12]) box(c, x, y - 0.5 + dy, 0.14, 0.55, 0.05, colour);
-  }
+  ] as const)
+    farm.owned.forEach((on, plot) => {
+      if (!on) return;
+      const [x0, y0] = plotCorner(plot);
+      const [x1, y1] = [x0 + PLOT, y0 + PLOT];
+      // Runs past a corner only if the fence turns there.
+      const left = farm.owns(x0 - 1, y0) ? 0 : e;
+      const right = farm.owns(x1, y0) ? 0 : e;
+      const top = farm.owns(x0, y0 - 1) ? 0 : e;
+      const low = farm.owns(x0, y1) ? 0 : e;
+      for (const [edge, y] of [
+        [top, y0 - e],
+        [low, y1 + e - 0.2],
+      ]) {
+        if (!edge) continue;
+        for (const d of [0, 0.2]) box(c, x0 - left, y - 0.35 + d + dy, PLOT + left + right, 0.09, 0.04, colour);
+        for (let x = x0; x <= x1; x += PLOT / 6) box(c, x - 0.06, y - 0.5 + dy, 0.14, 0.55, 0.05, colour);
+      }
+      for (const [edge, x] of [
+        [left, x0 - e],
+        [right, x1 + e - 0.1],
+      ]) {
+        if (!edge) continue;
+        box(c, x, y0 - top - 0.3 + dy, 0.1, PLOT + top + low, 0.04, colour);
+        for (let y = y0; y <= y1; y += PLOT / 6) box(c, x - 0.02, y - 0.5 + dy, 0.14, 0.55, 0.05, colour);
+      }
+    });
 }
 
 /** Which drawing a growing crop needs: 0 to 2 while growing, 3 when ripe. */

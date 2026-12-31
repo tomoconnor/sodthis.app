@@ -1,8 +1,8 @@
 import { SaveSlot, type Store } from '@sodthis/save';
-import { edgesRound, Farm, GOODS, LESSONS, type Snapshot, START_TALL, T, UPGRADES, WIDE } from './sim';
+import { edge, Farm, GOODS, HOME, LESSONS, PLOTS, type Snapshot, T, TALL, UPGRADES, WIDE } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 6;
+const VERSION = 7;
 
 export interface Settings {
   muted: boolean;
@@ -53,18 +53,21 @@ export class Saves {
   }
 }
 
+/** Up to version 6 the farm was this many tiles across and down. */
+const OLD = 30;
+
 /** Version 1 had no farmhouse. Finds somewhere to put one, and gives back what the changed upgrades cost. */
 function fromFirst(old: unknown): unknown {
   try {
     const s = structuredClone(old) as Omit<Snapshot, 'house'> & { house?: number };
     const clear = (at: number): boolean => [T.grass, T.soil, T.crop].some((t) => t === s.tile[at]);
-    const square = (at: number): number[] => [at, at + 1, at + WIDE, at + WIDE + 1];
-    const mid = (START_TALL >> 1) * WIDE + (WIDE >> 1);
+    const square = (at: number): number[] => [at, at + 1, at + OLD, at + OLD + 1];
+    const mid = (OLD >> 1) * OLD + (OLD >> 1);
     const far = (at: number): number =>
-      Math.abs((at % WIDE) - (mid % WIDE)) + Math.abs(Math.floor(at / WIDE) - Math.floor(mid / WIDE));
+      Math.abs((at % OLD) - (mid % OLD)) + Math.abs(Math.floor(at / OLD) - Math.floor(mid / OLD));
     const spots = s.tile
       .map((_, at) => at)
-      .filter((at) => at % WIDE < WIDE - 1 && at < WIDE * (s.tall - 1))
+      .filter((at) => at % OLD < OLD - 1 && at < OLD * (OLD - 1))
       .sort((a, b) => far(a) - far(b));
     s.houseAt = spots.find((at) => square(at).every(clear)) ?? 0;
     for (const at of square(s.houseAt)) {
@@ -111,7 +114,9 @@ function fromThird(old: unknown): unknown {
     s.tile.forEach((t, at) => {
       if (t !== 8) return;
       s.tile[at] = T.grass;
-      for (const id of edgesRound(at, at)) lines.add(id);
+      // Its top, bottom, left and right, as that version numbered them.
+      const corner = Math.floor(at / OLD) * (OLD + 1) + (at % OLD);
+      for (const id of [2 * corner, 2 * (corner + OLD + 1), 2 * corner + 1, 2 * (corner + 1) + 1]) lines.add(id);
     });
     s.hedges = [...lines];
     s.under = s.tile.map(() => 0);
@@ -143,5 +148,44 @@ function fromFifth(old: unknown): unknown {
   }
 }
 
+/** Up to version 6 the farm was all there was. Now it is the middle of a bigger valley. */
+function fromSixth(old: unknown): unknown {
+  try {
+    const { tall, ...s } = structuredClone(old) as Snapshot & { tall?: number };
+    const inset = (WIDE - OLD) / 2;
+    const moved = (at: number): number => (Math.floor(at / OLD) + inset) * WIDE + (at % OLD) + inset;
+    const spread = (list: number[], empty: number): number[] => {
+      const out = Array<number>(WIDE * TALL).fill(empty);
+      list.forEach((v, at) => {
+        out[moved(at)] = v;
+      });
+      return out;
+    };
+    for (const map of ['crop', 'age', 'dry', 'can', 'memory', 'under', 'holds'] as const) s[map] = spread(s[map], 0);
+    s.tile = spread(s.tile, T.wild);
+    s.hedges = s.hedges.map((id) => {
+      const corner = Math.floor(id / 2);
+      return edge((corner % (OLD + 1)) + inset, Math.floor(corner / (OLD + 1)) + inset, id % 2 === 1);
+    });
+    s.houseAt = moved(s.houseAt);
+    for (const p of s.places) p.at = moved(p.at);
+    for (const h of s.hands) {
+      h.x += inset;
+      h.y += inset;
+    }
+    s.owned = Array.from({ length: PLOTS }, (_, plot) => Number(HOME.some((home) => home === plot)));
+    return s;
+  } catch {
+    return { broken: true };
+  }
+}
+
 /** Each brings a farm one version on, from the first. */
-const STEPS: readonly ((old: unknown) => unknown)[] = [fromFirst, fromSecond, fromThird, fromFourth, fromFifth];
+const STEPS: readonly ((old: unknown) => unknown)[] = [
+  fromFirst,
+  fromSecond,
+  fromThird,
+  fromFourth,
+  fromFifth,
+  fromSixth,
+];

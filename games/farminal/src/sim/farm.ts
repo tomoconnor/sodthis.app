@@ -13,7 +13,6 @@ import {
   HOUSES,
   type HouseStats,
   LAND,
-  MAX_TALL,
   PER_IDEA,
   PRICE_HIGH,
   PRICE_LOW,
@@ -24,9 +23,12 @@ import {
   SILO_MORE,
   START_MONEY,
   START_SEEDS,
-  START_TALL,
   STORM_EACH,
+  HOME,
+  PLOT,
+  PLOTS,
   T,
+  TALL,
   UPGRADE,
   UPGRADES,
   type Upgrade,
@@ -111,7 +113,7 @@ interface Ahead {
 
 /** What is saved. Plain JSON. */
 export interface Snapshot {
-  tall: number;
+  owned: number[];
   tile: number[];
   crop: number[];
   age: number[];
@@ -159,22 +161,24 @@ const SIDES = [
 ] as const;
 
 export class Farm {
-  tall = START_TALL;
-  readonly tile = new Uint8Array(WIDE * MAX_TALL);
+  readonly tall = TALL;
+  /** 1 for each plot that is yours, left to right and top to bottom. */
+  readonly owned = new Uint8Array(PLOTS);
+  readonly tile = new Uint8Array(WIDE * TALL);
   /** Which crop, as an index into CROPS. */
-  readonly crop = new Uint8Array(WIDE * MAX_TALL);
+  readonly crop = new Uint8Array(WIDE * TALL);
   /** Days grown. */
-  readonly age = new Uint8Array(WIDE * MAX_TALL);
+  readonly age = new Uint8Array(WIDE * TALL);
   /** 1 if it has gone a day without water. */
-  readonly dry = new Uint8Array(WIDE * MAX_TALL);
+  readonly dry = new Uint8Array(WIDE * TALL);
   /** 1 if watered by hand today. */
-  readonly can = new Uint8Array(WIDE * MAX_TALL);
+  readonly can = new Uint8Array(WIDE * TALL);
   /** 1 more than the crop last sown here, for farmhands to sow again. */
-  readonly memory = new Uint8Array(WIDE * MAX_TALL);
+  readonly memory = new Uint8Array(WIDE * TALL);
   /** 1 where a pipe runs under a road. */
-  readonly under = new Uint8Array(WIDE * MAX_TALL);
+  readonly under = new Uint8Array(WIDE * TALL);
   /** What a silo is set aside for: 0 for anything, or 1 more than the good's number. */
-  readonly holds = new Uint8Array(WIDE * MAX_TALL);
+  readonly holds = new Uint8Array(WIDE * TALL);
   /** 1 for each line between tiles that has a hedge. */
   readonly hedges = new Uint8Array(EDGES);
 
@@ -229,12 +233,36 @@ export class Farm {
 
   constructor(seed: number) {
     this.rng = new Mulberry32(seed);
-    const mid = this.cell(WIDE >> 1, START_TALL >> 1);
+    this.tile.fill(T.wild);
+    for (const plot of HOME) this.open(plot);
+    const mid = this.cell(WIDE >> 1, TALL >> 1);
     for (let i = -2; i <= 2; i++) this.tile[mid + i] = T.road;
     this.tile[mid - WIDE - 2] = T.silo;
     this.houseAt = mid - 2 * WIDE + 1;
     for (const at of this.homeTiles) this.tile[at] = T.house;
     while (this.ahead.length < AHEAD) this.lookAhead();
+  }
+
+  /** Makes a plot part of the farm. */
+  private open(plot: number): void {
+    this.owned[plot] = 1;
+    for (const at of plotTiles(plot)) this.tile[at] = T.grass;
+  }
+  owns(x: number, y: number): boolean {
+    return x >= 0 && x < WIDE && y >= 0 && y < TALL && this.owned[plotOf(this.cell(x, y))] === 1;
+  }
+  /** The smallest box round everything owned. The far edges are not included. */
+  get bounds(): { x0: number; y0: number; x1: number; y1: number } {
+    const b = { x0: WIDE, y0: TALL, x1: 0, y1: 0 };
+    this.owned.forEach((on, plot) => {
+      if (!on) return;
+      const [x, y] = plotCorner(plot);
+      b.x0 = Math.min(b.x0, x);
+      b.y0 = Math.min(b.y0, y);
+      b.x1 = Math.max(b.x1, x + PLOT);
+      b.y1 = Math.max(b.y1, y + PLOT);
+    });
+    return b;
   }
 
   cell(x: number, y: number): number {
@@ -510,7 +538,8 @@ export class Farm {
   canHedge(id: number): boolean {
     if (!Number.isInteger(id) || id < 0 || id >= EDGES || this.hedges[id]) return false;
     const beside = besideEdge(id, this.tall);
-    if (beside.length < 2) return beside.length === 1;
+    if (beside.every((at) => this.tile[at] === T.wild)) return false;
+    if (beside.length < 2) return true;
     const [a, b] = beside;
     if (this.tile[a] === T.house && this.tile[b] === T.house) return false;
     const place = this.placeAt(a);
@@ -654,7 +683,7 @@ export class Farm {
     return this.last !== null;
   }
   private inside(at: number): boolean {
-    return Number.isInteger(at) && at >= 0 && at < this.size;
+    return Number.isInteger(at) && at >= 0 && at < this.size && this.tile[at] !== T.wild;
   }
   private affordsSeed(crop: Crop): boolean {
     return (crop === 'wheat' && this.seeds > 0) || this.money >= CROP[crop].seed;
@@ -863,7 +892,7 @@ export class Farm {
       case 'learn': {
         this.ideas -= this.priceNext(c.what)!;
         this.level[UPGRADES.indexOf(c.what)]++;
-        if (c.what === 'hand') this.hands.push({ x: WIDE >> 1, y: START_TALL >> 1 });
+        if (c.what === 'hand') this.hands.push({ x: WIDE >> 1, y: TALL >> 1 });
         this.reachMap = null;
         this.version++;
         this.happened.push({ is: 'learnt', what: c.what });
@@ -1123,9 +1152,10 @@ export class Farm {
     for (let i = 0; i < this.size; i++) if (this.tile[i] === T.crop) crops++;
     let lost = 0;
     let saved = 0;
+    const { x0, y0, x1, y1 } = this.bounds;
     for (let n = 0; n <= crops / STORM_EACH; n++) {
-      const cx = this.below(WIDE);
-      const cy = this.below(this.tall);
+      const cx = x0 + this.below(x1 - x0);
+      const cy = y0 + this.below(y1 - y0);
       for (let y = Math.max(0, cy - 2); y <= Math.min(this.tall - 1, cy + 2); y++)
         for (let x = Math.max(0, cx - 2); x <= Math.min(WIDE - 1, cx + 2); x++) {
           const at = this.cell(x, y);
@@ -1203,7 +1233,7 @@ export class Farm {
   snapshot(): Snapshot {
     const cut = (a: Uint8Array): number[] => Array.from(a.subarray(0, this.size));
     return {
-      tall: this.tall,
+      owned: [...this.owned],
       tile: cut(this.tile),
       crop: cut(this.crop),
       age: cut(this.age),
@@ -1254,9 +1284,10 @@ export class Farm {
     };
     const real = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
     const most = Number.MAX_SAFE_INTEGER;
-    farm.tall = whole(s.tall, START_TALL, MAX_TALL);
+    farm.owned.set(list(s.owned, PLOTS, (v) => whole(v, 0, 1) >= 0));
+    if (HOME.some((plot) => !farm.owned[plot])) throw new Error('Bad save');
     const maps = [
-      ['tile', T.paddock],
+      ['tile', T.wild],
       ['crop', CROPS.length - 1],
       ['age', 250],
       ['dry', 1],
@@ -1266,11 +1297,13 @@ export class Farm {
       ['holds', GOODS.length],
     ] as const;
     for (const [name, max] of maps) farm[name].set(list(s[name], farm.size, (v) => whole(v, 0, max) >= 0));
+    if (farm.tile.some((t, i) => (t === T.wild) === (farm.owned[plotOf(i)] === 1))) throw new Error('Bad save');
     if (farm.tile.some((t, i) => t === 8 || (farm.under[i] && t !== T.road) || (farm.holds[i] && t !== T.silo)))
       throw new Error('Bad save');
     if (!Array.isArray(s.hedges)) throw new Error('Bad save');
     for (const id of s.hedges) {
-      if (besideEdge(whole(id, 0, EDGES - 1), farm.tall).length === 0) throw new Error('Bad save');
+      if (besideEdge(whole(id, 0, EDGES - 1), farm.tall).every((at) => farm.tile[at] === T.wild))
+        throw new Error('Bad save');
       farm.hedges[id] = 1;
     }
     farm.day = whole(s.day, 1, most);
@@ -1342,7 +1375,8 @@ export class Farm {
     for (const a of [this.tile, this.crop, this.age, this.dry, this.can, this.memory, this.under, this.holds])
       h.words(a.subarray(0, n));
     h.words([...this.hedges.keys()].filter((id) => this.hedges[id]));
-    h.numbers([this.tall, this.day, this.hour, this.jobs, this.money, this.ideas, this.crumbs, this.seeds, this.phase]);
+    h.words(this.owned);
+    h.numbers([this.day, this.hour, this.jobs, this.money, this.ideas, this.crumbs, this.seeds, this.phase]);
     h.numbers([this.house, this.houseAt, this.lesson, this.lessonDone]);
     h.word(WEATHERS.indexOf(this.weather));
     h.numbers(this.stock);
@@ -1387,4 +1421,16 @@ function spread(from: Uint8Array, tall: number, radius: number): Uint8Array {
       for (let ny = Math.max(0, y - radius); ny <= Math.min(tall - 1, y + radius); ny++) out[ny * WIDE + x] = 1;
     }
   return out;
+}
+
+export const plotOf = (at: number): number =>
+  Math.floor(Math.floor(at / WIDE) / PLOT) * (WIDE / PLOT) + Math.floor((at % WIDE) / PLOT);
+/** Its top left tile, across and down. */
+export const plotCorner = (plot: number): [number, number] => [
+  (plot % (WIDE / PLOT)) * PLOT,
+  Math.floor(plot / (WIDE / PLOT)) * PLOT,
+];
+export function plotTiles(plot: number): number[] {
+  const [x, y] = plotCorner(plot);
+  return block(y * WIDE + x, PLOT);
 }

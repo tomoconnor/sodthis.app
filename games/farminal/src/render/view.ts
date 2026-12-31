@@ -10,6 +10,7 @@ import {
   RECIPES,
   T,
   type Weather,
+  TALL,
   WIDE,
 } from '../sim';
 import { type Area, dice, farmGround, MARGIN, stageOf, wild } from './ground';
@@ -68,7 +69,7 @@ export class View {
   readonly canvas = document.createElement('canvas');
   /** Middle of the screen, in tiles, and pixels per tile. */
   x = WIDE / 2;
-  y = 15;
+  y = TALL / 2;
   zoom = 22;
   ghost: Ghost | null = null;
   /** Shade everywhere too far from a road. */
@@ -127,18 +128,28 @@ export class View {
   /** The whole width of the farm, with the road in the middle of what the panels leave free. */
   home(top: number, bottom: number): void {
     const free = this.height - top - bottom;
-    this.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, Math.max(24, this.width / WIDE, free / this.farm.tall)));
+    this.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, Math.max(24, this.width / this.across, free / this.down)));
     this.x = WIDE / 2;
-    this.y = 15 - (top - bottom) / 2 / this.zoom;
+    this.y = TALL / 2 - (top - bottom) / 2 / this.zoom;
+  }
+  /** How wide and tall the farm is now. */
+  private get across(): number {
+    const { x0, x1 } = this.farm.bounds;
+    return x1 - x0;
+  }
+  private get down(): number {
+    const { y0, y1 } = this.farm.bounds;
+    return y1 - y0;
   }
   get smallest(): number {
-    return Math.min(ZOOM.min, this.width / (WIDE + 2));
+    return Math.min(ZOOM.min, this.width / (this.across + 2));
   }
   /** Keeps some of the farm on the screen. */
   clamp(): void {
     this.zoom = Math.max(this.smallest, Math.min(ZOOM.max, this.zoom));
-    this.x = Math.max(0, Math.min(WIDE, this.x));
-    this.y = Math.max(0, Math.min(this.farm.tall, this.y));
+    const { x0, y0, x1, y1 } = this.farm.bounds;
+    this.x = Math.max(x0, Math.min(x1, this.x));
+    this.y = Math.max(y0, Math.min(y1, this.y));
   }
   /** Zooms about a point on the screen, so that what is under the fingers stays there. */
   zoomAt(px: number, py: number, zoom: number): void {
@@ -157,7 +168,7 @@ export class View {
     const p = this.place(px, py);
     const x = Math.floor(p.x);
     const y = Math.floor(p.y);
-    return x >= 0 && x < WIDE && y >= 0 && y < this.farm.tall ? this.farm.cell(x, y) : null;
+    return this.farm.owns(x, y) ? this.farm.cell(x, y) : null;
   }
 
   pop(at: number, text: string, colour = '#fff6e6'): void {
@@ -258,9 +269,10 @@ export class View {
   /** A number that changes when a square of ground would look different. */
   private looksOf(i: number, j: number): number {
     const { farm } = this;
-    if (i < 0 || j < 0 || i * CHUNK >= WIDE || j * CHUNK >= farm.tall) return farm.tall;
+    if (i < 0 || j < 0 || i * CHUNK >= WIDE || j * CHUNK >= TALL) return 0;
     const flowing = farm.flowing();
-    let h = farm.tall;
+    let h = 0;
+    for (const on of farm.owned) h = 2 * h + on;
     for (let y = Math.max(0, j * CHUNK - 1); y <= Math.min(farm.tall - 1, (j + 1) * CHUNK); y++)
       for (let x = Math.max(0, i * CHUNK - 1); x <= Math.min(WIDE - 1, (i + 1) * CHUNK); x++) {
         const at = y * WIDE + x;
@@ -290,10 +302,11 @@ export class View {
     return { canvas, size, looks, used: this.frame };
   }
   private paintGround(c: Ctx, area: Area, fine: boolean): void {
-    const { tall } = this.farm;
-    const inside = area.x0 >= 1 && area.y0 >= 1 && area.x1 <= WIDE - 1 && area.y1 <= tall - 1;
-    if (!inside) for (const _ of wild(c, area, tall, fine));
-    if (area.x1 > -2 && area.y1 > -2 && area.x0 < WIDE + 2 && area.y0 < tall + 2) farmGround(c, this.farm, area);
+    const { farm } = this;
+    // A square is smaller than a plot, so its corners say enough.
+    const inside = [area.x0 - 1, area.x1].every((x) => [area.y0 - 1, area.y1].every((y) => farm.owns(x, y)));
+    if (!inside) for (const _ of wild(c, area, farm, fine));
+    if (area.x1 > -2 && area.y1 > -2 && area.x0 < WIDE + 2 && area.y0 < TALL + 2) farmGround(c, farm, area);
   }
 
   private drawMarks(): void {
@@ -305,7 +318,7 @@ export class View {
       for (let y = 0; y < farm.tall; y++) {
         let from = -1;
         for (let x = 0; x <= WIDE; x++) {
-          const far = x < WIDE && !reach[y * WIDE + x];
+          const far = farm.owns(x, y) && !reach[y * WIDE + x];
           if (far && from < 0) from = x;
           if (!far && from >= 0) {
             c.fillRect(from, y, x - from, 1);
@@ -315,8 +328,7 @@ export class View {
       }
       // And a line round what is near enough, so that the edge is plain on any ground.
       const edge = new Path2D();
-      const near = (x: number, y: number): boolean =>
-        x >= 0 && y >= 0 && x < WIDE && y < farm.tall && reach[y * WIDE + x] === 1;
+      const near = (x: number, y: number): boolean => farm.owns(x, y) && reach[y * WIDE + x] === 1;
       for (let y = 0; y < farm.tall; y++)
         for (let x = 0; x < WIDE; x++) {
           if (!near(x, y)) continue;
@@ -349,7 +361,7 @@ export class View {
       const near = map();
       c.fillStyle = colour;
       for (let i = 0; i < farm.size; i++)
-        if (near[i]) c.fillRect((i % WIDE) + 0.04, Math.floor(i / WIDE) + 0.04, 0.92, 0.92);
+        if (near[i] && farm.tile[i] !== T.wild) c.fillRect((i % WIDE) + 0.04, Math.floor(i / WIDE) + 0.04, 0.92, 0.92);
     }
     if (this.selected !== null) {
       const x = this.selected % WIDE;
@@ -636,7 +648,7 @@ export class View {
 
   /** One world cell, in tiles. */
   private get cellSize(): number {
-    return Math.max(WIDE, this.farm.tall) + 2 * MARGIN;
+    return Math.max(WIDE, TALL) + 2 * MARGIN;
   }
   /** The corner of the farm's own cell. */
   private get corner(): { x: number; y: number } {
@@ -653,18 +665,18 @@ export class View {
       x1: x + (cells + (cells === MIDDLE ? 0 : 1)) * cell,
       y1: y + (cells + (cells === MIDDLE ? 0 : 1)) * cell,
     });
-    const make = function* (a: Area, pixels: number, tall: number, fine: boolean): Generator<void, Still> {
+    const make = function* (a: Area, pixels: number, of: Farm, fine: boolean): Generator<void, Still> {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = pixels;
       const c = canvas.getContext('2d')!;
       c.scale(pixels / (a.x1 - a.x0), pixels / (a.y1 - a.y0));
       c.translate(-a.x0, -a.y0);
-      yield* wild(c, a, tall, fine);
+      yield* wild(c, a, of, fine);
       return { canvas, area: a };
     };
     const { tall } = this.farm;
-    const near = yield* make(area(2), 1500, tall, true);
-    const world = yield* make(area(MIDDLE), 1800, tall, false);
+    const near = yield* make(area(2), 1500, this.farm, true);
+    const world = yield* make(area(MIDDLE), 1800, this.farm, false);
     this.shore(world);
     // The real farm, crops and all.
     const size = 24;
