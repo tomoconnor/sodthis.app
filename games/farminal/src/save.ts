@@ -1,8 +1,8 @@
 import { SaveSlot, type Store } from '@sodthis/save';
-import { Farm, GOODS, LESSONS, type Snapshot, START_TALL, T, UPGRADES, WIDE } from './sim';
+import { edgesRound, Farm, GOODS, LESSONS, type Snapshot, START_TALL, T, UPGRADES, WIDE } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 3;
+const VERSION = 4;
 
 export interface Settings {
   muted: boolean;
@@ -28,8 +28,9 @@ export class Saves {
     if (typeof s.still === 'boolean') this.settings.still = s.still;
     if (Array.isArray(s.told)) this.settings.told = s.told.filter((v): v is string => typeof v === 'string');
     if (r.version === VERSION) this.farm = r.farm;
-    else if (r.version === 1) this.farm = fromSecond(fromFirst(r.farm));
-    else if (r.version === 2) this.farm = fromSecond(r.farm);
+    else if (r.version === 1) this.farm = fromThird(fromSecond(fromFirst(r.farm)));
+    else if (r.version === 2) this.farm = fromThird(fromSecond(r.farm));
+    else if (r.version === 3) this.farm = fromThird(r.farm);
     else if (r.farm) this.lost = true;
   }
 
@@ -97,6 +98,24 @@ function fromSecond(old: unknown): unknown {
     s.places = [];
     s.orders = [];
     s.filled = 0;
+    return s;
+  } catch {
+    return { broken: true };
+  }
+}
+
+/** In version 3 a hedge filled a tile. Now it grows round the outside of that tile, which is free again. */
+function fromThird(old: unknown): unknown {
+  try {
+    const s = structuredClone(old) as Snapshot;
+    const lines = new Set<number>();
+    s.tile.forEach((t, at) => {
+      if (t !== 8) return;
+      s.tile[at] = T.grass;
+      for (const id of edgesRound(at, at)) lines.add(id);
+    });
+    s.hedges = [...lines];
+    s.under = s.tile.map(() => 0);
     return s;
   } catch {
     return { broken: true };

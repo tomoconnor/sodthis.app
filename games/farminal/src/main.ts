@@ -5,6 +5,7 @@ import { type Ghost, View } from './render/view';
 import { Saves } from './save';
 import {
   BUILD,
+  edgesRound,
   GOOD,
   SPAN,
   type Upgrade,
@@ -16,7 +17,6 @@ import {
   Farm,
   type Happening,
   HOURS,
-  SHELTER,
   T,
   WATER,
   WIDE,
@@ -111,7 +111,10 @@ function start(root: HTMLElement): void {
       plan = [];
       planned = [];
       tool = 'build';
-      ui.say(`${BUILD[b].about} ${b === 'road' || b === 'pipe' ? 'Drag to lay it.' : 'Tap where it should go.'}`, 6);
+      ui.say(
+        `${BUILD[b].about} ${b === 'hedge' ? 'Drag a box round a field.' : b === 'road' || b === 'pipe' ? 'Drag to lay it.' : 'Tap where it should go.'}`,
+        6,
+      );
     },
     confirm: () => {
       if (!build || plan.length === 0) return;
@@ -371,7 +374,13 @@ function start(root: HTMLElement): void {
       plan = [farm.cell(x, y)];
       return;
     }
-    if (build === 'silo' || build === 'well' || build === 'hedge') {
+    if (build === 'hedge') {
+      stroke.cell ??= cell;
+      // Round the box, leaving out any side already hedged.
+      plan = [...new Set([...planned, ...edgesRound(stroke.cell, cell)])].filter((id) => farm.canHedge(id));
+      return;
+    }
+    if (build === 'silo' || build === 'well') {
       plan = [cell];
       return;
     }
@@ -383,7 +392,10 @@ function start(root: HTMLElement): void {
     for (let y = ay; y !== by; y += Math.sign(by - ay)) path.push(farm.cell(bx, y));
     path.push(cell);
     // Cross what is already there without paying for it twice.
-    const all = new Set([...planned, ...path].filter((i) => farm.tile[i] !== T.road && farm.tile[i] !== T.pipe));
+    // It goes over or under the other kind.
+    const same = (i: number): boolean =>
+      build === 'road' ? farm.tile[i] === T.road : farm.tile[i] === T.pipe || farm.under[i] === 1;
+    const all = new Set([...planned, ...path].filter((i) => !same(i)));
     plan = [...all];
   };
   const begin = (): void => {
@@ -470,7 +482,9 @@ function start(root: HTMLElement): void {
   view.canvas.addEventListener('pointerup', lift);
   view.canvas.addEventListener('pointercancel', lift);
   // A tap here can open a panel. Without this, the click that follows would press whatever the panel put there.
-  view.canvas.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
+  view.canvas.addEventListener('touchend', (e) => e.cancelable && e.preventDefault(), {
+    passive: false,
+  });
   view.canvas.addEventListener(
     'wheel',
     (e) => {
@@ -520,6 +534,8 @@ function start(root: HTMLElement): void {
           view.selected = null;
         },
       });
+    if (farm.hedgesOf(at).length > 0)
+      actions.push({ text: 'Cut hedge', icon: ui.hedgeIcon, act: () => run({ do: 'prune', at }) });
     if (t === T.grass) {
       add('Till', ICON.till, { do: 'till', at }, 'till');
       return row('Grass', 'Till it to grow something.');
@@ -557,15 +573,19 @@ function start(root: HTMLElement): void {
       return row(CROP[c].name, `${days} ${days === 1 ? 'day' : 'days'} to go. ${water}`);
     }
     clear();
-    const name = (Object.keys(BUILD) as Build[]).find((b) => T[b] === t)!;
+    const name = (Object.keys(BUILD) as Build[]).find((b) => b !== 'hedge' && T[b] === t)!;
     const note =
       name === 'silo'
         ? farm.byRoad(at)
           ? `Holds ${farm.siloSize}.`
           : 'Not beside a road, so it is not used.'
-        : name === 'pipe' && !farm.flowing()[at]
-          ? 'Dry: join it to a well.'
-          : BUILD[name].about;
+        : name === 'road' && farm.under[at]
+          ? farm.flowing()[at]
+            ? 'A pipe runs under it.'
+            : 'The pipe under it is dry: join it to a well.'
+          : name === 'pipe' && !farm.flowing()[at]
+            ? 'Dry: join it to a well.'
+            : BUILD[name].about;
     actions[actions.length - 1].text = 'Clear';
     return { show: 'tile', title: BUILD[name].name, note, actions };
   };
@@ -579,12 +599,19 @@ function start(root: HTMLElement): void {
     const key = `${build} ${plan.join()} ${good} ${farm.version}`;
     if (key === ghostKey && ghost) return ghost;
     ghostKey = key;
-    const have = build === 'road' ? farm.reach() : build === 'hedge' ? farm.sheltered() : farm.piped();
+    if (build === 'hedge') {
+      const was = farm.sheltered();
+      const now = farm.shelterWith(plan);
+      const gain = [...now.keys()].filter((i) => now[i] && !was[i]);
+      ghost = { cells: [], sprite: 'hedge', good, gain, edges: plan };
+      return ghost;
+    }
+    const have = build === 'road' ? farm.reach() : farm.piped();
     if (build === 'factory' || build === 'paddock') {
       ghost = { cells: plan, sprite: build, good, gain: [] };
       return ghost;
     }
-    const radius = build === 'road' ? farm.reachRadius : build === 'silo' ? -1 : build === 'hedge' ? SHELTER : WATER;
+    const radius = build === 'road' ? farm.reachRadius : build === 'silo' ? -1 : WATER;
     const gain = new Set<number>();
     for (const at of plan)
       for (let dy = -radius; dy <= radius; dy++)
@@ -653,7 +680,12 @@ function start(root: HTMLElement): void {
                   : build === 'pipe' && !joined()
                     ? 'Dry: it must touch a well, or a pipe from one.'
                     : `Waters ${gain} more tiles.`);
-      const name = plan.length > 1 ? `${plan.length} ${build === 'road' ? 'roads' : 'pipes'}` : BUILD[build].name;
+      const name =
+        build === 'hedge'
+          ? 'Hedge'
+          : plan.length > 1
+            ? `${plan.length} ${build === 'road' ? 'roads' : 'pipes'}`
+            : BUILD[build].name;
       return { show: 'confirm', text: `${name}: $${plan.length * BUILD[build].price}`, note, ok: why === null };
     }
     return { show: 'none' };

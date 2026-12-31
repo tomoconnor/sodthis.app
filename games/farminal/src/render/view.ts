@@ -1,4 +1,16 @@
-import { ANIMALS, CROPS, type Farm, type Place, RECIPES, T, type Weather, WIDE } from '../sim';
+import {
+  ANIMALS,
+  besideEdge,
+  CROPS,
+  edge,
+  edgeAt,
+  type Farm,
+  type Place,
+  RECIPES,
+  T,
+  type Weather,
+  WIDE,
+} from '../sim';
 import { type Area, dice, farmGround, MARGIN, stageOf, wild } from './ground';
 import { BOX, boxOf, paintGood, type Sprite, Sprites, SWAYS } from './sprites';
 
@@ -43,6 +55,8 @@ export interface Ghost {
   good: boolean;
   /** Tiles that would newly be in reach, or watered. */
   gain: readonly number[];
+  /** For hedges: the lines it would grow on. */
+  edges?: readonly number[];
 }
 interface Still {
   canvas: HTMLCanvasElement;
@@ -248,7 +262,12 @@ export class View {
         const at = y * WIDE + x;
         const t = farm.tile[at] === T.crop ? T.soil : farm.tile[at];
         h = Math.imul(
-          h ^ (t | (farm.can[at] << 4) | (flowing[at] << 5) | (farm.tile[at] === T.soil ? farm.memory[at] << 6 : 0)),
+          h ^
+            (t |
+              (farm.can[at] << 4) |
+              (flowing[at] << 5) |
+              (farm.under[at] << 10) |
+              (farm.tile[at] === T.soil ? farm.memory[at] << 6 : 0)),
           0x01000193,
         );
         h ^= h >>> 13;
@@ -352,10 +371,12 @@ export class View {
     const x0 = Math.max(0, Math.floor(this.x - width / 2 / zoom) - 1);
     const x1 = Math.min(WIDE - 1, Math.ceil(this.x + width / 2 / zoom));
     const y0 = Math.max(0, Math.floor(this.y - height / 2 / zoom) - 1);
-    const y1 = Math.min(farm.tall - 1, Math.ceil(this.y + height / 2 / zoom) + 2);
+    const y1 = Math.min(farm.tall, Math.ceil(this.y + height / 2 / zoom) + 2);
     this.moveHands();
     const wind = farm.weather === 'storm' ? 2.4 : farm.weather === 'rain' ? 1.4 : 0.8;
     for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1 + 1; x++) this.hedgesFrom(x, y, (name) => this.put(name, x, y));
+      if (y === farm.tall) break;
       for (const p of farm.places)
         if (Math.floor(p.at / WIDE) + (p.kind === 'factory' ? 1 : 2) === y) this.drawPlace(p);
       for (let x = x0; x <= x1; x++) {
@@ -367,11 +388,21 @@ export class View {
           this.put(`${CROPS[farm.crop[at]]}${stageOf(farm, at)}`, x, y, ((sway % SWAYS) + SWAYS) % SWAYS);
         } else if (t === T.well) this.put('well', x, y);
         else if (t === T.silo) this.put(farm.byRoad(at) ? 'silo' : 'silo-off', x, y);
-        else if (t === T.hedge) this.put('hedge', x, y);
         else if (at === farm.houseAt + WIDE) this.put(`house${farm.house}`, x, y - 1);
       }
       for (const w of this.walkers)
         if (Math.floor(w.y + 0.5) === y) this.put('hand', w.x, w.y, Math.floor(w.gait) % SWAYS);
+    }
+  }
+  /** The hedges that start from one corner. */
+  private hedgesFrom(x: number, y: number, put: (name: Sprite) => void): void {
+    const { farm } = this;
+    for (const down of [false, true]) {
+      const id = edge(x, y, down);
+      if (!farm.hedges[id]) continue;
+      const beside = besideEdge(id, farm.tall);
+      const crossing = beside.length === 2 && beside.every((at) => farm.tile[at] === T.road);
+      put(`${crossing ? 'gate' : 'hedge'}${down ? '-down' : ''}`);
     }
   }
   private drawPlace(p: Place): void {
@@ -453,6 +484,24 @@ export class View {
   private drawGhost(): void {
     const { c, ghost } = this;
     if (!ghost) return;
+    if (ghost.edges) {
+      c.fillStyle = '#fff6e659';
+      for (const at of ghost.gain) c.fillRect((at % WIDE) + 0.04, Math.floor(at / WIDE) + 0.04, 0.92, 0.92);
+      const lines = new Path2D();
+      for (const id of ghost.edges) {
+        const { x, y, down } = edgeAt(id);
+        lines.moveTo(x, y);
+        lines.lineTo(x + (down ? 0 : 1), y + (down ? 1 : 0));
+      }
+      c.lineCap = 'round';
+      c.strokeStyle = '#26343f';
+      c.lineWidth = 0.34;
+      c.stroke(lines);
+      c.strokeStyle = ghost.good ? '#8fd163' : '#d8344f';
+      c.lineWidth = 0.2;
+      c.stroke(lines);
+      return;
+    }
     c.fillStyle = ghost.sprite !== 'well' && ghost.sprite !== 'pipe' ? '#fff6e659' : '#5fd0e880';
     for (const at of ghost.gain) c.fillRect((at % WIDE) + 0.08, Math.floor(at / WIDE) + 0.08, 0.84, 0.84);
     if (ghost.sprite === 'factory' || ghost.sprite === 'paddock') {
@@ -621,9 +670,7 @@ export class View {
             ? 'well'
             : t === T.silo
               ? 'silo'
-              : t === T.hedge
-                ? 'hedge'
-                : null;
+              : null;
       if (name)
         c.drawImage(
           this.sprites.get(name, 0, size),
@@ -633,6 +680,11 @@ export class View {
           BOX.height,
         );
     }
+    for (let y = 0; y <= tall; y++)
+      for (let x = 0; x <= WIDE; x++)
+        this.hedgesFrom(x, y, (name) =>
+          c.drawImage(this.sprites.get(name, 0, size), x - BOX.left, y - BOX.top, BOX.width, BOX.height),
+        );
     const h = this.farm.houseAt;
     const b = boxOf('house0');
     c.drawImage(

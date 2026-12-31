@@ -136,7 +136,7 @@ export function farmGround(c: Ctx, farm: Farm, a: Area): void {
     for (let x = x0; x < x1; x++) {
       const i = y * WIDE + x;
       const t = farm.tile[i];
-      if (t === T.grass || t === T.silo || t === T.well || t === T.hedge || t === T.house || t === T.factory) {
+      if (t === T.grass || t === T.silo || t === T.well || t === T.house || t === T.factory) {
         const k = dice(x, y, 20);
         if (t === T.grass && k < 0.05) flower(c, x + 0.3, y + 0.3, dice(x, y, 21));
         if (k > 0.72) {
@@ -184,10 +184,18 @@ export function farmGround(c: Ctx, farm: Farm, a: Area): void {
           c.arc(x + 0.2 + dice(x, y, 30 + n) * 0.6, y + 0.2 + dice(x, y, 40 + n) * 0.6, 0.05, 0, 7);
           c.fill();
         }
+        // A drain cover shows the pipe beneath.
+        if (farm.under[i]) {
+          box(c, x + 0.27, y + 0.27, 0.46, 0.46, 0.1, '#7d6a4c');
+          box(c, x + 0.31, y + 0.31, 0.38, 0.38, 0.07, flowing[i] ? '#5fd0e8' : '#aab4b5');
+          for (const d of [0.4, 0.5, 0.6]) box(c, x + d - 0.025, y + 0.31, 0.05, 0.38, 0, '#7d6a4c');
+        }
       } else if (t === T.pipe) {
         const on = flowing[i] === 1;
         const joins = (dx: number, dy: number): boolean =>
-          at(x + dx, y + dy) === T.pipe || at(x + dx, y + dy) === T.well;
+          at(x + dx, y + dy) === T.pipe ||
+          at(x + dx, y + dy) === T.well ||
+          (at(x + dx, y + dy) === T.road && farm.under[i + dx + dy * WIDE] === 1);
         for (const [colour, w, dy] of [
           ['#24342040', 0.34, 0.1],
           [on ? '#2b7391' : '#6f7a7d', 0.34, 0],

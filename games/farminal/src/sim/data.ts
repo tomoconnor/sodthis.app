@@ -13,7 +13,7 @@ export const T = {
   pipe: 5,
   silo: 6,
   house: 7,
-  hedge: 8,
+  // 8 was a hedge, which now grows on the lines between tiles.
   factory: 9,
   paddock: 10,
 } as const;
@@ -50,8 +50,12 @@ export const BUILD: Record<Build, { readonly name: string; readonly price: numbe
   road: { name: 'Road', price: 10, about: 'You can work near a road.' },
   silo: { name: 'Silo', price: 50, about: 'Holds your harvest. Must touch a road.' },
   well: { name: 'Well', price: 100, about: 'Waters 2 tiles all round, every day.' },
-  pipe: { name: 'Pipe', price: 5, about: 'Carries water from a well. Waters 2 tiles all round.' },
-  hedge: { name: 'Hedge', price: 20, about: 'Shelters crops 2 tiles all round from storms and frost.' },
+  pipe: { name: 'Pipe', price: 5, about: 'Carries water from a well to 2 tiles all round. Can go under roads.' },
+  hedge: {
+    name: 'Hedge',
+    price: 5,
+    about: 'Grows between tiles. Shelters crops up to 3 tiles away from storms and frost.',
+  },
   factory: { name: 'Factory', price: 700, about: 'Turns what you grow into something dearer. Must touch a road.' },
   paddock: { name: 'Paddock', price: 150, about: 'Room for one kind of animal. Must touch a road.' },
 };
@@ -210,8 +214,8 @@ export const HOURS = 12;
 export const WAGE = 2;
 export const REACH = 5;
 export const WATER = 2;
-/** How far a hedge shelters. */
-export const SHELTER = 2;
+/** How far a hedge shelters, on both sides. */
+export const SHELTER = 3;
 export const SILO = 30;
 export const SILO_MORE = 15;
 /** Dollars of sales for one idea. */

@@ -7,6 +7,9 @@ export type Sprite =
   | `${Crop}${0 | 1 | 2 | 3}`
   | `house${number}`
   | 'hedge'
+  | 'hedge-down'
+  | 'gate'
+  | 'gate-down'
   | 'factory'
   | Animal
   | 'well'
@@ -227,17 +230,32 @@ function hand(c: Ctx, step: number): void {
   box(c, 0.32, 0 + y, 0.36, 0.05, 0.02, '#c9452f');
 }
 
-function hedge(c: Ctx): void {
-  disc(c, 0.58, 0.84, 0.52, SHADOW, 0.17);
-  box(c, 0.02, 0.02, 0.96, 0.86, 0.26, '#2c5f3a');
-  box(c, 0.02, -0.08, 0.96, 0.74, 0.26, '#3f7f48');
-  for (const [x, y, r] of [
-    [0.24, 0.1, 0.17],
-    [0.6, 0.04, 0.2],
-    [0.82, 0.24, 0.14],
-    [0.36, 0.36, 0.15],
-  ])
-    disc(c, x, y, r, '#58a052', r * 0.8);
+/** One tile's length, growing along the top of the tile or down its left side. Thin, so it hides little. */
+function hedge(c: Ctx, down: boolean): void {
+  const [w, h] = down ? [0.26, 1.1] : [1.14, 0.2];
+  const x = down ? -0.13 : -0.07;
+  const y = down ? -0.05 : -0.1;
+  box(c, x + 0.05, y + 0.08, w + 0.04, h + 0.06, 0.1, SHADOW);
+  box(c, x, y - 0.12, w, h + 0.14, 0.1, '#24512f');
+  box(c, x, y - 0.3, w, h + 0.12, 0.1, '#3a7a42');
+  for (let i = 0; i < 4; i++) {
+    const along = (i + 0.4) / 4;
+    const [a, b] = down ? [0.03 * (i % 2 ? 1 : -1), along * h - 0.3] : [along, -0.3 + 0.03 * (i % 2 ? 1 : -1)];
+    disc(c, a, b + (down ? 0 : 0.02), 0.09, '#5aa353', 0.075);
+  }
+}
+/** Where a hedge crosses a road. */
+function gate(c: Ctx, down: boolean): void {
+  const bar = '#fff6e6';
+  if (down) {
+    box(c, -0.05, -0.26, 0.1, 0.4, 0.03, '#8a5a33');
+    box(c, -0.05, 0.62, 0.1, 0.4, 0.03, '#8a5a33');
+    box(c, -0.03, -0.12, 0.06, 0.86, 0.02, bar);
+    return;
+  }
+  for (const y of [-0.22, -0.08]) box(c, 0.02, y, 0.96, 0.06, 0.02, bar);
+  box(c, -0.05, -0.3, 0.1, 0.42, 0.03, '#8a5a33');
+  box(c, 0.95, -0.3, 0.1, 0.42, 0.03, '#8a5a33');
 }
 
 /** A gable end: a wall, its shaded side, and a pitched roof. */
@@ -478,7 +496,10 @@ function paint(c: Ctx, name: Sprite, frame: number): void {
   else if (name === 'silo-off') silo(c, true);
   else if (name === 'hand') hand(c, frame / SWAYS);
   else if (name === 'cloud') cloud(c);
-  else if (name === 'hedge') hedge(c);
+  else if (name === 'hedge') hedge(c, false);
+  else if (name === 'hedge-down') hedge(c, true);
+  else if (name === 'gate') gate(c, false);
+  else if (name === 'gate-down') gate(c, true);
   else if (name === 'factory') factory(c);
   else if (name in BEASTS) BEASTS[name as Animal](c, frame / SWAYS);
   else if (name.startsWith('house')) house(c, Number(name.slice(5)));
@@ -754,7 +775,7 @@ export const picture = (name: 'well' | 'silo' | 'hand' | 'hedge' | 'factory' | A
     : name in BEASTS
       ? draw(88, 0.05, 0.06, (c) => paint(c, name, 0))
       : name === 'hedge'
-        ? draw(76, 0.13, 0.25, hedge)
+        ? draw(76, 0.13, 0.6, (c) => hedge(c, false))
         : name === 'hand'
           ? draw(84, 0.07, 0.17, (c) => hand(c, 0))
           : draw(56, 0.36, 0.78, (c) => paint(c, name, 0));

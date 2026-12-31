@@ -85,7 +85,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     job: 'Lay 5 pipes from the well',
-    how: 'Pipes carry the water further. Tap Build, then Pipe, and drag away from the well. Each must touch the last.',
+    how: 'Pipes carry the water further. Tap Build, then Pipe, and drag away from the well. Each must touch the last. They can go under roads.',
     count: { have: 'pipes' },
     goal: 5,
     pays: 40,
@@ -116,10 +116,10 @@ export const LESSONS: readonly Lesson[] = [
     press: ['ideas'],
   },
   {
-    job: 'Plant 2 hedges',
-    how: 'Storms and frost ruin crops. A hedge shelters 2 tiles all round. Tap Build, then Hedge.',
+    job: 'Hedge a field',
+    how: 'Hedges keep off storms and frost, and take up no room. Tap Build, then Hedge, and drag a box round your crops.',
     count: { have: 'hedges' },
-    goal: 2,
+    goal: 12,
     pays: 100,
     press: ['build', 'hedge', 'confirm'],
   },

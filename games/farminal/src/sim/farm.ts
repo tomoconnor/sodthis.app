@@ -37,6 +37,7 @@ import {
   WIDE,
   YARD,
 } from './data';
+import { besideEdge, EDGES, edgesRound } from './edges';
 import { LESSONS, type Lesson } from './lessons';
 import {
   ANIMAL,
@@ -57,7 +58,10 @@ import {
 /** Everything a player does. The same seed and commands always give the same farm. */
 export type Command =
   | { do: 'till' | 'water' | 'harvest' | 'clear'; at: number }
+  /** Cuts down the hedges round a tile, and leaves what is in it. */
+  | { do: 'prune'; at: number }
   | { do: 'plant'; at: number; crop: Crop }
+  /** `at` is tiles, but for hedges it is the lines between them: see edges.ts. */
   | { do: 'build'; build: Build; at: number[] }
   | { do: 'undo' }
   | { do: 'sell'; good: Good }
@@ -112,6 +116,9 @@ export interface Snapshot {
   dry: number[];
   can: number[];
   memory: number[];
+  under: number[];
+  /** The lines that have a hedge. */
+  hedges: number[];
   day: number;
   hour: number;
   jobs: number;
@@ -161,6 +168,10 @@ export class Farm {
   readonly can = new Uint8Array(WIDE * MAX_TALL);
   /** 1 more than the crop last sown here, for farmhands to sow again. */
   readonly memory = new Uint8Array(WIDE * MAX_TALL);
+  /** 1 where a pipe runs under a road. */
+  readonly under = new Uint8Array(WIDE * MAX_TALL);
+  /** 1 for each line between tiles that has a hedge. */
+  readonly hedges = new Uint8Array(EDGES);
 
   day = 1;
   hour = 0;
@@ -197,7 +208,15 @@ export class Farm {
   version = 0;
   private readonly rng: Mulberry32;
   /** The last thing built, and any lesson it finished, for undo. */
-  private last: { at: number[]; build: Build; price: number; lesson: number; next: number; paid: number } | null = null;
+  private last: {
+    at: number[];
+    edges: number[];
+    build: Build;
+    price: number;
+    lesson: number;
+    next: number;
+    paid: number;
+  } | null = null;
   private reachMap: Uint8Array | null = null;
   private wetMap: Uint8Array | null = null;
   private pipeMap: Uint8Array | null = null;
@@ -387,7 +406,8 @@ export class Farm {
         const y = (queue[q] - x) / WIDE;
         for (const [dx, dy] of SIDES) {
           const next = this.cell(x + dx, y + dy);
-          if (!this.is(x + dx, y + dy, T.pipe) || on[next]) continue;
+          const pipe = this.is(x + dx, y + dy, T.pipe) || (this.is(x + dx, y + dy, T.road) && this.under[next] === 1);
+          if (!pipe || on[next]) continue;
           on[next] = 1;
           queue.push(next);
         }
@@ -404,12 +424,32 @@ export class Farm {
 
   /** 1 wherever a hedge keeps off storms and frost. */
   sheltered(): Uint8Array {
-    if (!this.lee) {
-      const from = new Uint8Array(this.size);
-      for (let i = 0; i < from.length; i++) if (this.tile[i] === T.hedge) from[i] = 1;
-      this.lee = spread(from, this.tall, SHELTER);
-    }
+    if (!this.lee) this.lee = this.shelterWith([]);
     return this.lee;
+  }
+  /** What would be sheltered with these lines hedged as well. */
+  shelterWith(more: readonly number[]): Uint8Array {
+    const from = new Uint8Array(this.size);
+    const mark = (id: number): void => {
+      for (const at of besideEdge(id, this.tall)) from[at] = 1;
+    };
+    for (let id = 0; id < EDGES; id++) if (this.hedges[id]) mark(id);
+    more.forEach(mark);
+    return spread(from, this.tall, SHELTER - 1);
+  }
+  /** Whether a hedge could grow here: on the farm, not there already, and not through the middle of a building. */
+  canHedge(id: number): boolean {
+    if (!Number.isInteger(id) || id < 0 || id >= EDGES || this.hedges[id]) return false;
+    const beside = besideEdge(id, this.tall);
+    if (beside.length < 2) return beside.length === 1;
+    const [a, b] = beside;
+    if (this.tile[a] === T.house && this.tile[b] === T.house) return false;
+    const place = this.placeAt(a);
+    return !place || place !== this.placeAt(b);
+  }
+  /** Hedges on the four sides of a tile. */
+  hedgesOf(at: number): number[] {
+    return edgesRound(at, at).filter((id) => this.hedges[id]);
   }
 
   priceNext(what: Upgrade): number | null {
@@ -445,16 +485,24 @@ export class Farm {
         if (!this.inside(c.at)) return 'That is not your land.';
         if (this.tile[c.at] === T.house) return 'You live there.';
         if (this.placeAt(c.at)) return 'Tap it to knock it down.';
-        return this.tile[c.at] === T.grass ? 'Nothing to clear.' : null;
+        return this.tile[c.at] === T.grass && this.hedgesOf(c.at).length === 0 ? 'Nothing to clear.' : null;
       }
+      case 'prune':
+        return this.inside(c.at) && this.hedgesOf(c.at).length > 0 ? null : 'There is no hedge.';
       case 'build': {
+        if (c.build === 'hedge') {
+          if (c.at.length === 0 || new Set(c.at).size !== c.at.length) return 'Nowhere to grow.';
+          if (!c.at.every((id) => this.canHedge(id))) return 'Something is in the way.';
+          return this.money < c.at.length * BUILD.hedge.price ? 'Not enough money.' : null;
+        }
         const big = c.build === 'factory' || c.build === 'paddock';
         if (big && this.phase < 2) return 'There is no room for that yet.';
         if (big && c.at.length !== 1) return 'One at a time.';
         const all = this.covers(c.build, c.at);
-        const free = all.filter((i) => this.canBuildOn(i));
+        const free = all.filter((i) => this.canBuildOn(i, c.build));
         if (free.length === 0 || new Set(all).size !== all.length) return 'Needs empty land.';
         if (free.length < all.length) return 'Something is in the way.';
+        if (big && this.cutsHedge(c.at[0], SPAN[c.build as 'factory' | 'paddock'])) return 'A hedge is in the way.';
         if (this.money < c.at.length * BUILD[c.build].price) return 'Not enough money.';
         return null;
       }
@@ -512,8 +560,17 @@ export class Farm {
     const n = SPAN[build];
     return at.flatMap((i) => (i % WIDE > WIDE - n || i + (n - 1) * WIDE >= this.size ? [] : block(i, n)));
   }
-  canBuildOn(at: number): boolean {
-    return this.inside(at) && (this.tile[at] === T.grass || this.tile[at] === T.soil);
+  /** Empty land will take anything. Roads and pipes will also go one over the other. */
+  canBuildOn(at: number, build?: Build): boolean {
+    if (!this.inside(at)) return false;
+    const t = this.tile[at];
+    if (build === 'pipe' && t === T.road) return this.under[at] === 0;
+    return t === T.grass || t === T.soil || (build === 'road' && t === T.pipe);
+  }
+  /** Whether a hedge runs through the middle of a square this big. */
+  private cutsHedge(at: number, n: number): boolean {
+    const tiles = new Set(block(at, n));
+    return [...tiles].some((i) => this.hedgesOf(i).some((id) => besideEdge(id, this.tall).every((b) => tiles.has(b))));
   }
   get canUndo(): boolean {
     return this.last !== null;
@@ -544,9 +601,9 @@ export class Farm {
       hands: () => this.hands.length,
       silos: () => all((i) => this.tile[i] === T.silo && this.byRoad(i)),
       wells: () => all((i) => this.tile[i] === T.well),
-      pipes: () => all((i) => this.tile[i] === T.pipe && this.flowing()[i] === 1),
+      pipes: () => all((i) => (this.tile[i] === T.pipe || this.under[i] === 1) && this.flowing()[i] === 1),
       piped: () => all((i) => this.tile[i] === T.crop && this.piped()[i] === 1),
-      hedges: () => all((i) => this.tile[i] === T.hedge),
+      hedges: () => this.hedges.reduce((n, on) => n + on, 0),
       apples: () => all((i) => this.cropAt(i) === 'apples'),
       factories: () => this.places.filter((p) => p.kind === 'factory' && this.joined(p)).length,
       making: () => this.places.filter((p) => p.makes >= 0 && this.joined(p)).length,
@@ -602,19 +659,50 @@ export class Farm {
         this.jobs++;
         break;
       case 'clear':
-        this.set(c.at, T.grass);
+        // The top thing first: a road before the pipe under it, and hedges once the tile is bare.
+        if (this.tile[c.at] === T.grass) this.prune(c.at);
+        else this.set(c.at, this.tile[c.at] === T.road && this.under[c.at] ? T.pipe : T.grass);
         this.memory[c.at] = 0;
+        this.last = null;
+        this.happened.push({ is: 'cleared', at: c.at });
+        break;
+      case 'prune':
+        this.prune(c.at);
         this.last = null;
         this.happened.push({ is: 'cleared', at: c.at });
         break;
       case 'build': {
         const price = c.at.length * BUILD[c.build].price;
-        this.last = { at: [...c.at], build: c.build, price, lesson: this.lesson, next: this.lesson, paid: 0 };
+        this.last = {
+          at: [...c.at],
+          edges: [],
+          build: c.build,
+          price,
+          lesson: this.lesson,
+          next: this.lesson,
+          paid: 0,
+        };
+        this.money -= price;
+        if (c.build === 'hedge') {
+          this.last.at = [];
+          this.last.edges = [...c.at];
+          for (const id of c.at) this.hedges[id] = 1;
+          this.lee = null;
+          this.version++;
+          this.happened.push({ is: 'built', at: c.at.flatMap((id) => besideEdge(id, this.tall)), build: c.build });
+          break;
+        }
         const all = this.covers(c.build, c.at);
         this.last.at = all;
-        this.soils = all.map((i) => [this.tile[i], this.memory[i]]);
-        this.money -= price;
-        for (const i of all) this.set(i, T[c.build]);
+        this.soils = all.map((i) => [this.tile[i], this.memory[i], this.under[i]]);
+        this.building = true;
+        for (const i of all) {
+          const t = this.tile[i];
+          const both = (c.build === 'road' && t === T.pipe) || (c.build === 'pipe' && t === T.road);
+          this.set(i, both ? T.road : T[c.build]);
+          this.under[i] = Number(both);
+        }
+        this.building = false;
         if (c.build === 'factory' || c.build === 'paddock')
           this.places.push({ kind: c.build, at: c.at[0], makes: -1, auto: false, animal: -1, count: 0 });
         this.happened.push({ is: 'built', at: [...c.at], build: c.build });
@@ -627,7 +715,10 @@ export class Farm {
         last.at.forEach((i, n) => {
           this.set(i, this.soils[n][0]);
           this.memory[i] = this.soils[n][1];
+          this.under[i] = this.soils[n][2];
         });
+        for (const id of last.edges) this.hedges[id] = 0;
+        this.lee = null;
         this.money += last.price;
         if (last.next > last.lesson && this.lesson === last.next) {
           this.lesson = last.lesson;
@@ -713,13 +804,20 @@ export class Farm {
   /** What was under the last thing built, for undo. */
   private soils: number[][] = [];
 
+  private prune(at: number): void {
+    for (const id of this.hedgesOf(at)) this.hedges[id] = 0;
+    this.lee = null;
+    this.version++;
+  }
+
+  private building = false;
   private set(at: number, t: number): void {
     this.tile[at] = t;
-    this.crop[at] = this.age[at] = this.dry[at] = this.can[at] = 0;
+    this.crop[at] = this.age[at] = this.dry[at] = this.can[at] = this.under[at] = 0;
     this.version++;
     this.reachMap = this.wetMap = this.pipeMap = this.lee = null;
     // Undo must put back exactly what was there, so any later change to the same tiles ends it.
-    if (this.last?.at.includes(at) && t !== T[this.last.build]) this.last = null;
+    if (this.last?.at.includes(at) && !this.building) this.last = null;
   }
 
   private sow(at: number, crop: Crop, hand: number): void {
@@ -1027,6 +1125,8 @@ export class Farm {
       dry: cut(this.dry),
       can: cut(this.can),
       memory: cut(this.memory),
+      under: cut(this.under),
+      hedges: [...this.hedges.keys()].filter((id) => this.hedges[id]),
       day: this.day,
       hour: this.hour,
       jobs: this.jobs,
@@ -1076,8 +1176,15 @@ export class Farm {
       ['dry', 1],
       ['can', 1],
       ['memory', CROPS.length],
+      ['under', 1],
     ] as const;
     for (const [name, max] of maps) farm[name].set(list(s[name], farm.size, (v) => whole(v, 0, max) >= 0));
+    if (farm.tile.some((t, i) => t === 8 || (farm.under[i] && t !== T.road))) throw new Error('Bad save');
+    if (!Array.isArray(s.hedges)) throw new Error('Bad save');
+    for (const id of s.hedges) {
+      if (besideEdge(whole(id, 0, EDGES - 1), farm.tall).length === 0) throw new Error('Bad save');
+      farm.hedges[id] = 1;
+    }
     farm.day = whole(s.day, 1, most);
     farm.hour = whole(s.hour, 0, HOURS);
     farm.jobs = whole(s.jobs, 0, 1000);
@@ -1144,7 +1251,9 @@ export class Farm {
   hash(): string {
     const h = new StateHash();
     const n = this.size;
-    for (const a of [this.tile, this.crop, this.age, this.dry, this.can, this.memory]) h.words(a.subarray(0, n));
+    for (const a of [this.tile, this.crop, this.age, this.dry, this.can, this.memory, this.under])
+      h.words(a.subarray(0, n));
+    h.words([...this.hedges.keys()].filter((id) => this.hedges[id]));
     h.numbers([this.tall, this.day, this.hour, this.jobs, this.money, this.ideas, this.crumbs, this.seeds, this.phase]);
     h.numbers([this.house, this.houseAt, this.lesson, this.lessonDone]);
     h.word(WEATHERS.indexOf(this.weather));

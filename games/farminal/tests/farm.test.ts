@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUILD,
+  edge,
+  edgesRound,
   CROP,
   CROPS,
   Farm,
@@ -169,8 +172,8 @@ describe('building', () => {
 
   it('refuses all of it if any part is blocked or too dear', () => {
     const farm = farmIn();
-    const road = 15 * WIDE + 15;
-    expect(farm.run({ do: 'build', build: 'pipe', at: [HERE, road] })).toBe(false);
+    const silo = 14 * WIDE + 13;
+    expect(farm.run({ do: 'build', build: 'pipe', at: [HERE, silo] })).toBe(false);
     expect(farm.run({ do: 'build', build: 'pipe', at: [HERE, HERE] })).toBe(false);
     expect(farm.run({ do: 'build', build: 'well', at: [0, 1, 2] })).toBe(false);
     expect(farm.money).toBe(START_MONEY);
@@ -183,6 +186,81 @@ describe('building', () => {
     expect(farm.room).toBe(SILO);
     farm.run({ do: 'build', build: 'road', at: [1] });
     expect(farm.room).toBe(2 * SILO);
+  });
+});
+
+describe('hedges', () => {
+  it('take up no land, share a side, and shelter both sides', () => {
+    const farm = farmIn();
+    farm.money = 1000;
+    const box = edgesRound(65, 65 + 3 * WIDE + 3);
+    expect(box.length).toBe(16);
+    expect(farm.run({ do: 'build', build: 'hedge', at: box })).toBe(true);
+    expect(farm.money).toBe(1000 - 16 * BUILD.hedge.price);
+    expect(farm.tile.slice(60, 200).every((t) => t === T.grass)).toBe(true);
+    const next = edgesRound(69, 69 + 3 * WIDE + 3).filter((id) => farm.canHedge(id));
+    expect(next.length).toBe(12);
+    const lee = farm.sheltered();
+    // Row 3 of a field in columns 5 to 8: three more tiles on each side.
+    expect([1, 2, 5, 8, 11, 12].map((x) => lee[3 * WIDE + x])).toEqual([0, 1, 1, 1, 1, 0]);
+  });
+
+  it('can be undone, or cleared from bare ground', () => {
+    const farm = farmIn();
+    const before = farm.hash();
+    farm.run({ do: 'build', build: 'hedge', at: edgesRound(65, 65) });
+    farm.run({ do: 'undo' });
+    expect(farm.hash()).toBe(before);
+    farm.run({ do: 'build', build: 'hedge', at: edgesRound(65, 65) });
+    farm.tile[65] = T.soil;
+    expect(farm.run({ do: 'prune', at: 65 })).toBe(true);
+    expect([farm.hedges.includes(1), farm.tile[65]]).toEqual([false, T.soil]);
+    farm.tile[65] = T.grass;
+    farm.run({ do: 'build', build: 'hedge', at: edgesRound(65, 65) });
+    expect(farm.run({ do: 'clear', at: 65 })).toBe(true);
+    expect(farm.hedges.includes(1)).toBe(false);
+    expect(farm.run({ do: 'clear', at: 65 })).toBe(false);
+  });
+
+  it('will not grow off the farm or through the house', () => {
+    const farm = farmIn();
+    expect(farm.canHedge(edge(0, 0, false))).toBe(true);
+    expect(farm.canHedge(edge(WIDE, 0, false))).toBe(false);
+    expect(farm.canHedge(edge(0, farm.tall + 1, false))).toBe(false);
+    const x = farm.houseAt % WIDE;
+    const y = Math.floor(farm.houseAt / WIDE);
+    expect([farm.canHedge(edge(x, y, true)), farm.canHedge(edge(x + 1, y, true))]).toEqual([true, false]);
+  });
+});
+
+describe('pipes under roads', () => {
+  const road = 15 * WIDE + 13;
+  const wet = (farm: Farm): number => farm.piped()[road + 6 - 2 * WIDE];
+  it('carry water, and leave the road working', () => {
+    const farm = farmIn();
+    farm.money = 1000;
+    farm.run({ do: 'build', build: 'well', at: [road - 1] });
+    const reach = [...farm.reach()];
+    expect(wet(farm)).toBe(0);
+    expect(farm.run({ do: 'build', build: 'pipe', at: [0, 1, 2, 3, 4].map((d) => road + d) })).toBe(true);
+    expect(wet(farm)).toBe(1);
+    expect([...farm.reach()]).toEqual(reach);
+    expect(farm.run({ do: 'build', build: 'pipe', at: [road] })).toBe(false);
+  });
+
+  it('can be laid first, and are left when the road is cleared', () => {
+    const farm = farmIn();
+    farm.run({ do: 'build', build: 'pipe', at: [100] });
+    const before = farm.hash();
+    expect(farm.run({ do: 'build', build: 'road', at: [100] })).toBe(true);
+    expect([farm.tile[100], farm.under[100]]).toEqual([T.road, 1]);
+    farm.run({ do: 'undo' });
+    expect(farm.hash()).toBe(before);
+    farm.run({ do: 'build', build: 'road', at: [100] });
+    farm.run({ do: 'clear', at: 100 });
+    expect([farm.tile[100], farm.under[100]]).toEqual([T.pipe, 0]);
+    farm.run({ do: 'clear', at: 100 });
+    expect(farm.tile[100]).toBe(T.grass);
   });
 });
 
@@ -258,8 +336,7 @@ describe('weather', () => {
   it('spares whatever a hedge shelters', () => {
     for (const weather of ['storm', 'frost'] as const) {
       const farm = planted();
-      farm.tile[HERE] = T.hedge;
-      farm.run({ do: 'clear', at: HERE + 3 });
+      expect(farm.run({ do: 'build', build: 'hedge', at: edgesRound(HERE - 3 * WIDE - 4, HERE) })).toBe(true);
       const lee = farm.sheltered();
       const safe = [...lee.keys()].filter((i) => lee[i] && farm.tile[i] === T.crop);
       expect(safe.length).toBeGreaterThan(8);

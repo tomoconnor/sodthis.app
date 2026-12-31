@@ -42,8 +42,8 @@ describe('the same seed and commands', () => {
   it('give a farm that is known. If this changes, old saves play differently: do it on purpose', () => {
     expect([log.length, first.hash()]).toMatchInlineSnapshot(`
       [
-        1264,
-        "8738dc7f",
+        1282,
+        "f116c707",
       ]
     `);
   });
@@ -64,7 +64,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 3, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 4, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),
@@ -90,7 +90,7 @@ describe('saving', () => {
   it('brings a farm from before the farmhouse along', () => {
     const now = fresh(3);
     play(now, STYLES[0], 12);
-    const { house, houseAt, lesson, lessonDone, places, orders, filled, ...old } = now.snapshot();
+    const { house, houseAt, lesson, lessonDone, places, orders, filled, under, hedges, ...old } = now.snapshot();
     const crops = <V>(list: V[]): V[] => list.slice(0, CROPS.length);
     old.stock = crops(old.stock);
     old.hold = crops(old.hold);
@@ -109,6 +109,15 @@ describe('saving', () => {
     expect(farm?.stock.length).toBe(GOODS.length);
     expect(farm?.hands.length).toBe(now.hands.length);
     expect(farm?.tile.filter((t) => t === T.road).length).toBe(now.tile.filter((t) => t === T.road).length);
+  });
+
+  it('gives back the tiles that hedges used to fill', () => {
+    const farm = fresh(1);
+    const { under, hedges, ...old } = farm.snapshot();
+    old.tile[40] = old.tile[41] = 8;
+    const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 3, settings: {}, farm: old }) }));
+    const back = saves.load();
+    expect([back?.tile[40], back?.hedges.reduce((n, on) => n + on, 0)]).toEqual([T.grass, 7]);
   });
 
   it('carries on without storage', () => {

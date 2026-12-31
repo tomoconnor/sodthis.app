@@ -462,6 +462,9 @@ export class Ui {
       }
     });
   }
+  get hedgeIcon(): string {
+    return this.builds.hedge;
+  }
   cropIcon(c: Crop): string {
     return this.goods[c];
   }

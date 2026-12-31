@@ -7,6 +7,7 @@ import {
   CROPS,
   type Command,
   type Crop,
+  edgesRound,
   Farm,
   GOOD,
   type Good,
@@ -314,9 +315,26 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[], unt
         build('pipe', [1, 2, 3, 4, 5, 6].map((d) => farm.cell((WIDE >> 1) + d, y)).filter(free));
     }
     if (style.hedges && farm.day >= 8 && farm.money > 300) {
+      // Six by six fields, the one with most crops at risk first.
       const lee = farm.sheltered();
-      const spot = near.find((i) => farm.tile[i] !== T.grass && free(i) && !lee[i]);
-      if (spot !== undefined) build('hedge', [spot]);
+      const open = (x: number, y: number): number =>
+        cells().filter((i) => {
+          const [dx, dy] = [(i % WIDE) - x, Math.floor(i / WIDE) - y];
+          return dx >= 0 && dy >= 0 && dx < 6 && dy < 6 && farm.tile[i] === T.crop && !lee[i];
+        }).length;
+      let most = 8;
+      let field: [number, number] | null = null;
+      for (let y = 0; y < farm.tall; y += 6)
+        for (let x = 0; x < WIDE; x += 6)
+          if (open(x, y) > most) {
+            most = open(x, y);
+            field = [x, y];
+          }
+      if (field) {
+        const [x, y] = field;
+        const at = edgesRound(farm.cell(x, y), farm.cell(x + 5, y + 5)).filter((id) => farm.canHedge(id));
+        if (at.length > 0) build('hedge', at);
+      }
     }
     if (style.wasteful && farm.money > 60) {
       const spot = near.find(free);
