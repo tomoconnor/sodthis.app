@@ -5,7 +5,7 @@ Monorepo for https://sodthis.app: playable versions of the games in mobile ads. 
 ## Commands
 
 ```
-npm run dev <slug>                # silt, hedge-fund, hose-job, bulldosh or site
+npm run dev <slug>                # silt, hedge-fund, hose-job, bulldosh, sting-operation or site
 npm run phone <slug>              # for a phone; often already running, so reuse it and do not stop it
 npm run check                     # lint, type check, tests, build: before every commit
 npm test -w @sodthis/<slug>       # one game
@@ -16,7 +16,7 @@ Hedge Fund's tests use every core for about two minutes. Do not run other suites
 
 ## Rules
 
-- **Sim results must not change by accident.** `packages/sim-core` feeds three games' replays and hashes, and its tests pin exact values.
+- **Sim results must not change by accident.** `packages/sim-core` feeds four games' replays and hashes, and its tests pin exact values.
 - Extract shared code only when at least two games behave the same. Silt keeps its own random numbers and hash, because its hash works differently.
 - Silt is on Vite 7 and Vitest 3; everything else is on Vite 8 and Vitest 4. Keep `vite.shared.ts` a plain object that suits both, and import it with its `.ts` extension.
 - Names: packages `@sodthis/<slug>`, titles `<Game> | Sod This`, URLs `/<slug>/`, storage `sodthis:<slug>:<key>`.

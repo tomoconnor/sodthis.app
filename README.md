@@ -4,12 +4,13 @@ Saw the ad. Installed the app. Wrong bloody game. Sod this.
 
 **[sodthis.app](https://sodthis.app)** is a free, open-source collection of playable versions of the games shown in mobile ads. They run in the browser and are made for phones. No ads, accounts, purchases, cookies or tracking.
 
-| Game                           | What you do                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------- |
-| [Silt](games/silt)             | Slide blocks under falling sand of their own colour.                        |
-| [Hedge Fund](games/hedge-fund) | Multiply your bankers, cut the hedges, stop the gnomes.                     |
-| [Hose Job](games/hose-job)     | Bounce balls to break the right door and let the water out onto the fire.   |
-| [Bulldosh](games/bulldosh)     | Push gems into a pit with a bulldozer, and spend the money on a bigger one. |
+| Game                                     | What you do                                                                 |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| [Silt](games/silt)                       | Slide blocks under falling sand of their own colour.                        |
+| [Hedge Fund](games/hedge-fund)           | Multiply your bankers, cut the hedges, stop the gnomes.                     |
+| [Hose Job](games/hose-job)               | Bounce balls to break the right door and let the water out onto the fire.   |
+| [Bulldosh](games/bulldosh)               | Push gems into a pit with a bulldozer, and spend the money on a bigger one. |
+| [Sting Operation](games/sting-operation) | Defend the last cake in a wrecked bakery from wasps.                        |
 
 ## Running
 
@@ -17,7 +18,7 @@ Needs Node 22.12 or later (22, 24 or 26).
 
 ```
 npm install
-npm run dev silt        # one game; or hedge-fund, hose-job, bulldosh, or site for the homepage
+npm run dev silt        # one game; or hedge-fund, hose-job, bulldosh, sting-operation, or site for the homepage
 npm run phone silt      # the same, reachable from a phone on your Wi-Fi: open the "Network" address
 npm run build           # everything, into dist/
 npm run preview         # serves dist/ at http://localhost:4173
@@ -64,4 +65,4 @@ The code is free software under the [GNU Affero General Public License, version 
 
 The licence does not cover the Sod This name or logo. If you publish your own version, please call it something else.
 
-Hedge Fund and Bulldosh include [three.js](https://threejs.org), under the MIT licence. The build writes its notice to `dist/THIRD-PARTY-NOTICES.txt`.
+Hedge Fund, Bulldosh and Sting Operation include [three.js](https://threejs.org), under the MIT licence. The build writes its notice to `dist/THIRD-PARTY-NOTICES.txt`.
