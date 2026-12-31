@@ -1,0 +1,23 @@
+{
+  "name": "hose-job",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "phone": "vite --host --port 5199 --strictPort",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
+    "test": "vitest run",
+    "bench": "vite build --ssr tools/bench.ts --outDir node_modules/.tools --emptyOutDir false --logLevel error && node node_modules/.tools/bench.js",
+    "build": "npm run typecheck && vite build",
+    "check": "npm run typecheck && npm test && vite build",
+    "solve": "vite build --ssr tools/solve.ts --outDir node_modules/.tools --emptyOutDir false --logLevel error && node node_modules/.tools/solve.js",
+    "levels": "vite build --ssr tools/levels.ts --outDir node_modules/.tools --emptyOutDir false --logLevel error && node node_modules/.tools/levels.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^4.1.12"
+  }
+}
