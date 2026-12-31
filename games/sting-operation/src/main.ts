@@ -477,7 +477,9 @@ function start(root: HTMLElement): void {
     else if (!paused) pause();
   });
   const resize = (): void => {
-    view.resize(ui.bar.offsetTop + ui.bar.offsetHeight, ui.dock.offsetHeight);
+    // The power meter hangs below the bar, and must not hide a nest.
+    const meter = sim.level.power > 0 ? 36 : 0;
+    view.resize(ui.bar.offsetTop + ui.bar.offsetHeight + meter, ui.dock.offsetHeight);
     drawUntil = performance.now() + SETTLE_MS;
   };
   new ResizeObserver(resize).observe(root);

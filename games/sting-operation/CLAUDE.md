@@ -1,19 +1,22 @@
 # Sting Operation
 
-Mobile-first tower defence: wasps try to carry off a cake from a wrecked bakery. TypeScript (strict), Vite, Vitest. Three.js is the only runtime dependency. Part of the Sod This collection. PLAN.md has the rules, the guesses, the upgrades proposed and the order of work.
+Mobile-first tower defence: wasps try to carry off a cake from a wrecked bakery. TypeScript (strict), Vite, Vitest. Three.js is the only runtime dependency. Part of the Sod This collection. PLAN.md has the rules, the guesses, what was added to the brief, and the balance results.
 
 ## Status
 
-Stage 3: one level with workers, scouts, icing gun, newspaper, jam jar and candle. **Waiting for the owner to play it before anything else is added.** Upgrades, the other nine items, power, steam and the other levels are not built. The homepage entry, pictures and README are stage 5; the entry exists already because the repo's tests and the loading screen need it.
+Complete: 12 levels, 13 items with upgrades, five wasps, power and fuse, story, ending, bots, sound and saving. The owner played an early version of level 2 and approved it. **They have not yet played the other levels.** Still to ask: is the climb in difficulty fair, are the jar, candle, microwave and zapper worth buying, and has the sound stopped again?
 
 ## Commands
 
 ```
 npm run phone      # dev server for a phone on the same Wi-Fi, port 5214; add ?debug to the URL for window.sting
 npm run check      # type check, tests and build
-npm run balance    # five bots play the level with eight seeds
+npm run balance    # every bot plays every level; add -- <level ids> or --seeds=3
+npm run without    # can the levels be won with one item off sale?
+npm run worth      # slices gained by one of an item, against its price in crumbs
+npm run tastes     # what the adaptive bot should prefer
 npm run bench      # tick time; target is under 4 ms at p99
-npm run record     # records a new winning game: only after changing the rules or a level on purpose
+npm run record     # records a new winning game for every level: only after changing the rules or a level on purpose
 ```
 
 ## Rules for the code
@@ -24,10 +27,11 @@ npm run record     # records a new winning game: only after changing the rules o
 - New mutable state must go into `hash`.
 - Slices change only through `take`, `kill`, `arrive` and `returnSlice`, so that they always add up to 8.
 - **Wasps must never get stuck.** They only aim for a cell that `Room.direct` allows from where they are. A test starts one in every corner of every cell. Anything that pushes wasps must keep that true.
-- `tests/ends.test.ts` plays whole games, because a stuck wasp means a wave that never ends. It has happened twice: against a wall corner, and just short of the cake.
-- **Every place wasps must cross needs at least two gun spots in reach, right up to the walls.** They learn to use any gap. A test checks the first level.
+- `tests/campaign.ts` plays whole games of every level, because a stuck wasp means a wave that never ends. It has happened twice: against a wall corner, and just short of the cake.
+- **Every place wasps must cross needs at least two gun spots in reach, right up to the walls.** They learn to use any gap. A test checks every level: if it fails, add spots, do not lower the limit.
 - Costs are whole numbers and capped, so danger never closes a route.
 - `Sim.forecast` must not change the sim or use its random numbers.
+- Balance a level with its `pay`, `nerves` and waves. Changing an item changes every level, and every recorded win.
 - Tools and tests use the real sim. Do not reimplement rules there.
 
 ## Other

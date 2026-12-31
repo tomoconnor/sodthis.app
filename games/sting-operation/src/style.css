@@ -339,6 +339,12 @@ a:focus-visible {
   font-size: 12px;
   font-weight: 500;
 }
+/* With five or more, enough of the fifth shows to say that there is more. */
+.item:nth-last-child(n + 5),
+.item:nth-last-child(n + 5) ~ .item {
+  flex: 0 0 calc((100% - 32px) / 4.4);
+  min-width: 0;
+}
 .shop .done {
   height: 78px;
   align-content: center;
@@ -427,7 +433,6 @@ a:focus-visible {
 .hint.off {
   opacity: 0;
 }
-/* Enough of the next button shows to say that there is more. */
 .cover {
   position: absolute;
   inset: 0;
@@ -497,7 +502,7 @@ a:focus-visible {
   }
   .item {
     min-width: 70px;
-    font-size: 11.5px;
+    font-size: 10.8px;
   }
   .aim b::after {
     content: none;

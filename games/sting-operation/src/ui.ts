@@ -200,7 +200,7 @@ export class Ui {
     const b = element('button', 'item', parent);
     const { name, price } = ITEMS[item];
     b.innerHTML = ICONS[item];
-    element('span', '', b, name);
+    element('span', '', b, name.replace(' launcher', ''));
     element('b', '', b, String(price));
     b.setAttribute('aria-label', `${name}, ${price} crumbs`);
     let from: { x: number; y: number } | null = null;
