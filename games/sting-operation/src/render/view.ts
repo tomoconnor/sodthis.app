@@ -3,12 +3,14 @@ import {
   type Forecast,
   type Happening,
   ITEMS,
+  isGun,
   type ItemKind,
   type Placed,
   type Point,
   Shots,
   type Sim,
   SLICES,
+  statsOf,
   TALL,
 } from '../sim';
 import { Bits } from './bits';
@@ -19,6 +21,9 @@ import { roomModel } from './room';
 const SKY = 0x3b2f3a;
 const PITCH = 1.1; // radians below the horizon
 const MOST_WASPS = 320;
+
+const DRY = new THREE.Color(0xffffff);
+const WET = new THREE.Color(0x7fb8ff);
 
 /** What the player is thinking of doing, for drawing. */
 export interface Plan {
@@ -38,6 +43,12 @@ export interface Look {
   readonly smell: boolean;
   readonly still: boolean;
 }
+
+/** The colour and size of what each thing throws. */
+const SHOT: Partial<Record<ItemKind, readonly [number, number]>> = {
+  icing: [0xffb3c6, 1],
+  shotgun: [0xffffff, 0.7],
+};
 
 const shine = (color: number, opacity: number): THREE.MeshBasicMaterial =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
@@ -68,7 +79,7 @@ export class View {
   private readonly pads: THREE.InstancedMesh;
   private readonly prisoners: THREE.InstancedMesh;
   private readonly ring: THREE.Mesh;
-  private readonly models = new Map<number, { it: Placed; model: Model; kick: number }>();
+  private readonly models = new Map<number, { it: Placed; tier: number; model: Model; kick: number }>();
   private readonly ghosts = new Map<ItemKind, Model>();
   /** Where each wasp was a step ago, its heading, and when it was last hit. */
   private readonly was = new Map<number, { x: number; y: number; up: number; turn: number; hit: number }>();
@@ -112,11 +123,7 @@ export class View {
       }),
       MOST_WASPS,
     );
-    this.shots = many(
-      new THREE.SphereGeometry(0.17, 8, 6),
-      new THREE.MeshLambertMaterial({ color: 0xffb3c6 }),
-      Shots.MOST,
-    );
+    this.shots = many(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshLambertMaterial(), Shots.MOST);
     this.slices = many(sliceGeometry(), painted(), SLICES, true);
     this.halo = many(new THREE.RingGeometry(0.75, 0.95, 24).rotateX(-Math.PI / 2), shine(0xffffff, 0.9), SLICES);
     this.openings = many(this.halo.geometry, this.halo.material as THREE.Material, 8);
@@ -267,7 +274,9 @@ export class View {
         4.5,
       );
     else if (h.is === 'rescued') this.bits.fire(h.x, 1.4, h.y, 0xffffff, still ? 0 : 10, 3.5);
-    else if (h.is === 'placed') this.bits.fire(h.x, this.top(h), h.y, 0xfff6e6, still ? 0 : 10, 3);
+    else if (h.is === 'spray') this.bits.fire(h.x, 1.6, h.y, 0x9fdcff, still ? 5 : 22, 1.6 + h.reach * 2);
+    else if (h.is === 'placed' || h.is === 'upgraded')
+      this.bits.fire(h.x, this.top(h), h.y, 0xfff6e6, still ? 0 : 10, 3);
   }
 
   /** `alpha` is how far between the last two sim steps to draw. */
@@ -317,9 +326,10 @@ export class View {
       q.setFromEuler(e);
       const s = 1.18 * (1 + p.hit * 2.5);
       m.compose(at.set(x, p.up + bob, y), q, size.set(s, s, s));
+      this.bodies[w.kind].setColorAt(n[w.kind], w.wet > 0 ? WET : DRY);
       this.bodies[w.kind].setMatrixAt(n[w.kind]++, m);
       if (!this.simple) {
-        const flap = still ? 0.8 : 0.45 + 0.55 * Math.abs(Math.sin(clock * 60 + w.id));
+        const flap = still ? 0.8 : 0.45 + 0.55 * Math.abs(Math.sin(clock * (w.wet > 0 ? 25 : 60) + w.id));
         m.compose(at.set(x, p.up + bob + 0.24, y), q, size.set(s * flap, s, s));
         this.wings.setMatrixAt(wings, m);
       }
@@ -333,8 +343,9 @@ export class View {
   private readonly carried = new Map<number, THREE.Vector3>();
 
   private drawShots(alpha: number): void {
-    const { shots } = this.sim;
+    const { shots, placed } = this.sim;
     const m = new THREE.Matrix4();
+    const colour = new THREE.Color();
     for (let i = 0; i < shots.count; i++) {
       const back = 1 - alpha;
       // Comes out of the nozzle and rises to where wasps fly.
@@ -345,7 +356,10 @@ export class View {
         from + (1.55 - from) * Math.max(0, flown),
         shots.y[i] - shots.vy[i] * back,
       );
+      const [tint, size] = SHOT[placed.get(shots.from[i])?.kind ?? 'icing'] ?? SHOT.icing!;
+      m.scale(new THREE.Vector3(size, size, size));
       this.shots.setMatrixAt(i, m);
+      this.shots.setColorAt(i, colour.setHex(tint));
     }
     show(this.shots, shots.count);
   }
@@ -393,8 +407,12 @@ export class View {
     for (const [spot, it] of sim.placed) {
       const at = sim.level.spots[spot];
       let had = models.get(spot);
+      if (had && had.tier !== it.tier) {
+        this.scene.remove(had.model.root);
+        had = undefined;
+      }
       if (!had) {
-        had = { it, model: itemModel(it.kind), kick: 1 };
+        had = { it, tier: it.tier, model: itemModel(it.kind, it.tier), kick: 1 };
         models.set(spot, had);
         this.scene.add(had.model.root);
       }
@@ -402,10 +420,10 @@ export class View {
       had.kick = Math.max(0, had.kick - dt * 7);
       model.root.position.set(at.x, this.top(at), at.y);
       model.turn.rotation.y = Math.atan2(it.hx, it.hy);
-      if (it.kind === 'icing') model.arm.position.z = it.reload > 12 ? -0.16 : 0;
+      if (isGun(it.kind)) model.arm.position.z = it.reload > statsOf(it).reload - 6 ? -0.18 : 0;
       if (it.kind === 'newspaper') {
         // Up, then down hard, then slowly back.
-        const aim = it.windup > 5 ? -1.7 : it.windup > 0 || it.reload > 58 ? 0.35 : -0.9;
+        const aim = it.windup > 5 ? -1.7 : it.windup > 0 || it.reload > statsOf(it).reload - 20 ? 0.35 : -0.9;
         model.arm.rotation.x += (aim - model.arm.rotation.x) * (1 - Math.exp(-dt * (aim > 0 ? 45 : 14)));
       }
       if (it.kind === 'candle') model.arm.scale.y = look.still ? 1 : 1 + 0.16 * Math.sin(clock * 11 + spot);
@@ -482,10 +500,11 @@ export class View {
     this.ring.visible = kind !== undefined && spot !== null;
     if (kind && spot !== null) {
       const at = level.spots[spot];
-      const { range } = ITEMS[kind];
+      const it = look.plan ? undefined : sim.placed.get(spot);
+      const { range } = it ? statsOf(it) : ITEMS[kind];
       this.ring.position.set(at.x, this.top(at) + 0.12, at.y);
       this.ring.scale.set(range, 1, range);
-      const seen = sim.view(kind, spot);
+      const seen = sim.view(range, spot);
       for (let c = 0; c < room.cells; c++) {
         if (!seen[c]) continue;
         this.reach.setMatrixAt(n++, m.makeTranslation(room.x(c), up(c) + 0.02, room.y(c)));
@@ -548,4 +567,5 @@ function show(mesh: THREE.InstancedMesh, n: number): void {
   mesh.instanceMatrix.clearUpdateRanges();
   mesh.instanceMatrix.addUpdateRange(0, n * 16);
   mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 }

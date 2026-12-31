@@ -1,5 +1,5 @@
 import { loadLevel } from '../src/content/loader';
-import { type Command, type Happening, type ItemKind, type Level, Sim } from '../src/sim';
+import { type Command, type Happening, type ItemKind, ITEMS, type Level, Sim } from '../src/sim';
 
 /** A small walled room with a wall across it and two equal doorways, the cake below and one nest above. */
 export const RAW = {
@@ -30,7 +30,7 @@ export const RAW = {
     [9, 7],
     [5, 7],
   ],
-  items: ['icing', 'newspaper', 'jar', 'candle'],
+  items: Object.keys(ITEMS),
   crumbs: 1000,
   bonus: 10,
   waves: [[{ wasp: 'worker', nest: 0, count: 5, after: 1, every: 30 }]],

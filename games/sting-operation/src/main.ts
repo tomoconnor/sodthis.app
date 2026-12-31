@@ -4,7 +4,7 @@ import { vibrate } from './audio/vibrate';
 import { LEVEL } from './content';
 import { type Look, type Plan, View } from './render/view';
 import { Saves } from './save';
-import { type Command, DT, type Forecast, type Happening, type ItemKind, ITEMS, JAR, Sim, SLICES } from './sim';
+import { type Command, DT, type Forecast, type Happening, type ItemKind, ITEMS, Sim, SLICES, statsOf } from './sim';
 import { MEET, type Option, Panel, type Topic, Ui } from './ui';
 
 const app = document.querySelector<HTMLElement>('#app');
@@ -139,6 +139,9 @@ function start(root: HTMLElement): void {
     aim: (aim) => {
       if (selected !== null) queue.push({ do: 'aim', spot: selected, aim });
     },
+    upgrade: (to) => {
+      if (selected !== null) queue.push({ do: 'upgrade', spot: selected, to });
+    },
     move: () => {
       const it = selected === null ? undefined : sim.placed.get(selected);
       if (!it) return;
@@ -188,7 +191,7 @@ function start(root: HTMLElement): void {
       return;
     }
     const it = at === null ? undefined : sim.placed.get(at);
-    if (it && it.held >= JAR.holds) {
+    if (it && it.held > 0 && it.held >= statsOf(it).holds) {
       queue.push({ do: 'empty', spot: at! });
       return;
     }

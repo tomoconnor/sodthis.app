@@ -8,7 +8,7 @@ export const WORKTOP = 1;
 export const TALL = 2;
 export const WALL = 3;
 
-export type ItemKind = 'icing' | 'newspaper' | 'jar' | 'candle';
+export type ItemKind = 'icing' | 'newspaper' | 'jar' | 'candle' | 'shotgun' | 'spray';
 export type WaspKind = 'worker' | 'scout';
 export type Aim = 'nearest' | 'strongest' | 'carrier';
 
@@ -51,6 +51,8 @@ export type Command =
   | { readonly do: 'place'; readonly item: ItemKind; readonly spot: number }
   | { readonly do: 'move'; readonly from: number; readonly spot: number }
   | { readonly do: 'sell'; readonly spot: number }
+  /** The basic upgrade is 1; the finals are 2 and 3. */
+  | { readonly do: 'upgrade'; readonly spot: number; readonly to: 1 | 2 | 3 }
   | { readonly do: 'aim'; readonly spot: number; readonly aim: Aim }
   | { readonly do: 'empty'; readonly spot: number }
   | { readonly do: 'rescue'; readonly slice: number }
@@ -60,7 +62,9 @@ export type Phase = 'build' | 'wave' | 'won' | 'lost';
 
 /** Things worth seeing or hearing. The sim never reads them back. */
 export type Happening =
-  | { readonly is: 'shot' | 'swing' | 'hit' | 'placed' | 'emptied'; readonly x: number; readonly y: number }
+  | { readonly is: 'swing' | 'hit' | 'placed' | 'emptied' | 'upgraded'; readonly x: number; readonly y: number }
+  | { readonly is: 'shot'; readonly item: ItemKind; readonly x: number; readonly y: number }
+  | { readonly is: 'spray'; readonly x: number; readonly y: number; readonly from: number; readonly reach: number }
   | {
       readonly is: 'death';
       readonly x: number;

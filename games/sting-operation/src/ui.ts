@@ -1,5 +1,5 @@
 import { siteLinks } from '@sodthis/links';
-import { type Aim, type ItemKind, ITEMS, isGun, type Sim, SLICES, type WaspKind } from './sim';
+import { type Aim, type ItemKind, ITEMS, isGun, type Placed, type Sim, SLICES, statsOf, type WaspKind } from './sim';
 
 export const element = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -28,18 +28,23 @@ const ICONS: Readonly<Record<ItemKind, string>> = {
   candle: svg(
     '<path fill="#8fbf6a" d="M10 25h28l-3 18H13z"/><path fill="#f4f0b8" d="M10 22h28v5H10z"/><path fill="#ffb03a" d="M24 4c6 7 6 14 0 16-6-2-6-9 0-16z"/>',
   ),
-};
-const ABOUT: Readonly<Record<ItemKind, string>> = {
-  icing: 'Quick and accurate, but weak. Its kills frighten the swarm most.',
-  newspaper: 'Slow and short. Hits hard, and hits everything close together.',
-  jar: 'Wasps with a sweet tooth fly in. Holds 4, then tap it to empty.',
-  candle: 'Does no harm, but wasps would rather go round it.',
+  shotgun: svg(
+    '<path fill="#8a5a3c" d="M3 27l13-6 3 6-12 9z"/><path fill="#c9d3d8" d="M15 17h28v5H15zM15 23h28v5H15z"/><g fill="#fff"><circle cx="45" cy="12" r="2"/><circle cx="46" cy="33" r="2"/></g>',
+  ),
+  spray: svg(
+    '<path fill="#5aa9e0" d="M13 22h18l3 6v16H10V28z"/><path fill="#fff" d="M17 14h10v8H17zM15 8h18v7H15zM33 9h6v4h-6z"/><g fill="#bfeaff"><circle cx="44" cy="7" r="2"/><circle cx="45" cy="15" r="2"/></g>',
+  ),
 };
 const AIMS: readonly (readonly [Aim, string])[] = [
   ['nearest', 'Nearest'],
   ['strongest', 'Strongest'],
   ['carrier', 'Has cake'],
 ];
+/** What to say about things that never kill. */
+const QUIET: Partial<Record<ItemKind, string>> = {
+  candle: 'Wasps go round it.',
+  spray: 'Slows what it wets.',
+};
 const PLURAL: Readonly<Record<WaspKind, readonly [string, string]>> = {
   worker: ['worker', 'workers'],
   scout: ['scout', 'scouts'],
@@ -73,6 +78,7 @@ export interface Actions {
   readonly speed: () => void;
   readonly toggle: (which: 'danger' | 'smell') => void;
   readonly aim: (aim: Aim) => void;
+  readonly upgrade: (to: 1 | 2 | 3) => void;
   readonly move: () => void;
   readonly sell: () => void;
   readonly empty: () => void;
@@ -95,6 +101,8 @@ export class Ui {
   private readonly crumbs: HTMLElement;
   private readonly wave: HTMLElement;
   private readonly strip: HTMLElement;
+  private readonly shelf: HTMLElement;
+  private readonly steps: HTMLElement;
   private readonly shop = new Map<ItemKind, HTMLButtonElement>();
   private readonly hint: HTMLElement;
   private hintUntil = 0;
@@ -118,8 +126,9 @@ export class Ui {
     this.hint.setAttribute('role', 'status');
     this.dock = element('footer', 'dock', root);
     this.strip = element('div', 'strip', this.dock);
-    const shop = element('div', 'shop', this.dock);
-    for (const item of items) this.shop.set(item, this.shopButton(shop, item));
+    this.shelf = element('div', 'shop', this.dock);
+    for (const item of items) this.shop.set(item, this.shopButton(this.shelf, item));
+    this.steps = element('div', 'shop', this.dock);
   }
 
   private shopButton(parent: HTMLElement, item: ItemKind): HTMLButtonElement {
@@ -139,7 +148,8 @@ export class Ui {
     });
     b.addEventListener('pointermove', (e) => {
       if (!from) return;
-      if (!dragging && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 14) {
+      // Sideways scrolls the shop, so only lifting something out of it counts.
+      if (!dragging && from.y - e.clientY > 14) {
         dragging = true;
         this.act.dragStart(item);
       }
@@ -184,6 +194,7 @@ export class Ui {
       it?.aim,
       it?.held,
       it?.kills,
+      it?.tier,
     ]);
     if (key === this.drawn) return;
     this.drawn = key;
@@ -218,13 +229,37 @@ export class Ui {
     element('span', '', box, text);
   }
 
+  /** What it can become, in place of the shop. */
+  private upgrades(sim: Sim, spot: number, it: Placed): void {
+    const { steps } = ITEMS[it.kind];
+    if (it.tier >= 2) {
+      const { name, text } = steps[it.tier - 1];
+      const box = element('div', 'words done', this.steps);
+      element('b', '', box, name);
+      element('span', '', box, `${text} Fully upgraded.`);
+      return;
+    }
+    for (const to of it.tier === 0 ? ([1] as const) : ([2, 3] as const)) {
+      const { name, text, price } = steps[to - 1];
+      const b = element('button', 'step', this.steps);
+      element('strong', '', b, name);
+      element('span', '', b, text);
+      element('b', '', b, String(price));
+      b.setAttribute('aria-disabled', String(!sim.allows({ do: 'upgrade', spot, to })));
+      b.addEventListener('click', () => this.act.upgrade(to));
+    }
+  }
+
   private fill(sim: Sim, topic: Topic, fast: boolean, looks: { danger: boolean; smell: boolean }): void {
     const { act } = this;
     this.strip.textContent = '';
+    this.steps.textContent = '';
+    this.steps.hidden = topic.on !== 'placed';
+    this.shelf.hidden = topic.on === 'placed';
     if (topic.on === 'choose') {
       this.words(
         topic.moving ? 'Move it where?' : ITEMS[topic.item].name,
-        topic.moving ? 'Tap a white square.' : `${ABOUT[topic.item]} Tap a white square.`,
+        topic.moving ? 'Tap a white square.' : `${ITEMS[topic.item].about} Tap a white square.`,
       );
       this.button('Cancel', act.cancel);
       return;
@@ -256,14 +291,15 @@ export class Ui {
       } else
         this.words(
           ITEMS[it.kind].name,
-          it.kind === 'candle' ? 'Wasps go round it.' : `${did}${it.kind === 'jar' ? `, ${it.held} of 4 inside` : ''}`,
+          QUIET[it.kind] ?? `${did}${it.kind === 'jar' ? `, ${it.held} of ${statsOf(it).holds} inside` : ''}`,
         );
       if (it.held > 0) this.button('Empty', act.empty, 'main');
       if (building) {
         this.button('Move', act.move);
-        this.button(`Sell ${ITEMS[it.kind].price}`, act.sell);
+        this.button(`Sell ${it.spent}`, act.sell);
       }
       this.button('Done', act.cancel);
+      this.upgrades(sim, topic.spot, it);
       return;
     }
     for (const which of ['danger', 'smell'] as const) {

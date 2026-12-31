@@ -1,5 +1,5 @@
 /** Players without hands. They show whether a level can be won and lost, not whether it is fun. */
-import { type Command, type ItemKind, ITEMS, type Level, Sim } from '../src/sim';
+import { type Command, type ItemKind, ITEMS, type Level, Sim, statsOf } from '../src/sim';
 
 export type Recording = [tick: number, command: Command][];
 
@@ -46,7 +46,8 @@ export function play(level: Level, bot: Bot, seed?: number): Result {
       else if (sim.tick - seen.get(key)! >= REACT && give(c)) seen.delete(key);
     };
     sim.slices.forEach((s, i) => later(`slice ${i}`, s.is === 'dropped', { do: 'rescue', slice: i }));
-    for (const [spot, it] of sim.placed) later(`jar ${spot}`, it.held >= 4, { do: 'empty', spot });
+    for (const [spot, it] of sim.placed)
+      later(`jar ${spot}`, it.held > 0 && it.held >= statsOf(it).holds, { do: 'empty', spot });
     if (now.length === 0) bot(sim, give);
     sim.step(now);
     for (const h of sim.happened) {
@@ -107,7 +108,7 @@ export const idle: Bot = (_sim, give) => void give({ do: 'wave' });
 /** How many cells of the likely routes a thing on a spot would cover. Both ways count: carriers have to get home. */
 function cover(sim: Sim, kind: ItemKind, spot: number): number {
   const { ways, home } = sim.forecast();
-  const seen = sim.view(kind, spot);
+  const seen = sim.view(ITEMS[kind].range, spot);
   const { room } = sim;
   const at = sim.level.spots[spot];
   let n = 0;

@@ -95,7 +95,17 @@ export class Sounds {
   happen(h: Happening): void {
     switch (h.is) {
       case 'shot':
-        if (this.ready('shot', 0.05)) this.tone('triangle', 620 + Math.random() * 90, 210, 0.07, 0.1);
+        if (!this.ready(h.item, 0.05)) break;
+        if (h.item === 'shotgun') {
+          this.puff(700, 0.2, 0.5);
+          this.tone('square', 150, 45, 0.12, 0.12);
+        } else this.tone('triangle', 620 + Math.random() * 90, 210, 0.07, 0.1);
+        break;
+      case 'spray':
+        if (this.ready('spray', 0.1)) this.puff(5200, 0.18, 0.2);
+        break;
+      case 'upgraded':
+        [523, 659, 988].forEach((f, i) => this.tone('triangle', f, f, 0.16, 0.2, i * 0.06));
         break;
       case 'swing':
         if (this.ready('swing', 0.08)) this.puff(900, 0.12, 0.12);

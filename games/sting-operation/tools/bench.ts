@@ -51,8 +51,7 @@ for (let t = 0; t < 6000; t++) {
       0.15,
       0.1,
       40,
-      0.01,
-      0,
+      { damage: 0.01, push: 0, bounce: 0, over: 1, from: 0 },
     );
   for (const s of sim.slices) if (s.is === 'stolen') Object.assign(s, { is: 'cake', ...level.cake });
   const at = performance.now();

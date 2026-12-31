@@ -62,7 +62,7 @@ describe('finding a way', () => {
     expect(smell[0]).toBe(0);
     room.smell(false, [], smell);
     expect(Math.max(...smell)).toBe(0);
-    room.smell(false, [{ is: 'jar', at: { x: 3, y: 8 } }], smell);
+    room.smell(false, [{ is: 'jar', at: { x: 3, y: 8 }, range: 2.6, strength: 0 }], smell);
     expect(smell[room.cell(3, 8)]).toBeGreaterThan(0.5);
   });
 });

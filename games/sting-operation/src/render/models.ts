@@ -11,6 +11,8 @@ const PINK = 0xf08aa4;
 const JAM = 0xd8344f;
 const YELLOW = 0xffc94d;
 const STEEL = 0xc9d3d8;
+const WOOD = 0x8a5a3c;
+const BLUE = 0x5aa9e0;
 
 type Mat = THREE.MeshLambertMaterial;
 const mats = new Map<number, Mat>();
@@ -133,7 +135,7 @@ export interface Model {
   readonly arm: THREE.Group;
 }
 
-export function itemModel(kind: ItemKind): Model {
+export function itemModel(kind: ItemKind, tier = 0): Model {
   const root = new THREE.Group();
   const turn = new THREE.Group();
   const arm = new THREE.Group();
@@ -174,6 +176,30 @@ export function itemModel(kind: ItemKind): Model {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.06, 6, 14).rotateX(Math.PI / 2), mat(0xeefaff));
     rim.position.y = 1.08;
     root.add(glass, rim);
+  } else if (kind === 'shotgun') {
+    root.add(merged([tube(0.62, 0.72, 0.2, 0, 0.1, 0, 0x6b5566), tube(0.16, 0.2, 0.5, 0, 0.4, 0, STEEL)]));
+    arm.position.y = 0.72;
+    arm.add(
+      merged([
+        along(tube(0.12, 0.12, 1.1, -0.14, 0, 0.45, STEEL)),
+        along(tube(0.12, 0.12, 1.1, 0.14, 0, 0.45, STEEL)),
+        box(0.5, 0.26, 0.5, 0, -0.05, -0.2, WOOD),
+        box(0.26, 0.34, 0.6, 0, -0.14, -0.62, WOOD),
+        tube(0.17, 0.17, 0.34, 0, 0.28, -0.12, 0xffffff),
+        tube(0.12, 0.17, 0.1, 0, 0.5, -0.12, STEEL),
+      ]),
+    );
+  } else if (kind === 'spray') {
+    arm.position.y = 0;
+    arm.add(
+      merged([
+        tube(0.36, 0.44, 0.7, 0, 0.35, 0, BLUE),
+        tube(0.16, 0.34, 0.2, 0, 0.8, 0, BLUE),
+        box(0.26, 0.2, 0.62, 0, 1.0, 0.1, 0xffffff),
+        box(0.1, 0.3, 0.1, 0, 0.78, 0.3, JAM),
+        box(0.14, 0.12, 0.14, 0, 1.02, 0.46, JAM),
+      ]),
+    );
   } else {
     root.add(
       merged([
@@ -189,6 +215,9 @@ export function itemModel(kind: ItemKind): Model {
     flame.position.y = 0.92;
     arm.add(flame);
   }
+  // One gold stud for the basic upgrade, two or three for the finals, which also stand a bit bigger.
+  for (let i = 0; i < tier; i++) root.add(ball(0.13, (i - (tier - 1) / 2) * 0.34, 0.16, 0.8, YELLOW));
+  if (tier >= 2) root.scale.setScalar(1.14);
   root.traverse((o) => {
     if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent) o.castShadow = true;
   });

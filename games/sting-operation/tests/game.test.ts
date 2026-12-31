@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL } from '../src/content';
-import { ICING, ITEMS, JAR, SLICES, Shots, Sim, WASPS } from '../src/sim';
+import { ITEMS, SLICES, Shots, Sim, WASPS } from '../src/sim';
 import { cluster, play } from '../tools/bots';
 import { level, place, quiet, RAW, until } from './helpers';
 
@@ -132,7 +132,7 @@ describe('defences', () => {
     expect(w.health).toBe(WASPS.worker.health);
     const flight = until(sim, () => w.health < WASPS.worker.health).length;
     expect(flight).toBeGreaterThanOrEqual(1);
-    expect(w.health).toBe(WASPS.worker.health - ICING.damage);
+    expect(w.health).toBe(WASPS.worker.health - ITEMS.icing.damage);
   });
 
   it('cannot see over anything taller than they stand', () => {
@@ -142,7 +142,7 @@ describe('defences', () => {
       const m = [...map];
       m[7] = m[8] = row;
       const sim = new Sim(level({ map: m, spots: [spot] }));
-      return sim.view('icing', 0)[sim.room.cell(5, 7)];
+      return sim.view(ITEMS.icing.range, 0)[sim.room.cell(5, 7)];
     };
     expect(from('#...w.......#', [1, 7])).toBe(0);
     expect(from('#.ww.ww.....#', [2, 7])).toBe(1);
@@ -189,10 +189,10 @@ describe('defences', () => {
     const sim = quiet();
     sim.step([place('jar', 4)]);
     const add = () => Object.assign(sim.addWasp('worker', { x: 4.5, y: 7.5 }), { sweet: true });
-    for (let i = 0; i < JAR.holds; i++) add();
+    for (let i = 0; i < ITEMS.jar.holds; i++) add();
     const before = sim.crumbs;
-    until(sim, () => sim.placed.get(4)!.held === JAR.holds);
-    expect(sim.crumbs).toBe(before + JAR.holds * WASPS.worker.pay);
+    until(sim, () => sim.placed.get(4)!.held === ITEMS.jar.holds);
+    expect(sim.crumbs).toBe(before + ITEMS.jar.holds * WASPS.worker.pay);
     const spare = add();
     until(sim, () => spare.slice >= 0);
     sim.step([{ do: 'empty', spot: 4 }]);
@@ -248,10 +248,11 @@ describe('shopping', () => {
 });
 
 describe('shots', () => {
+  const shell = { damage: 1, push: 0, bounce: 0, over: 0, from: 0 };
   it('come from a fixed pool that survives being full', () => {
     const shots = new Shots();
-    for (let i = 0; i < Shots.MOST; i++) expect(shots.fire(i, 0, 0, 0, 10, 1, 0)).toBe(true);
-    expect(shots.fire(0, 0, 0, 0, 10, 1, 0)).toBe(false);
+    for (let i = 0; i < Shots.MOST; i++) expect(shots.fire(i, 0, 0, 0, 10, shell)).toBe(true);
+    expect(shots.fire(0, 0, 0, 0, 10, shell)).toBe(false);
     shots.remove(0);
     expect(shots.x[0]).toBe(Shots.MOST - 1);
     expect(shots.count).toBe(Shots.MOST - 1);
@@ -289,7 +290,7 @@ it('has no place in the first level that only one gun spot can reach', () => {
     // Wasps can hug the wall, so ask about the far edge of the cell.
     const edge = x < 2 ? 1.1 : x > LEVEL.w - 2 ? LEVEL.w - 1.1 : x;
     const spots = LEVEL.spots.filter(
-      (s, i) => sim.view('icing', i)[c] && Math.hypot(edge - s.x, y - s.y) <= ITEMS.icing.range,
+      (s, i) => sim.view(ITEMS.icing.range, i)[c] && Math.hypot(edge - s.x, y - s.y) <= ITEMS.icing.range,
     );
     // From the lower nest to the cake. They all have to cross this.
     if (spots.length < 2 && y > 5 && y < 16) lonely.push(`${x},${y}`);

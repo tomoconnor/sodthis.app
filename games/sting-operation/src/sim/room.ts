@@ -1,4 +1,4 @@
-import { CANDLE, ITEMS, JAR } from './data';
+import { JAR } from './data';
 import { type Level, type Point, TALL, WALL } from './types';
 
 /** Too far, or a wall. */
@@ -16,6 +16,9 @@ const DY = [0, 0, 1, -1, 1, -1, 1, -1];
 export interface Influence {
   readonly at: Point;
   readonly is: 'jar' | 'candle';
+  readonly range: number;
+  /** How much dearer a candle makes the cells beside it. */
+  readonly strength: number;
 }
 
 /** The grid that wasps find their way over. */
@@ -55,7 +58,7 @@ export class Room {
       let s = cake ? Math.max(0, 1 - far(x - level.cake.x, y - level.cake.y) / SMELL_REACH) : 0;
       for (const t of things) {
         if (t.is !== 'jar') continue;
-        const jam = JAR.smell * Math.max(0, 1 - far(x - t.at.x, y - t.at.y) / (ITEMS.jar.range + 1));
+        const jam = JAR.smell * Math.max(0, 1 - far(x - t.at.x, y - t.at.y) / (t.range + 1));
         if (jam > s) s = jam;
       }
       out[c] = level.height[c] === WALL ? 0 : s;
@@ -73,7 +76,7 @@ export class Room {
       let fear = danger[c];
       for (const t of things) {
         if (t.is !== 'candle') continue;
-        fear += CANDLE.strength * Math.max(0, 1 - far(this.x(c) - t.at.x, this.y(c) - t.at.y) / ITEMS.candle.range);
+        fear += t.strength * Math.max(0, 1 - far(this.x(c) - t.at.x, this.y(c) - t.at.y) / t.range);
       }
       const base = height[c] === TALL ? 130 : 100;
       out[c] = Math.round(base * (1 + Math.min(MOST_FEAR, fear)) * (1 - SMELL_DISCOUNT * smell[c]));
