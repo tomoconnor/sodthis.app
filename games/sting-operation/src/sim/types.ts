@@ -8,9 +8,35 @@ export const WORKTOP = 1;
 export const TALL = 2;
 export const WALL = 3;
 
-export type ItemKind = 'icing' | 'newspaper' | 'jar' | 'candle' | 'shotgun' | 'spray';
-export type WaspKind = 'worker' | 'scout';
+export type ItemKind =
+  | 'icing'
+  | 'newspaper'
+  | 'jar'
+  | 'candle'
+  | 'shotgun'
+  | 'spray'
+  | 'fan'
+  | 'spud'
+  | 'toaster'
+  | 'kettle'
+  | 'microwave'
+  | 'zapper'
+  | 'pin';
+export type WaspKind = 'worker' | 'scout' | 'drunk' | 'hornet' | 'queen';
 export type Aim = 'nearest' | 'strongest' | 'carrier';
+
+/** Eight ways to face, a quarter turn every two, starting upwards and going clockwise. */
+const D = Math.sqrt(0.5);
+export const WAYS: readonly Point[] = [
+  { x: 0, y: -1 },
+  { x: D, y: -D },
+  { x: 1, y: 0 },
+  { x: D, y: D },
+  { x: 0, y: 1 },
+  { x: -D, y: D },
+  { x: -1, y: 0 },
+  { x: -D, y: -D },
+];
 
 export interface Point {
   readonly x: number;
@@ -42,6 +68,8 @@ export interface Level {
   readonly crumbs: number;
   /** Paid for surviving each wave. */
   readonly bonus: number;
+  /** How much electricity the bakery can stand, or 0 if there is no limit. */
+  readonly power: number;
   readonly waves: readonly (readonly Group[])[];
   readonly seed: number;
 }
@@ -54,6 +82,10 @@ export type Command =
   /** The basic upgrade is 1; the finals are 2 and 3. */
   | { readonly do: 'upgrade'; readonly spot: number; readonly to: 1 | 2 | 3 }
   | { readonly do: 'aim'; readonly spot: number; readonly aim: Aim }
+  /** Points a fan or microwave in one of WAYS. */
+  | { readonly do: 'turn'; readonly spot: number; readonly way: number }
+  | { readonly do: 'switch'; readonly spot: number }
+  | { readonly do: 'fuse' }
   | { readonly do: 'empty'; readonly spot: number }
   | { readonly do: 'rescue'; readonly slice: number }
   | { readonly do: 'wave' };
@@ -75,4 +107,10 @@ export type Happening =
     }
   | { readonly is: 'grabbed' | 'dropped' | 'stolen' | 'rescued'; readonly x: number; readonly y: number }
   | { readonly is: 'told'; readonly x: number; readonly y: number; readonly places: number }
+  /** A pop is a death by microwave. A burst is something landing. */
+  | { readonly is: 'ping' | 'whistle' | 'boil' | 'pop'; readonly x: number; readonly y: number }
+  | { readonly is: 'burst'; readonly x: number; readonly y: number; readonly reach: number }
+  | { readonly is: 'zap'; readonly x: number; readonly y: number; readonly from: number }
+  /** `strain` is the warning before the power goes. */
+  | { readonly is: 'strain' | 'tripped' | 'fused' | 'powered' }
   | { readonly is: 'cleared' | 'won' | 'lost' };

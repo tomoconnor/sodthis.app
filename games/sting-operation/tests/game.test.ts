@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL } from '../src/content';
-import { ITEMS, SLICES, Shots, Sim, WASPS } from '../src/sim';
+import { ITEMS, PLAIN, SLICES, Shots, Sim, WASPS } from '../src/sim';
 import { cluster, play } from '../tools/bots';
 import { level, place, quiet, RAW, until } from './helpers';
 
@@ -248,11 +248,10 @@ describe('shopping', () => {
 });
 
 describe('shots', () => {
-  const shell = { damage: 1, push: 0, bounce: 0, over: 0, from: 0 };
   it('come from a fixed pool that survives being full', () => {
     const shots = new Shots();
-    for (let i = 0; i < Shots.MOST; i++) expect(shots.fire(i, 0, 0, 0, 10, shell)).toBe(true);
-    expect(shots.fire(0, 0, 0, 0, 10, shell)).toBe(false);
+    for (let i = 0; i < Shots.MOST; i++) expect(shots.fire(i, 0, 0, 0, 10, PLAIN)).toBe(true);
+    expect(shots.fire(0, 0, 0, 0, 10, PLAIN)).toBe(false);
     shots.remove(0);
     expect(shots.x[0]).toBe(Shots.MOST - 1);
     expect(shots.count).toBe(Shots.MOST - 1);

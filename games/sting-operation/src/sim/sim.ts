@@ -1,9 +1,10 @@
 import { StateHash } from '@sodthis/sim-core';
-import { isGun, ITEMS, JAR, LADEN, type Stats, SWEET_TOOTH, WASPS, WET } from './data';
+import { FUSE, isElectric, isGun, isPointed, ITEMS, JAR, LADEN, type Stats, SWEET_TOOTH, WASPS, WET } from './data';
 import { statsOf, work } from './defences';
 import { Rng } from './rng';
 import { far, type Influence, Room } from './room';
-import { Shots } from './shots';
+import { LOB, PLAIN, ROLL, Shots } from './shots';
+import { STEAM_TICKS, Steam } from './steam';
 import {
   type Aim,
   type Command,
@@ -15,13 +16,30 @@ import {
   type Point,
   SLICES,
   type WaspKind,
+  WALL,
+  WAYS,
 } from './types';
 
 /** in: looking for food. grab: helping itself. out: carrying a slice. leave: going home without. look: a scout nosing about. */
 type Doing = 'in' | 'grab' | 'out' | 'leave' | 'look';
 const DOINGS: readonly Doing[] = ['in', 'grab', 'out', 'leave', 'look'];
 const AIMS: readonly Aim[] = ['nearest', 'strongest', 'carrier'];
-const KINDS: readonly ItemKind[] = ['icing', 'newspaper', 'jar', 'candle', 'shotgun', 'spray'];
+const WASP_KINDS: readonly WaspKind[] = ['worker', 'scout', 'drunk', 'hornet', 'queen'];
+const KINDS: readonly ItemKind[] = [
+  'icing',
+  'newspaper',
+  'jar',
+  'candle',
+  'shotgun',
+  'spray',
+  'fan',
+  'spud',
+  'toaster',
+  'kettle',
+  'microwave',
+  'zapper',
+  'pin',
+];
 
 export interface Wasp {
   readonly id: number;
@@ -44,6 +62,19 @@ export interface Wasp {
   sweet: boolean;
   /** Ticks until it dries. Wet wasps are slow. */
   wet: number;
+  /** How cooked it is. It pops when this reaches its health. */
+  heat: number;
+  /** Which way it is staggering, if it is drunk or lost in steam. */
+  sway: Point;
+  /** Ticks left of flying the other way in fright. */
+  flee: number;
+  /** How long wind, steam and fright have been keeping it from its business. */
+  held: number;
+  /** Ticks for which none of them work, and how often that has happened. This is why nothing can trap a wasp. */
+  brace: number;
+  braced: number;
+  /** The last rolling pin that hit it. */
+  rolled: number;
   /** Ticks spent chasing jam. */
   chase: number;
   /** Spots a scout has noticed. */
@@ -67,8 +98,22 @@ export interface Placed {
   kills: number;
   /** 0 new, 1 with the basic upgrade, 2 or 3 as one of its finals. */
   tier: 0 | 1 | 2 | 3;
+  /** Whether it is switched on, and whether it is using power now. */
+  on: boolean;
+  busy: boolean;
+  /** Which of WAYS it was pointed. */
+  way: number;
   /** Every crumb spent on it, which is what it sells for. */
   spent: number;
+}
+
+/** A patch still burning. */
+export interface Ember {
+  readonly x: number;
+  readonly y: number;
+  readonly reach: number;
+  readonly from: number;
+  left: number;
 }
 
 export interface Slice {
@@ -109,6 +154,17 @@ const BOUNCE_REACH = 2.6;
 const MOST_SHOVE = 14;
 /** How far an incense burner calms, compared with how far it is avoided. */
 const CALM_REACH = 1.3;
+/** Lost for this long at most, then determined for at least as long as BRACE_TICKS, and longer each time. */
+const HELD_TICKS = 300;
+const BRACE_TICKS = 360;
+/** Steam this thick loses a wasp, and hurts this much a tick. */
+const LOST_IN = 0.3;
+const SCALD = 0.012;
+const SWAY_TICKS = 24;
+const CHIP_DAMAGE = 5;
+const EMBER_DAMAGE = 0.045;
+/** How close dropped slices must be to count as one lot, to a queen. */
+const LOT = 2.5;
 
 /** The whole game. Give it commands and step it; the same seed and commands always give the same result. */
 export class Sim {
@@ -117,6 +173,8 @@ export class Sim {
   readonly placed = new Map<number, Placed>();
   readonly slices: Slice[];
   readonly shots = new Shots();
+  readonly embers: Ember[] = [];
+  readonly steam: Steam;
   readonly danger: Float64Array;
   readonly smell: Float64Array;
   /** What happened in the last step. */
@@ -127,16 +185,28 @@ export class Sim {
   wave = 0;
   crumbs: number;
   killed = 0;
+  /** Power in use now, how long it has been too much, whether that tripped the breaker, and ticks until it is back. */
+  used = 0;
+  strain = 0;
+  tripped = false;
+  waking = 0;
   private readonly rng: Rng;
   private readonly cost: Int32Array;
   private readonly food: Int32Array;
   private readonly home: Int32Array;
+  /** The same for wasps that fear little, and the way to the biggest lot of cake, for a queen. */
+  private readonly boldCost: Int32Array;
+  private readonly boldFood: Int32Array;
+  private readonly boldHome: Int32Array;
+  private readonly lot: Int32Array;
+  private hasBold: boolean;
+  private hasQueen: boolean;
   private readonly views = new Map<string, Uint8Array>();
   private readonly spawned: number[] = [];
   private since = 0;
   private nextId = 0;
-  /** Which part of the map needs working out again: 0 nothing, 1 costs and the way to food, 2 the way home. */
-  private stale = 1;
+  /** The next of PLANS to work out, or 0 when it is all up to date. */
+  private stale = 0;
   /** Something changed while that was going on. */
   private changed = false;
   private lastPlan = -REPLAN_TICKS;
@@ -159,6 +229,14 @@ export class Sim {
     this.food = new Int32Array(n);
     this.home = new Int32Array(n);
     this.head = new Int32Array(n);
+    this.steam = new Steam(this.room);
+    this.boldCost = new Int32Array(n);
+    this.boldFood = new Int32Array(n);
+    this.boldHome = new Int32Array(n);
+    this.lot = new Int32Array(n);
+    const coming = level.waves.flat().map((g) => g.wasp);
+    this.hasBold = coming.some((k) => WASPS[k].bold);
+    this.hasQueen = coming.includes('queen');
     this.replanNow();
   }
 
@@ -197,7 +275,14 @@ export class Sim {
       }
       case 'aim':
         return playing && isGun(placed.get(c.spot)?.kind);
+      case 'turn':
+        return playing && isPointed(placed.get(c.spot)?.kind) && c.way in WAYS;
+      case 'switch':
+        return playing && isElectric(placed.get(c.spot)?.kind);
+      case 'fuse':
+        return this.tripped && this.waking === 0;
       case 'empty':
+        if (placed.get(c.spot)?.kind !== 'jar') return false;
         return playing && (placed.get(c.spot)?.held ?? 0) > 0;
       case 'rescue':
         return this.slices[c.slice]?.is === 'dropped';
@@ -220,6 +305,9 @@ export class Sim {
           reload: 0,
           target: -1,
           windup: 0,
+          on: true,
+          busy: false,
+          way: 0,
           held: 0,
           kills: 0,
           tier: 0,
@@ -251,6 +339,18 @@ export class Sim {
         placed.get(c.spot)!.aim = c.aim;
         placed.get(c.spot)!.target = -1;
         break;
+      case 'turn':
+        placed.get(c.spot)!.way = c.way;
+        break;
+      case 'switch': {
+        const it = placed.get(c.spot)!;
+        it.on = !it.on;
+        break;
+      }
+      case 'fuse':
+        this.waking = FUSE.reset;
+        this.happened.push({ is: 'fused' });
+        break;
       case 'empty':
         placed.get(c.spot)!.held = 0;
         this.happened.push({ is: 'emptied', ...level.spots[c.spot] });
@@ -277,11 +377,17 @@ export class Sim {
     if (this.phase !== 'wave') return;
     this.spawn();
     this.index();
+    this.drawPower();
     for (const w of this.wasps) this.fly(w);
     this.index();
     for (const [spot, it] of this.placed) work(this, spot, it);
     this.moveShots();
+    this.burn();
     this.bury();
+    if (this.steam.any && this.tick % STEAM_TICKS === 0) {
+      this.steam.spread();
+      if (this.tick % 60 === 0 || !this.steam.any) this.changed = true;
+    }
     if (this.tick % FADE_TICKS === 0) {
       for (let c = 0; c < this.danger.length; c++) this.danger[c] = this.danger[c] < 0.01 ? 0 : this.danger[c] * FADE;
       this.soothe();
@@ -312,10 +418,16 @@ export class Sim {
     if (waiting || this.wasps.length > 0) return;
     for (const s of this.slices) if (s.is === 'dropped') this.returnSlice(s);
     this.shots.count = 0;
+    this.embers.length = 0;
+    this.steam.clear();
+    this.used = this.strain = this.waking = 0;
+    this.tripped = false;
     for (const it of this.placed.values()) {
       it.windup = 0;
       it.reload = 0;
       it.target = -1;
+      it.busy = false;
+      if (it.kind === 'kettle') it.held = 0;
     }
     this.crumbs += this.level.bonus;
     for (let c = 0; c < this.danger.length; c++) this.danger[c] *= FADE_BETWEEN;
@@ -329,8 +441,13 @@ export class Sim {
   private influences(but?: { from?: number; spot: number; item: ItemKind }): Influence[] {
     const list: Influence[] = [];
     const add = (kind: ItemKind, spot: number, stats: Stats, held: number): void => {
-      if (kind !== 'candle' && (kind !== 'jar' || held >= stats.holds)) return;
-      list.push({ is: kind, at: this.level.spots[spot], range: stats.range, strength: stats.strength });
+      const { range, strength, spread } = stats;
+      const at = this.level.spots[spot];
+      if (kind === 'candle' || (kind === 'jar' && held < stats.holds)) list.push({ is: kind, at, range, strength });
+      const it = this.placed.get(but?.from ?? spot);
+      // A sweeping fan blows everywhere now and then, which is not worth steering by.
+      if (kind === 'fan' && stats.sweep === 0 && (!it || this.live(it)))
+        list.push({ is: kind, at, range, strength, spread, way: WAYS[it?.way ?? 0] });
     };
     for (const [spot, it] of this.placed) if (spot !== but?.from) add(it.kind, spot, statsOf(it), it.held);
     const moved = but?.from === undefined ? undefined : this.placed.get(but.from);
@@ -347,24 +464,46 @@ export class Sim {
     return goals;
   }
 
-  private planFood(): void {
-    const things = this.influences();
-    this.room.smell(this.count('cake') > 0, things, this.smell);
-    this.room.costs(this.danger, this.smell, things, this.cost);
-    this.room.flow(this.cost, this.goals(), this.food);
+  /** Works out one part of the map. */
+  private readonly plans: readonly (() => void)[] = [
+    () => {
+      const things = this.influences();
+      this.room.smell(this.count('cake') > 0, things, this.smell, this.steam.any ? this.steam.thick : undefined);
+      this.room.costs(this.danger, this.smell, things, this.cost);
+      this.room.flow(this.cost, this.goals(), this.food);
+    },
+    () => this.room.flow(this.cost, this.nests(), this.home),
+    () => {
+      this.room.costs(this.danger, this.smell, [], this.boldCost, true);
+      this.room.flow(this.boldCost, this.goals(), this.boldFood);
+    },
+    () => this.room.flow(this.boldCost, this.nests(), this.boldHome),
+    () => this.room.flow(this.boldCost, [this.biggestLot()], this.lot),
+  ];
+
+  private get planCount(): number {
+    return this.hasQueen ? 5 : this.hasBold ? 4 : 2;
   }
 
-  private planHome(): void {
-    this.room.flow(
-      this.cost,
-      this.level.nests.map((n) => this.room.cell(n.x, n.y)),
-      this.home,
-    );
+  private nests(): number[] {
+    return this.level.nests.map((n) => this.room.cell(n.x, n.y));
+  }
+
+  /** The cake, or the dropped slices that lie together, whichever is more. */
+  private biggestLot(): number {
+    const { cake } = this.level;
+    let best = this.room.cell(cake.x, cake.y);
+    let most = this.count('cake');
+    for (const s of this.slices) {
+      if (s.is !== 'dropped') continue;
+      const n = this.slices.filter((o) => o.is === 'dropped' && far(o.x - s.x, o.y - s.y) < LOT).length;
+      if (n > most) [best, most] = [this.room.cell(s.x, s.y), n];
+    }
+    return best;
   }
 
   private replanNow(): void {
-    this.planFood();
-    this.planHome();
+    for (let i = 0; i < this.planCount; i++) this.plans[i]();
     this.stale = 0;
     this.changed = false;
     this.lastPlan = this.tick;
@@ -372,14 +511,14 @@ export class Sim {
 
   /** At most one flow a tick, and no new round until REPLAN_TICKS have passed. */
   private plan(): void {
-    if (this.stale === 2) {
-      this.planHome();
-      this.stale = 0;
+    if (this.stale > 0) {
+      this.plans[this.stale]();
+      this.stale = (this.stale + 1) % this.planCount;
     } else if (this.changed && this.tick - this.lastPlan >= REPLAN_TICKS) {
       this.changed = false;
       this.lastPlan = this.tick;
-      this.planFood();
-      this.stale = 2;
+      this.plans[0]();
+      this.stale = 1;
     }
   }
 
@@ -407,10 +546,10 @@ export class Sim {
   }
 
   /** The cells something can reach from a spot. */
-  view(range: number, spot: number): Uint8Array {
-    const key = `${range} ${spot}`;
+  view(range: number, spot: number, lobbed = false): Uint8Array {
+    const key = `${range} ${spot} ${lobbed}`;
     let v = this.views.get(key);
-    if (!v) this.views.set(key, (v = this.room.view(this.level.spots[spot], range)));
+    if (!v) this.views.set(key, (v = this.room.view(this.level.spots[spot], range, lobbed ? WALL : undefined)));
     return v;
   }
 
@@ -419,7 +558,7 @@ export class Sim {
     this.changed = true;
   }
 
-  private scare(at: Point, amount: number, reach: number): void {
+  scare(at: Point, amount: number, reach: number): void {
     if (amount === 0) return;
     const { room, danger } = this;
     for (let c = 0; c < danger.length; c++) {
@@ -456,12 +595,25 @@ export class Sim {
       at: 0,
       wait: 0,
       lane: { x: (this.rng.next() - 0.5) * 0.7, y: (this.rng.next() - 0.5) * 0.7 },
-      sweet: kind === 'worker' && this.rng.next() < SWEET_TOOTH,
+      sweet: kind === 'drunk' || (kind === 'worker' && this.rng.next() < SWEET_TOOTH),
       wet: 0,
+      heat: 0,
+      sway: { x: 0, y: 0 },
+      flee: 0,
+      held: 0,
+      brace: 0,
+      braced: 0,
+      rolled: 0,
       chase: 0,
       seen: new Set(),
     };
     this.wasps.push(w);
+    if ((WASPS[kind].bold && !this.hasBold) || (kind === 'queen' && !this.hasQueen)) {
+      // Only tests bring in wasps that the level did not promise.
+      this.hasBold = true;
+      this.hasQueen ||= kind === 'queen';
+      this.replanNow();
+    }
     this.route(w);
     return w;
   }
@@ -478,11 +630,18 @@ export class Sim {
   }
 
   private flowFor(w: Wasp): Int32Array {
-    return w.doing === 'out' || w.doing === 'leave' ? this.home : this.food;
+    const going = w.doing === 'out' || w.doing === 'leave';
+    if (!WASPS[w.kind].bold) return going ? this.home : this.food;
+    if (going) return this.boldHome;
+    return w.kind === 'queen' ? this.lot : this.boldFood;
+  }
+
+  private costFor(w: Wasp): Int32Array {
+    return WASPS[w.kind].bold ? this.boldCost : this.cost;
   }
 
   private route(w: Wasp): void {
-    w.path = this.room.path(this.cost, this.flowFor(w), this.room.cell(w.x, w.y), () => this.rng.next());
+    w.path = this.room.path(this.costFor(w), this.flowFor(w), this.room.cell(w.x, w.y), () => this.rng.next());
     w.at = 0;
   }
 
@@ -490,7 +649,7 @@ export class Sim {
   private rethink(w: Wasp): void {
     const c = this.room.cell(w.x, w.y);
     const now = this.flowFor(w)[c];
-    const rest = this.room.price(this.cost, w.path, w.at);
+    const rest = this.room.price(this.costFor(w), w.path, w.at);
     const end = w.path[w.path.length - 1];
     if (this.flowFor(w)[end] !== 0 || now < rest * WORTH_CHANGING) this.route(w);
   }
@@ -499,6 +658,8 @@ export class Sim {
     const { cake } = this.level;
     if (w.health <= 0) return;
     if (w.wet > 0) w.wet--;
+    if (w.heat > 0) w.heat = Math.max(0, w.heat - 0.01);
+    if (this.distract(w)) return;
     if (w.doing === 'grab') {
       this.drift(w, 0, 0, 0);
       if (--w.wait > 0) return;
@@ -557,12 +718,68 @@ export class Sim {
         return;
       }
       // Got there, and there is nothing to eat.
-      if (this.food[goal] !== 0 || this.count('cake') + this.count('dropped') > 0) this.route(w);
+      if (this.flowFor(w)[goal] !== 0 || this.count('cake') + this.count('dropped') > 0) this.route(w);
       else if (++w.wait > HUNGRY_TICKS) this.become(w, 'leave');
       this.drift(w, 0, 0, 0);
       return;
     }
     this.drift(w, dx / (d || 1), dy / (d || 1), this.pace(w));
+  }
+
+  /**
+   * Wind, steam and fright. Returns true if it is not in charge of where it goes this tick. After a while of that it
+   * braces, and nothing can distract it until it has got somewhere: longer each time, so it always gets there.
+   */
+  private distract(w: Wasp): boolean {
+    if ((this.tick + w.id) % SWAY_TICKS === 0 && (w.kind === 'drunk' || (this.steam.any && w.flee === 0)))
+      w.sway = { x: this.rng.next() * 2 - 1, y: this.rng.next() * 2 - 1 };
+    const thick = this.steam.any ? this.steam.thick[this.room.cell(w.x, w.y)] : 0;
+    if (thick > LOST_IN) {
+      // Steam scalds, but quietly: no danger is learnt from it.
+      w.health -= SCALD;
+      if (w.health <= 0) {
+        this.kill(w, undefined, false);
+        return true;
+      }
+    }
+    if (w.brace > 0) {
+      w.brace--;
+      w.flee = 0;
+      return false;
+    }
+    const lost = thick > LOST_IN && !WASPS[w.kind].bold && w.doing !== 'grab';
+    if (w.flee > 0) w.flee--;
+    if (lost || w.flee > 0) {
+      this.tire(w);
+      this.drift(w, w.sway.x, w.sway.y, this.pace(w) * (w.flee > 0 ? 1.4 : 1));
+      return true;
+    }
+    if (w.held > 0 && this.tick % 2 === 0) w.held--;
+    return false;
+  }
+
+  private tire(w: Wasp): void {
+    if (++w.held < HELD_TICKS) return;
+    w.held = 0;
+    w.flee = 0;
+    w.brace = BRACE_TICKS * ++w.braced;
+  }
+
+  /** Wind on a wasp for one tick. */
+  gust(w: Wasp, vx: number, vy: number, share: number): void {
+    if (w.brace > 0) return;
+    this.tire(w);
+    this.shove(w, vx * share, vy * share);
+  }
+
+  /** Frightens a wasp into flying a way for a moment. */
+  startle(w: Wasp, x: number, y: number, push: number): void {
+    const { weight, bold } = WASPS[w.kind];
+    if (w.health <= 0 || w.brace > 0) return;
+    this.shove(w, x * push, y * push);
+    if (bold) return;
+    w.flee = Math.round(70 / weight);
+    w.sway = { x, y };
   }
 
   /** How fast it can fly at the moment. */
@@ -572,8 +789,10 @@ export class Sim {
 
   /** Eases towards a velocity, and never into a wall. */
   private drift(w: Wasp, dx: number, dy: number, speed: number): void {
-    w.vx += (dx * speed - w.vx) * 0.12;
-    w.vy += (dy * speed - w.vy) * 0.12;
+    // Drunks are carried off sideways, but on the whole they get where they are going.
+    const reel = w.kind === 'drunk' && w.doing !== 'grab' ? WASPS.drunk.speed : 0;
+    w.vx += (dx * speed + w.sway.x * reel - w.vx) * 0.12;
+    w.vy += (dy * speed + w.sway.y * reel - w.vy) * 0.12;
     const { room } = this;
     const x = w.x + w.vx * DT;
     const y = w.y + w.vy * DT;
@@ -673,7 +892,9 @@ export class Sim {
   }
 
   private arrive(w: Wasp): void {
-    w.health = 0;
+    // A queen comes back for more.
+    const again = w.kind === 'queen' && w.slice >= 0 && this.count('cake') + this.count('dropped') > 0;
+    if (!again) w.health = 0;
     if (w.slice >= 0) {
       this.slices[w.slice].is = 'stolen';
       this.slices[w.slice].x = w.x;
@@ -681,6 +902,7 @@ export class Sim {
       w.slice = -1;
       this.happened.push({ is: 'stolen', x: w.x, y: w.y });
     }
+    if (again) this.become(w, 'in');
     let places = 0;
     for (const spot of w.seen) {
       const it = this.placed.get(spot);
@@ -694,7 +916,8 @@ export class Sim {
 
   hurt(w: Wasp, damage: number, by: Placed | undefined): void {
     if (w.health <= 0) return;
-    w.health -= damage;
+    const { hide } = WASPS[w.kind];
+    w.health -= Math.max(damage - hide, damage / 5);
     this.happened.push({ is: 'hit', x: w.x, y: w.y });
     if (w.health <= 0) this.kill(w, by, false);
   }
@@ -706,17 +929,61 @@ export class Sim {
     const { pay } = WASPS[w.kind];
     this.crumbs += pay;
     this.happened.push({ is: 'death', x: w.x, y: w.y, wasp: w.kind, pay, trapped });
-    if (w.slice >= 0) {
-      const s = this.slices[w.slice];
-      s.is = 'dropped';
-      s.x = w.x;
-      s.y = w.y;
-      w.slice = -1;
-      this.changed = true;
-      this.happened.push({ is: 'dropped', x: w.x, y: w.y });
-    }
+    this.letGo(w);
     // A shot can land after its gun was sold.
     this.scare(w, by ? statsOf(by).fear : 0, FEAR_REACH);
+  }
+
+  private letGo(w: Wasp): void {
+    if (w.slice < 0) return;
+    const s = this.slices[w.slice];
+    s.is = 'dropped';
+    s.x = w.x;
+    s.y = w.y;
+    w.slice = -1;
+    this.changed = true;
+    this.happened.push({ is: 'dropped', x: w.x, y: w.y });
+  }
+
+  // Power.
+
+  /** Whether something electric can work now. */
+  live(it: Placed): boolean {
+    return it.on && !this.tripped;
+  }
+
+  /** The way something was last pointed. */
+  facing(it: Placed): Point {
+    return WAYS[it.way];
+  }
+
+  /** The most that everything switched on could use at once. */
+  get demand(): number {
+    let sum = 0;
+    for (const it of this.placed.values()) if (it.on) sum += statsOf(it).watts;
+    return sum;
+  }
+
+  private drawPower(): void {
+    if (this.waking > 0 && --this.waking === 0) {
+      this.tripped = false;
+      this.changed = true;
+      this.happened.push({ is: 'powered' });
+    }
+    this.used = 0;
+    if (this.tripped) return;
+    for (const it of this.placed.values()) if (it.busy) this.used += statsOf(it).watts;
+    if (this.level.power === 0 || this.used <= this.level.power) {
+      if (this.strain > 0) this.strain--;
+      return;
+    }
+    if (this.strain++ === 0) this.happened.push({ is: 'strain' });
+    if (this.strain < FUSE.warn) return;
+    this.strain = 0;
+    this.tripped = true;
+    this.used = 0;
+    this.changed = true;
+    this.happened.push({ is: 'tripped' });
   }
 
   private bury(): void {
@@ -737,7 +1004,7 @@ export class Sim {
   /** What it should go for, sticking with its last choice for a few ticks. */
   target(spot: number, it: Placed): Wasp | undefined {
     const { range } = statsOf(it);
-    const seen = this.view(range, spot);
+    const seen = this.view(range, spot, it.kind === 'toaster');
     const at = this.level.spots[spot];
     const ok = (w: Wasp): boolean =>
       w.health > 0 && seen[this.room.cell(w.x, w.y)] === 1 && far(w.x - at.x, w.y - at.y) <= range;
@@ -770,13 +1037,62 @@ export class Sim {
       const y = (shots.y[i] += shots.vy[i]);
       const c = room.cell(x, y);
       let done = --shots.life[i] <= 0 || c < 0;
-      if (!done) {
+      if (shots.how[i] === LOB) {
+        if (done) this.land(i, x, y);
+      } else if (shots.how[i] === ROLL) {
+        this.flatten(i, x, y);
+        done ||= level.height[c] > shots.over[i];
+        if (done && shots.back[i] > 0) {
+          // Back the way it came, flattening afresh.
+          shots.back[i] = 0;
+          shots.vx[i] = -shots.vx[i];
+          shots.vy[i] = -shots.vy[i];
+          shots.life[i] = shots.full[i] - Math.max(0, shots.life[i]);
+          shots.serial[i] = ++shots.fired;
+          done = false;
+        }
+      } else if (!done) {
         const w = this.nearest(x, y, HIT, shots.hit[i]);
         if (w) done = this.strike(i, w);
         else done = level.height[c] > shots.over[i];
       }
       if (done) shots.remove(i);
     }
+  }
+
+  private land(i: number, x: number, y: number): void {
+    const { shots } = this;
+    const reach = shots.splash[i];
+    this.happened.push({ is: 'burst', x, y, reach });
+    const by = this.placed.get(shots.from[i]);
+    for (const w of this.wasps) if (far(w.x - x, w.y - y) < reach) this.hurt(w, shots.damage[i], by);
+    if (shots.burns[i] > 0) this.embers.push({ x, y, reach: reach * 0.8, from: shots.from[i], left: shots.burns[i] });
+  }
+
+  private flatten(i: number, x: number, y: number): void {
+    const { shots } = this;
+    const by = this.placed.get(shots.from[i]);
+    for (const w of this.wasps) {
+      if (w.health <= 0 || w.rolled === shots.serial[i] || far(w.x - x, w.y - y) > shots.splash[i]) continue;
+      w.rolled = shots.serial[i];
+      this.hurt(w, shots.damage[i], by);
+    }
+  }
+
+  private burn(): void {
+    const { embers } = this;
+    let n = 0;
+    for (const e of embers) {
+      const by = this.placed.get(e.from);
+      // Hide is no help against something that keeps on burning.
+      for (const w of this.wasps) {
+        if (w.health <= 0 || far(w.x - e.x, w.y - e.y) > e.reach) continue;
+        w.health -= EMBER_DAMAGE;
+        if (w.health <= 0) this.kill(w, by, false);
+      }
+      if (--e.left > 0) embers[n++] = e;
+    }
+    embers.length = n;
   }
 
   /** The closest living wasp to a place, if one is near enough, leaving one out. */
@@ -808,6 +1124,18 @@ export class Sim {
     this.shove(w, (shots.vx[i] / v) * shots.push[i], (shots.vy[i] / v) * shots.push[i]);
     this.hurt(w, shots.damage[i], this.placed.get(shots.from[i]));
     shots.hit[i] = w.id;
+    if (shots.loose[i] > 0 && w.health > 0 && w.slice >= 0) {
+      this.letGo(w);
+      this.become(w, 'in');
+    }
+    for (let k = 0; k < shots.chips[i]; k++) {
+      const side = ((k * 2) / (shots.chips[i] - 1) - 1) * 0.6;
+      const dx = shots.vx[i] - shots.vy[i] * side;
+      const dy = shots.vy[i] + shots.vx[i] * side;
+      const [from, over] = [shots.from[i], shots.over[i]];
+      if (shots.fire(shots.x[i], shots.y[i], dx, dy, 16, { ...PLAIN, damage: CHIP_DAMAGE, from, over }))
+        shots.hit[shots.count - 1] = w.id;
+    }
     if (shots.bounce[i]-- <= 0) return true;
     const to = this.nearest(shots.x[i], shots.y[i], BOUNCE_REACH, w.id);
     if (!to) return true;
@@ -820,8 +1148,9 @@ export class Sim {
 
   /** Knocks a wasp about. It flies on from wherever it ends up. */
   private shove(w: Wasp, vx: number, vy: number): void {
-    w.vx += vx;
-    w.vy += vy;
+    const { weight } = WASPS[w.kind];
+    w.vx += vx / weight;
+    w.vy += vy / weight;
     const v = far(w.vx, w.vy);
     if (v <= MOST_SHOVE) return;
     w.vx *= MOST_SHOVE / v;
@@ -839,11 +1168,16 @@ export class Sim {
     h.words(this.cost);
     h.words(this.food);
     h.words(this.home);
+    if (this.hasBold) for (const a of [this.boldCost, this.boldFood, this.boldHome]) h.words(a);
+    if (this.hasQueen) h.words(this.lot);
+    h.words([this.used, this.strain, this.tripped ? 1 : 0, this.waking, this.shots.fired]);
+    if (this.steam.any) h.numbers(this.steam.thick);
+    for (const e of this.embers) h.numbers([e.x, e.y, e.reach, e.from, e.left]);
     for (const s of this.slices) h.numbers([STATES.indexOf(s.is), s.x, s.y]);
     for (const w of this.wasps) {
       h.words([
         w.id,
-        w.kind === 'scout' ? 1 : 0,
+        WASP_KINDS.indexOf(w.kind),
         DOINGS.indexOf(w.doing),
         w.slice,
         w.at,
@@ -851,8 +1185,13 @@ export class Sim {
         w.sweet ? 1 : 0,
         w.chase,
         w.wet,
+        w.flee,
+        w.held,
+        w.brace,
+        w.braced,
+        w.rolled,
       ]);
-      h.numbers([w.x, w.y, w.vx, w.vy, w.health, w.lane.x, w.lane.y]);
+      h.numbers([w.x, w.y, w.vx, w.vy, w.health, w.lane.x, w.lane.y, w.heat, w.sway.x, w.sway.y]);
       h.words(w.path);
       h.words([...w.seen]);
     }
@@ -868,6 +1207,9 @@ export class Sim {
         it.kills,
         it.tier,
         it.spent,
+        it.way,
+        it.on ? 1 : 0,
+        it.busy ? 1 : 0,
       ]);
       h.numbers([it.hx, it.hy]);
     }

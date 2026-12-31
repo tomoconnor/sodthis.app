@@ -1,5 +1,17 @@
 import { siteLinks } from '@sodthis/links';
-import { type Aim, type ItemKind, ITEMS, isGun, type Placed, type Sim, SLICES, statsOf, type WaspKind } from './sim';
+import {
+  type Aim,
+  type ItemKind,
+  ITEMS,
+  isElectric,
+  isGun,
+  isPointed,
+  type Placed,
+  type Sim,
+  SLICES,
+  statsOf,
+  type WaspKind,
+} from './sim';
 
 export const element = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -34,6 +46,27 @@ const ICONS: Readonly<Record<ItemKind, string>> = {
   spray: svg(
     '<path fill="#5aa9e0" d="M13 22h18l3 6v16H10V28z"/><path fill="#fff" d="M17 14h10v8H17zM15 8h18v7H15zM33 9h6v4h-6z"/><g fill="#bfeaff"><circle cx="44" cy="7" r="2"/><circle cx="45" cy="15" r="2"/></g>',
   ),
+  fan: svg(
+    '<path fill="#8fa0a8" d="M21 32h6v9h9v4H12v-4h9z"/><circle cx="24" cy="19" r="16" fill="#c9d3d8"/><circle cx="24" cy="19" r="13" fill="#2b4a50"/><g fill="#5fd0bd"><path d="M24 19c-5-4-3-11 1-12 4 2 3 8-1 12z"/><path d="M24 19c6 0 10 5 8 9-4 1-8-4-8-9z"/><path d="M24 19c-1 6-7 9-10 6 0-4 5-7 10-6z"/></g>',
+  ),
+  spud: svg(
+    '<path fill="#5f9a52" d="M3 20h17v16H3z"/><path fill="#eae4d6" d="M20 24h23v8H20z"/><path fill="#5f9a52" d="M40 22h5v12h-5z"/><ellipse cx="29" cy="12" rx="9" ry="6.5" fill="#b98a4e"/>',
+  ),
+  toaster: svg(
+    '<path fill="#d9a05a" d="M12 4h10v16H12zM26 4h10v16H26z"/><rect x="5" y="17" width="38" height="25" rx="6" fill="#d9534a"/><path fill="#1d1620" d="M9 42h30v3H9z"/><path fill="#c9d3d8" d="M42 24h4v8h-4z"/>',
+  ),
+  kettle: svg(
+    '<path fill="#c9d3d8" d="M14 18h18l5 24H10z"/><path fill="#c9d3d8" d="M33 24l10-6 1 4-9 9z"/><path fill="none" stroke="#1d1620" stroke-width="4" d="M12 38C2 34 3 16 15 19"/><circle cx="23" cy="14" r="4" fill="#d8344f"/><path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" d="M40 12c-3-3 3-5 0-9"/>',
+  ),
+  microwave: svg(
+    '<rect x="2" y="10" width="44" height="29" rx="4" fill="#e6e9ec"/><path fill="#1d1620" d="M6 14h26v21H6z"/><path fill="#ffb648" d="M10 18h18v13H10z"/><path fill="#8fa0a8" d="M35 14h8v21h-8z"/><path fill="#5fbf4a" d="M37 17h4v3h-4z"/>',
+  ),
+  zapper: svg(
+    '<path fill="#1d1620" stroke="#c9d3d8" stroke-width="2" d="M10 5h28v6H10zM10 38h28v6H10z"/><path fill="#c9d3d8" d="M12 11h3v27h-3zM33 11h3v27h-3z"/><path fill="#a48bff" d="M19 11h10v27H19z"/><path fill="#fff" d="M26 14l-8 12h5l-2 9 9-13h-5z"/>',
+  ),
+  pin: svg(
+    '<g transform="rotate(-35 24 24)"><path fill="#d8344f" d="M1 21h46v6H1z"/><rect x="8" y="15" width="32" height="18" rx="6" fill="#e0b070"/></g>',
+  ),
 };
 const AIMS: readonly (readonly [Aim, string])[] = [
   ['nearest', 'Nearest'],
@@ -44,10 +77,14 @@ const AIMS: readonly (readonly [Aim, string])[] = [
 const QUIET: Partial<Record<ItemKind, string>> = {
   candle: 'Wasps go round it.',
   spray: 'Slows what it wets.',
+  kettle: 'Hides the cake.',
 };
 const PLURAL: Readonly<Record<WaspKind, readonly [string, string]>> = {
   worker: ['worker', 'workers'],
   scout: ['scout', 'scouts'],
+  drunk: ['drunk', 'drunks'],
+  hornet: ['hornet', 'hornets'],
+  queen: ['queen', 'queens'],
 };
 
 /** Which wave to show, from 0: the next one between waves. */
@@ -64,6 +101,21 @@ export const MEET: Readonly<Record<WaspKind, { title: string; text: string; pict
     title: 'Scouts',
     text: 'The blue ones. They take no cake, but they look at your defences. If one gets home, the whole swarm keeps away from what it saw. Kill them first. Jam does not tempt them.',
     picture: wasp('#7fe0e0', 0.75),
+  },
+  drunk: {
+    title: 'Drunks',
+    text: 'They have been at the sherry trifle. They stagger all over the place, so slow guns miss them. No drunk can resist jam.',
+    picture: wasp('#ff9ad0', 1.2),
+  },
+  hornet: {
+    title: 'Hornets',
+    text: 'Big, slow and hard. Icing barely tickles them, and candles and fans do not put them off. Hit them with something heavy.',
+    picture: wasp('#f0742e', 1.35),
+  },
+  queen: {
+    title: 'The queen',
+    text: 'She goes for the biggest pile of cake, takes it home, and comes back for more until there is none. Keep hitting her.',
+    picture: wasp('#b77cff', 1.45),
   },
 };
 
@@ -82,6 +134,9 @@ export interface Actions {
   readonly move: () => void;
   readonly sell: () => void;
   readonly empty: () => void;
+  readonly turn: () => void;
+  readonly plug: () => void;
+  readonly fuse: () => void;
   readonly pause: () => void;
 }
 
@@ -105,6 +160,7 @@ export class Ui {
   private readonly steps: HTMLElement;
   private readonly shop = new Map<ItemKind, HTMLButtonElement>();
   private readonly hint: HTMLElement;
+  private readonly power: HTMLButtonElement;
   private hintUntil = 0;
   private drawn = '';
 
@@ -122,6 +178,8 @@ export class Ui {
     const pause = element('button', 'menu', this.bar);
     pause.setAttribute('aria-label', 'Pause');
     pause.addEventListener('click', act.pause);
+    this.power = element('button', 'power', root);
+    this.power.addEventListener('click', act.fuse);
     this.hint = element('div', 'hint off', root);
     this.hint.setAttribute('role', 'status');
     this.dock = element('footer', 'dock', root);
@@ -195,6 +253,12 @@ export class Ui {
       it?.held,
       it?.kills,
       it?.tier,
+      it?.on,
+      sim.used,
+      sim.demand,
+      sim.strain > 0,
+      sim.tripped,
+      sim.waking > 0,
     ]);
     if (key === this.drawn) return;
     this.drawn = key;
@@ -214,7 +278,35 @@ export class Ui {
       b.setAttribute('aria-disabled', String(sim.crumbs < ITEMS[item].price));
       b.classList.toggle('on', (topic.on === 'choose' || topic.on === 'confirm') && topic.item === item);
     }
+    this.meter(sim);
     this.fill(sim, topic, fast, looks);
+  }
+
+  /** The power meter, which turns into the fuse box when it blows. */
+  private meter(sim: Sim): void {
+    const { power: b } = this;
+    const { power } = sim.level;
+    b.hidden = power === 0;
+    if (b.hidden) return;
+    b.textContent = '';
+    b.classList.toggle('over', sim.strain > 0);
+    b.classList.toggle('blown', sim.tripped);
+    b.disabled = !sim.tripped || sim.waking > 0;
+    if (sim.tripped) {
+      element('b', '', b, sim.waking > 0 ? 'Power coming back' : 'Fuse box: tap to reset');
+      return;
+    }
+    const now = sim.phase === 'wave' ? sim.used : sim.demand;
+    element(
+      'span',
+      '',
+      b,
+      sim.strain > 0 ? 'Too much power!' : sim.phase === 'wave' ? 'Power' : 'Power if all at once',
+    );
+    const cells = element('i', '', b);
+    for (let i = 0; i < Math.max(power, now); i++) element('u', i >= now ? '' : i < power ? 'on' : 'on extra', cells);
+    element('b', '', b, `${now}/${power}`);
+    b.setAttribute('aria-label', `Power ${now} of ${power}`);
   }
 
   private button(text: string, act: () => void, name = ''): HTMLButtonElement {
@@ -270,7 +362,9 @@ export class Ui {
           ? topic.turned
             ? 'This changes their route.'
             : 'Their route stays the same.'
-          : 'Blue is what it can hit. Tap the square again to place.';
+          : isPointed(topic.item)
+            ? 'Blue is where it points. You can turn it once it is down.'
+            : 'Blue is what it can hit. Tap the square again to place.';
       this.words(ITEMS[topic.item].name, effect);
       this.button('Cancel', act.cancel);
       this.button(topic.moving ? 'Move' : 'Place', act.confirm, 'main');
@@ -288,12 +382,17 @@ export class Ui {
         element('span', '', b, 'Shoot first');
         element('b', '', b, AIMS[now][1]);
         b.setAttribute('aria-label', `Shoot first: ${AIMS[now][1]}. Tap to change.`);
-      } else
+      } else if (isPointed(it.kind)) this.button('Turn', act.turn, 'main');
+      else
         this.words(
           ITEMS[it.kind].name,
           QUIET[it.kind] ?? `${did}${it.kind === 'jar' ? `, ${it.held} of ${statsOf(it).holds} inside` : ''}`,
         );
-      if (it.held > 0) this.button('Empty', act.empty, 'main');
+      if (isElectric(it.kind)) {
+        const b = this.button(it.on ? 'On' : 'Off', act.plug, 'plug');
+        b.setAttribute('aria-pressed', String(it.on));
+      }
+      if (it.kind === 'jar' && it.held > 0) this.button('Empty', act.empty, 'main');
       if (building) {
         this.button('Move', act.move);
         this.button(`Sell ${it.spent}`, act.sell);

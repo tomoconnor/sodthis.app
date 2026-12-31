@@ -8,6 +8,10 @@ const MOST_FEAR = 4;
 const SMELL_REACH = 13;
 const SMELL_DISCOUNT = 0.3;
 
+/** Danger that hornets shrug off. */
+const BRAVE = 1.1;
+const WIND_FEAR = 0.8;
+
 /** Neighbours, straight ones first. */
 const DX = [1, -1, 0, 0, 1, 1, -1, -1];
 const DY = [0, 0, 1, -1, 1, -1, 1, -1];
@@ -15,7 +19,10 @@ const DY = [0, 0, 1, -1, 1, -1, 1, -1];
 /** Something on a spot that changes what wasps think of the cells round it. */
 export interface Influence {
   readonly at: Point;
-  readonly is: 'jar' | 'candle';
+  readonly is: 'jar' | 'candle' | 'fan';
+  /** Which way a fan blows, and how wide. */
+  readonly way?: Point;
+  readonly spread?: number;
   readonly range: number;
   /** How much dearer a candle makes the cells beside it. */
   readonly strength: number;
@@ -50,7 +57,7 @@ export class Room {
   }
 
   /** 0 to 1: how strongly each cell smells of cake or jam. */
-  smell(cake: boolean, things: readonly Influence[], out: Float64Array): void {
+  smell(cake: boolean, things: readonly Influence[], out: Float64Array, steam?: Float64Array): void {
     const { level } = this;
     for (let c = 0; c < this.cells; c++) {
       const x = this.x(c);
@@ -61,20 +68,22 @@ export class Room {
         const jam = JAR.smell * Math.max(0, 1 - far(x - t.at.x, y - t.at.y) / (t.range + 1));
         if (jam > s) s = jam;
       }
-      out[c] = level.height[c] === WALL ? 0 : s;
+      out[c] = level.height[c] === WALL ? 0 : s * (steam ? Math.max(0, 1 - steam[c]) : 1);
     }
   }
 
   /** What it costs to cross each cell: whole numbers, about 100 for plain floor. */
-  costs(danger: Float64Array, smell: Float64Array, things: readonly Influence[], out: Int32Array): void {
+  costs(danger: Float64Array, smell: Float64Array, things: readonly Influence[], out: Int32Array, bold = false): void {
     const { height } = this.level;
     for (let c = 0; c < this.cells; c++) {
       if (height[c] === WALL) {
         out[c] = NO_WAY;
         continue;
       }
-      let fear = danger[c];
-      for (const t of things) {
+      let fear = bold ? Math.max(0, danger[c] - BRAVE) : danger[c];
+      for (const t of bold ? [] : things) {
+        if (t.is === 'fan' && t.way && inBeam(t.at, t.way, t.range, t.spread ?? 0, this.x(c), this.y(c)))
+          fear += WIND_FEAR;
         if (t.is !== 'candle') continue;
         fear += t.strength * Math.max(0, 1 - far(this.x(c) - t.at.x, this.y(c) - t.at.y) / t.range);
       }
@@ -175,10 +184,9 @@ export class Room {
   }
 
   /** Which cells can be hit from a spot: in range, with nothing taller than the spot in the way. */
-  view(at: Point, range: number): Uint8Array {
+  view(at: Point, range: number, over = this.level.height[this.cell(at.x, at.y)]): Uint8Array {
     const { height } = this.level;
     const seen = new Uint8Array(this.cells);
-    const top = height[this.cell(at.x, at.y)];
     for (let c = 0; c < this.cells; c++) {
       const dx = this.x(c) - at.x;
       const dy = this.y(c) - at.y;
@@ -188,7 +196,7 @@ export class Room {
       let clear = true;
       for (let i = 1; i < steps && clear; i++) {
         const on = this.cell(at.x + (dx * i) / steps, at.y + (dy * i) / steps);
-        clear = on === c || height[on] <= top;
+        clear = on === c || height[on] <= over;
       }
       if (clear) seen[c] = 1;
     }
@@ -200,6 +208,16 @@ export class Room {
 const SLACK = 300;
 
 export const far = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
+
+/** Whether a place is inside a beam: a corridor that widens as it goes. */
+export function inBeam(at: Point, way: Point, range: number, spread: number, x: number, y: number): boolean {
+  const dx = x - at.x;
+  const dy = y - at.y;
+  const along = dx * way.x + dy * way.y;
+  const across = dx * way.y - dy * way.x;
+  return along > 0 && along <= range && Math.abs(across) <= BEAM + along * spread;
+}
+const BEAM = 0.75;
 
 /** A binary heap of cells. Equal keys come out lowest cell first, so the order never depends on history. */
 class Heap {

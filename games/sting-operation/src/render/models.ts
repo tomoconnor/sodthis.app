@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ItemKind } from '../sim';
+import type { ItemKind, WaspKind } from '../sim';
 import { merged } from './merge';
 
 /** How high the top of each kind of cell is drawn: floor, worktop, tall unit, wall. */
@@ -91,18 +91,38 @@ function wedge(g: THREE.CylinderGeometry, r: number, h: number): THREE.BufferGeo
   return out;
 }
 
+interface Coat {
+  readonly colour: number;
+  readonly fat: number;
+  readonly size: number;
+  /** What stands in for it when plain shapes are on. No two are alike. */
+  readonly plain: () => THREE.BufferGeometry;
+}
+export const COATS: Readonly<Record<WaspKind, Coat>> = {
+  worker: { colour: YELLOW, fat: 1, size: 1.18, plain: () => new THREE.OctahedronGeometry(0.42) },
+  scout: {
+    colour: 0x7fe0e0,
+    fat: 0.72,
+    size: 1.18,
+    plain: () => new THREE.ConeGeometry(0.3, 0.9, 3).rotateX(Math.PI / 2),
+  },
+  drunk: { colour: 0xff9ad0, fat: 1.25, size: 1.18, plain: () => new THREE.SphereGeometry(0.42, 10, 8) },
+  hornet: { colour: 0xf0742e, fat: 1.15, size: 1.75, plain: () => new THREE.BoxGeometry(0.62, 0.5, 0.7) },
+  queen: {
+    colour: 0xb77cff,
+    fat: 1.2,
+    size: 3,
+    plain: () => new THREE.TorusGeometry(0.36, 0.14, 6, 10).rotateX(Math.PI / 2),
+  },
+};
+
 /** Facing +z, about one cell long. */
-export function waspGeometry(kind: 'worker' | 'scout', simple: boolean): THREE.BufferGeometry {
-  if (simple) {
-    const g =
-      kind === 'worker' ? new THREE.OctahedronGeometry(0.42) : new THREE.ConeGeometry(0.3, 0.9, 3).rotateX(Math.PI / 2);
-    return merged([new THREE.Mesh(g, mat(kind === 'worker' ? YELLOW : 0x4fd0d8))]).geometry;
-  }
-  const coat = kind === 'worker' ? YELLOW : 0x7fe0e0;
-  const fat = kind === 'worker' ? 1 : 0.72;
+export function waspGeometry(kind: WaspKind, simple: boolean): THREE.BufferGeometry {
+  const { colour: coat, fat, plain } = COATS[kind];
+  if (simple) return merged([new THREE.Mesh(plain(), mat(coat))]).geometry;
   const ring = (r0: number, r1: number, z: number, long: number, colour: number) =>
     along(tube(r1 * fat, r0 * fat, long, 0, 0, z, colour, 8));
-  return merged([
+  const parts = [
     ball(0.2 * fat, 0, 0.02, 0.42, INK),
     ball(0.075, 0.12 * fat, 0.09, 0.54, 0xffffff),
     ball(0.075, -0.12 * fat, 0.09, 0.54, 0xffffff),
@@ -113,8 +133,28 @@ export function waspGeometry(kind: 'worker' | 'scout', simple: boolean): THREE.B
     ring(0.21, 0.27, -0.4, 0.15, coat),
     ring(0.13, 0.21, -0.53, 0.12, INK),
     ring(0, 0.08, -0.7, 0.24, INK),
-  ]).geometry;
+  ];
+  if (kind === 'drunk') {
+    // A bottle top, worn as a hat.
+    parts.push(tube(0.17, 0.2, 0.1, 0.04, 0.27, 0.4, JAM, 9), tube(0.12, 0.12, 0.05, 0.04, 0.34, 0.4, 0xffffff, 9));
+  } else if (kind === 'hornet') {
+    for (const side of [-1, 1]) parts.push(turned(box(0.09, 0.09, 0.26, side * 0.13, -0.02, 0.68, INK), -side * 0.5));
+    parts.push(box(0.5, 0.06, 0.2, 0, 0.27, 0.2, INK));
+  } else if (kind === 'queen') {
+    parts.push(tube(0.17, 0.14, 0.1, 0, 0.24, 0.4, YELLOW, 8));
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 4), mat(YELLOW));
+      spike.position.set(Math.sin(a) * 0.13, 0.35, 0.4 + Math.cos(a) * 0.13);
+      parts.push(spike);
+    }
+  }
+  return merged(parts).geometry;
 }
+const turned = (m: THREE.Mesh, y: number): THREE.Mesh => {
+  m.rotation.y = y;
+  return m;
+};
 
 /** Both wings, flat, to be flapped by squashing. */
 export function wingGeometry(): THREE.BufferGeometry {
@@ -126,6 +166,15 @@ export function wingGeometry(): THREE.BufferGeometry {
     return m;
   };
   return merged([one(1), one(-1)]).geometry;
+}
+
+/** A rolling pin, lying across the way it goes. */
+export function pinMesh(): THREE.Mesh {
+  const across = (m: THREE.Mesh): THREE.Mesh => {
+    m.rotation.z = Math.PI / 2;
+    return m;
+  };
+  return merged([across(tube(0.22, 0.22, 0.95, 0, 0, 0, 0xe0b070)), across(tube(0.09, 0.09, 1.45, 0, 0, 0, JAM))]);
 }
 
 /** A model for each thing. `turn` faces the target, and `arm` swings or recoils. */
@@ -200,6 +249,96 @@ export function itemModel(kind: ItemKind, tier = 0): Model {
         box(0.14, 0.12, 0.14, 0, 1.02, 0.46, JAM),
       ]),
     );
+  } else if (kind === 'fan') {
+    root.add(merged([tube(0.5, 0.6, 0.16, 0, 0.08, 0, 0x4c6472), tube(0.1, 0.12, 0.5, 0, 0.4, 0, STEEL)]));
+    const cage = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.06, 6, 18), mat(STEEL));
+    const back = along(tube(0.2, 0.26, 0.36, 0, 0, -0.24, 0x3f9e8f));
+    const head = new THREE.Group();
+    head.position.y = 0.95;
+    head.add(cage, back, arm);
+    turn.add(head);
+    const blade = (a: number) => {
+      const m = box(0.24, 0.5, 0.05, Math.sin(a) * 0.27, Math.cos(a) * 0.27, 0, 0x5fd0bd);
+      m.rotation.z = -a;
+      return m;
+    };
+    arm.add(merged([blade(0), blade(2.1), blade(4.2), along(tube(0.12, 0.12, 0.12, 0, 0, 0.04, CREAM))]));
+  } else if (kind === 'spud') {
+    root.add(merged([tube(0.66, 0.76, 0.24, 0, 0.12, 0, 0x4c6472), tube(0.2, 0.26, 0.5, 0, 0.42, 0, STEEL)]));
+    arm.position.y = 0.78;
+    arm.add(
+      merged([
+        along(tube(0.17, 0.17, 1.5, 0, 0, 0.55, 0xeae4d6)),
+        along(tube(0.22, 0.22, 0.14, 0, 0, 1.24, 0x5f9a52)),
+        along(tube(0.36, 0.36, 0.72, 0, 0, -0.5, 0x5f9a52)),
+        along(tube(0.24, 0.36, 0.12, 0, 0, -0.08, 0xeae4d6)),
+        ball(0.24, 0, 0.36, -0.5, 0xb98a4e),
+      ]),
+    );
+  } else if (kind === 'toaster') {
+    arm.position.y = 0;
+    turn.add(
+      merged([
+        box(1.2, 0.72, 0.8, 0, 0.44, 0, 0xd9534a),
+        box(1.24, 0.12, 0.84, 0, 0.1, 0, INK),
+        box(0.92, 0.05, 0.16, 0, 0.81, 0.17, INK),
+        box(0.92, 0.05, 0.16, 0, 0.81, -0.17, INK),
+        box(0.08, 0.14, 0.2, 0.64, 0.55, 0, STEEL),
+      ]),
+    );
+    arm.add(merged([box(0.74, 0.5, 0.12, 0, 0.8, 0.17, 0xd9a05a), box(0.74, 0.5, 0.12, 0, 0.8, -0.17, 0xd9a05a)]));
+  } else if (kind === 'kettle') {
+    const spout = along(tube(0.07, 0.13, 0.5, 0, 0.62, 0.56, STEEL));
+    spout.rotation.x = 0.9;
+    root.add(
+      merged([
+        tube(0.58, 0.62, 0.12, 0, 0.06, 0, INK),
+        tube(0.36, 0.56, 0.74, 0, 0.48, 0, STEEL, 16),
+        tube(0.1, 0.36, 0.12, 0, 0.9, 0, 0x8fa0a8, 16),
+        ball(0.1, 0, 1, 0, JAM),
+        box(0.12, 0.66, 0.14, 0, 0.6, -0.7, INK),
+        box(0.12, 0.12, 0.36, 0, 0.88, -0.52, INK),
+        spout,
+      ]),
+    );
+  } else if (kind === 'microwave') {
+    turn.add(
+      merged([
+        box(1.44, 0.9, 0.95, 0, 0.5, 0, 0xe6e9ec),
+        box(0.9, 0.62, 0.06, -0.2, 0.5, 0.48, INK),
+        box(0.26, 0.62, 0.06, 0.5, 0.5, 0.48, 0x8fa0a8),
+        box(0.14, 0.1, 0.08, 0.5, 0.68, 0.5, 0x8fe07a),
+      ]),
+    );
+    const glow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 0.48, 0.05),
+      new THREE.MeshBasicMaterial({ color: 0xffb648 }),
+    );
+    glow.position.set(-0.2, 0.5, 0.52);
+    arm.add(glow);
+  } else if (kind === 'zapper') {
+    root.add(merged([tube(0.5, 0.56, 0.16, 0, 0.08, 0, INK), tube(0.46, 0.46, 0.1, 0, 1.2, 0, INK)]));
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      root.add(tube(0.035, 0.035, 1.05, Math.sin(a) * 0.42, 0.65, Math.cos(a) * 0.42, STEEL, 5));
+    }
+    const lamp = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.17, 0.17, 1, 8),
+      new THREE.MeshBasicMaterial({ color: 0xa48bff }),
+    );
+    lamp.position.y = 0.65;
+    arm.add(lamp);
+  } else if (kind === 'pin') {
+    root.add(merged([tube(0.74, 0.8, 0.22, 0, 0.11, 0, 0x6b5566), tube(0.24, 0.28, 0.4, 0, 0.36, 0, STEEL)]));
+    turn.add(
+      merged([
+        box(0.12, 0.3, 1.5, -0.56, 0.66, 0.1, WOOD),
+        box(0.12, 0.3, 1.5, 0.56, 0.66, 0.1, WOOD),
+        box(1.2, 0.16, 0.2, 0, 0.6, -0.56, WOOD),
+      ]),
+    );
+    arm.position.y = 0.76;
+    arm.add(pinMesh());
   } else {
     root.add(
       merged([

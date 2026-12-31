@@ -4,7 +4,19 @@ import { vibrate } from './audio/vibrate';
 import { LEVEL } from './content';
 import { type Look, type Plan, View } from './render/view';
 import { Saves } from './save';
-import { type Command, DT, type Forecast, type Happening, type ItemKind, ITEMS, Sim, SLICES, statsOf } from './sim';
+import {
+  type Command,
+  DT,
+  type Forecast,
+  type Happening,
+  isPointed,
+  type ItemKind,
+  ITEMS,
+  Sim,
+  SLICES,
+  statsOf,
+  WAYS,
+} from './sim';
 import { MEET, type Option, Panel, type Topic, Ui } from './ui';
 
 const app = document.querySelector<HTMLElement>('#app');
@@ -37,6 +49,8 @@ function start(root: HTMLElement): void {
   let moving: number | null = null;
   let spot: number | null = null;
   let selected: number | null = null;
+  /** Something just put down that needs pointing. */
+  let pointing: number | null = null;
   let dragging = false;
   let routes: Forecast | null = null;
   let usual: Forecast | null = null;
@@ -80,6 +94,8 @@ function start(root: HTMLElement): void {
     if (!item || spot === null) return;
     if (moving !== null) queue.push({ do: 'move', from: moving, spot });
     else queue.push({ do: 'place', item, spot });
+    // Go straight on to pointing it.
+    pointing = isPointed(item) ? spot : null;
     item = moving = spot = null;
   };
   /** The free place nearest a point on screen. */
@@ -142,6 +158,14 @@ function start(root: HTMLElement): void {
     upgrade: (to) => {
       if (selected !== null) queue.push({ do: 'upgrade', spot: selected, to });
     },
+    turn: () => {
+      const it = selected === null ? undefined : sim.placed.get(selected);
+      if (it && selected !== null) queue.push({ do: 'turn', spot: selected, way: (it.way + 1) % WAYS.length });
+    },
+    plug: () => {
+      if (selected !== null) queue.push({ do: 'switch', spot: selected });
+    },
+    fuse: () => queue.push({ do: 'fuse' }),
     move: () => {
       const it = selected === null ? undefined : sim.placed.get(selected);
       if (!it) return;
@@ -303,6 +327,10 @@ function start(root: HTMLElement): void {
     view.happen(h, still());
     sounds.happen(h);
     if (h.is === 'placed') {
+      if (pointing !== null) {
+        selected = pointing;
+        pointing = null;
+      }
       if (lesson === 0) {
         lesson = 1;
         ui.say('Good. Spend the rest if you like, then tap Start.', 8);
@@ -314,7 +342,11 @@ function start(root: HTMLElement): void {
         ui.say('Tap the dropped slice to put it back!', 5);
       }
     } else if (h.is === 'stolen') vibrate(80);
-    else if (h.is === 'told')
+    else if (h.is === 'strain') ui.say('Too much power! Switch something off, or the fuse will blow.', 4);
+    else if (h.is === 'tripped') {
+      vibrate(120);
+      ui.say('The fuse has blown. Tap the fuse box.', 6);
+    } else if (h.is === 'told')
       ui.say(
         `A scout got home. The swarm now fears ${h.places === 1 ? 'one of your defences' : `${h.places} of your defences`}.`,
         4,
@@ -353,7 +385,7 @@ function start(root: HTMLElement): void {
     queue = [];
     sim.step(now);
     for (const h of sim.happened) listen(h);
-    if (now.some((c) => c.do === 'sell' || c.do === 'wave')) predict();
+    if (now.some((c) => c.do !== 'rescue' && c.do !== 'aim' && c.do !== 'place' && c.do !== 'move')) predict();
   };
 
   const frame = (now: number): void => {
@@ -374,6 +406,7 @@ function start(root: HTMLElement): void {
     const look: Look = {
       plan,
       selected,
+      moving,
       choosing: item !== null,
       routes,
       nests: sim.phase === 'build' ? [...new Set(sim.level.waves[sim.wave].map((g) => g.nest))] : [],

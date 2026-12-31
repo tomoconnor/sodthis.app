@@ -90,6 +90,7 @@ export function loadLevel(raw: unknown): Level {
     items,
     crumbs: whole(raw.crumbs, 'crumbs', 0),
     bonus: whole(raw.bonus, 'bonus', 0),
+    power: whole(raw.power ?? 0, 'power', 0),
     waves,
     seed: whole(raw.seed, 'seed', 0),
   };

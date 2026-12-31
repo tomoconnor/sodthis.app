@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type ItemKind, ITEMS, type Placed, type Sim, statsOf, WASPS } from '../src/sim';
+import { ITEMS, statsOf, WASPS } from '../src/sim';
 import { place, quiet, until } from './helpers';
-
-/** Puts something down and upgrades it, whatever it costs. */
-const fit = (sim: Sim, item: ItemKind, spot: number, tier: 0 | 1 | 2 | 3 = 0): Placed => {
-  sim.crumbs = 10_000;
-  sim.step([place(item, spot)]);
-  if (tier > 0) sim.step([{ do: 'upgrade', spot, to: 1 }]);
-  if (tier > 1) sim.step([{ do: 'upgrade', spot, to: tier as 2 | 3 }]);
-  return sim.placed.get(spot)!;
-};
-const tough = (sim: Sim, x: number, y: number, health = 1000) =>
-  Object.assign(sim.addWasp('worker', { x, y }), { health, sweet: false });
+import { fit, wasp as tough } from './kit';
 
 describe('upgrades', () => {
   it('are one basic step, then one of two finals, and come back in full when sold', () => {

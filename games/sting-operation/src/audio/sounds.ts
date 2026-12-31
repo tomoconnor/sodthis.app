@@ -99,10 +99,56 @@ export class Sounds {
         if (h.item === 'shotgun') {
           this.puff(700, 0.2, 0.5);
           this.tone('square', 150, 45, 0.12, 0.12);
+        } else if (h.item === 'spud') {
+          this.tone('sine', 170, 50, 0.22, 0.45);
+          this.puff(420, 0.16, 0.3);
+        } else if (h.item === 'toaster') {
+          this.tone('square', 240, 620, 0.08, 0.1);
+          this.puff(1800, 0.06, 0.2);
+        } else if (h.item === 'pin') {
+          this.tone('sine', 95, 60, 0.7, 0.4);
+          this.puff(260, 0.6, 0.35);
         } else this.tone('triangle', 620 + Math.random() * 90, 210, 0.07, 0.1);
         break;
       case 'spray':
         if (this.ready('spray', 0.1)) this.puff(5200, 0.18, 0.2);
+        break;
+      case 'burst':
+        if (!this.ready('burst', 0.05)) break;
+        this.puff(380, 0.2, 0.5);
+        this.tone('sine', 120, 45, 0.18, 0.35);
+        break;
+      case 'zap':
+        if (!this.ready('zap', 0.09)) break;
+        this.tone('sawtooth', 1900, 700, 0.05, 0.06);
+        this.puff(4200, 0.05, 0.2);
+        break;
+      case 'pop':
+        if (this.ready('pop', 0.03)) this.tone('sine', 300, 1300, 0.07, 0.35);
+        break;
+      case 'ping':
+        this.tone('sine', 2093, 2093, 1.1, 0.24);
+        break;
+      case 'boil':
+        if (this.ready('boil', 0.3)) this.puff(3000, 0.7, 0.14);
+        break;
+      case 'whistle':
+        this.tone('sine', 1500, 2500, 0.75, 0.16);
+        this.tone('sine', 1540, 2560, 0.75, 0.1);
+        break;
+      case 'strain':
+        [0, 0.22, 0.44].forEach((d) => this.tone('square', 196, 196, 0.13, 0.1, d));
+        break;
+      case 'tripped':
+        this.puff(900, 0.12, 0.5);
+        this.tone('sawtooth', 420, 28, 0.9, 0.2);
+        break;
+      case 'fused':
+        this.puff(1500, 0.05, 0.45);
+        break;
+      case 'powered':
+        this.tone('sawtooth', 60, 240, 0.45, 0.13);
+        this.tone('triangle', 784, 784, 0.25, 0.18, 0.35);
         break;
       case 'upgraded':
         [523, 659, 988].forEach((f, i) => this.tone('triangle', f, f, 0.16, 0.2, i * 0.06));
