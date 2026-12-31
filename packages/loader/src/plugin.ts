@@ -31,8 +31,14 @@ const style = ({ paper, ink, accent }: Game): string => `
         content: ""; display: block; width: 40%; height: 100%; border-radius: 7px; background: ${accent};
         animation: loading-push 1.1s ease-in-out infinite alternate;
       }
+      /* Appears by itself after a while, in case the script that would report a failure never arrives. */
+      #loading a {
+        padding: 12px 26px; border-radius: 14px; background: ${accent}; color: #14181c; text-decoration: none;
+        animation: loading-in 0.2s 12s backwards;
+      }
+      #loading.failed a { animation: none; }
       #loading.failed i { display: none; }
-      @keyframes loading-in { from { opacity: 0; } }
+      @keyframes loading-in { from { opacity: 0; visibility: hidden; } }
       @keyframes loading-push { to { transform: translateX(150%); } }
       @keyframes loading-fade { to { opacity: 0.4; } }
       @media (prefers-reduced-motion: reduce) {
@@ -65,6 +71,7 @@ export function gamePage(slug: string) {
       <b>${title}</b>
       <i></i>
       <span>${escapeHtml(game.loading)}</span>
+      <a href="">Try again</a>
       <noscript>This game needs JavaScript.</noscript>
     </div>
   </body>`;
