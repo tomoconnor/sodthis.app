@@ -101,7 +101,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     job: 'Move into the cottage',
-    how: 'Your shack can be rebuilt. Tap the house button, or the shack itself.',
+    how: 'Your shack can be rebuilt. When you have the money, tap it.',
     count: { have: 'house' },
     goal: 1,
     pays: 60,
@@ -133,7 +133,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     job: 'Rebuild the farmhouse',
-    how: 'Each new house gives you longer days and more beds. Tap the house button to see what is next.',
+    how: 'Each new house gives you longer days and more beds. Tap your house to see what is next.',
     count: { have: 'house' },
     goal: 4,
     pays: 700,
@@ -173,7 +173,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     job: 'Fill an order',
-    how: 'Shops pay far more for what they ask for. Tap the clipboard and take one you can make in time.',
+    how: 'Shops pay far more for what they ask for. When some come in, a clipboard appears. Tap it and take one you can make in time.',
     count: { have: 'filled' },
     goal: 1,
     pays: 500,
@@ -197,7 +197,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     job: 'Build the headquarters',
-    how: 'Tap the house button to see what comes next.',
+    how: 'Tap your house to see what comes next.',
     count: { have: 'house' },
     goal: 7,
     pays: 0,

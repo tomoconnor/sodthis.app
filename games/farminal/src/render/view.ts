@@ -77,6 +77,8 @@ export class View {
   showWater = false;
   /** Tint everything a hedge shelters. */
   showShelter = false;
+  /** Mark the house: there is money for a better one. */
+  callHouse = false;
   selected: number | null = null;
   still = false;
   /** 0 at dawn, 1 at dusk. */
@@ -207,6 +209,7 @@ export class View {
     this.drawMarks();
     this.drawStanding();
     this.drawGhost();
+    if (this.callHouse) this.drawCall();
     this.drawBits();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawSky(farm.weather);
@@ -452,17 +455,24 @@ export class View {
       } else this.put(ANIMALS[p.animal], h.x, h.y, gait);
     }
   }
+  /** An arrow over the house, big enough to see from far out. */
+  private drawCall(): void {
+    const { houseAt, house } = this.farm;
+    const bob = this.still ? 0 : Math.abs(Math.sin(this.seconds * 3)) * 0.25;
+    const y = Math.floor(houseAt / WIDE) - (house > 4 ? 1.9 : 0.8) - bob;
+    this.note((houseAt % WIDE) + 1, y, '↑', Math.max(1, 34 / this.zoom));
+  }
   /** A round mark over something that wants attention. */
-  private note(x: number, y: number, text: string): void {
+  private note(x: number, y: number, text: string, size = 1): void {
     const { c } = this;
     c.fillStyle = '#26343f';
     c.beginPath();
-    c.arc(x, y, 0.42, 0, 7);
+    c.arc(x, y, 0.42 * size, 0, 7);
     c.fill();
     c.fillStyle = '#ffc94d';
-    c.font = '800 0.6px ui-rounded, system-ui, sans-serif';
+    c.font = `800 ${0.6 * size}px ui-rounded, system-ui, sans-serif`;
     c.textAlign = 'center';
-    c.fillText(text, x, y + 0.21);
+    c.fillText(text, x, y + 0.21 * size);
   }
   /** Farmhands jump from job to job in the rules, so walk them there. */
   private moveHands(): void {

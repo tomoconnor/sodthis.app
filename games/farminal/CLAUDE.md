@@ -38,5 +38,6 @@ npm run pace       # bots play both phases at a guessed human speed; not a playt
 - With a tool held, one finger works and two move the farm. With none, one finger moves it. A second finger must never do work.
 - The zoom out must start from the player's real farm, with no cut. `View.prepare` draws its pictures a slice at a time and makes the browser finish them first; without that it stutters.
 - `View` draws at about 30 frames a second when nothing is happening, to keep phones cool.
+- The owner had the house and centre buttons taken away. Tapping the house opens it with any tool in hand, an arrow over it says a better one can be paid for, and the menu centres the farm. The orders button shows only when there are orders.
 - `src/sim/lessons.ts` is the guided start: one small job at a time, with the button to press pulsing. New systems need a lesson. Other hints are one short line, shown once.
 - The farmhouse (`HOUSES`) is the way through the game. Money buys it; ideas buy upgrades. Birdsong was tried and annoyed the owner.

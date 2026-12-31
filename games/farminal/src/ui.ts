@@ -71,9 +71,6 @@ export const ICON = {
   idea: svg(
     `<path fill="#ffc94d" d="M12 2a7 7 0 0 0-4 12.700V17h8v-2.300A7 7 0 0 0 12 2z"/><path fill="#fff6e6" d="M8.500 18.200h7v1.600h-7zM10 21h4v1.400h-4z"/>`,
   ),
-  centre: svg(
-    `<circle cx="12" cy="12" r="6.5" ${line} stroke="#fff6e6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" fill="#fff6e6"/><path ${line} stroke="#fff6e6" stroke-width="2.2" d="M12 2.5v3M12 18.500v3M2.500 12h3M18.500 12h3"/>`,
-  ),
   orders: svg(
     `<rect x="4.500" y="4" width="15" height="18" rx="2.500" fill="#c98f55"/><rect x="6.500" y="6.500" width="11" height="13.500" rx="1" fill="#fff6e6"/><rect x="8.500" y="2" width="7" height="4.500" rx="1.500" fill="#8fa3ad"/><path ${line} stroke="#26343f" stroke-width="1.600" d="M9 11h6M9 14h6M9 17h3.500"/>`,
   ),
@@ -82,9 +79,6 @@ export const ICON = {
   ),
   tractor: svg(
     `<path fill="#ec4a3f" d="M9 6h7v5h5v6H4v-5h5z"/><path fill="#8fd0e8" d="M10.500 7.500h4V11h-4z"/><circle cx="7.500" cy="16.500" r="5" fill="#26343f"/><circle cx="7.500" cy="16.500" r="2.200" fill="#ffcf4a"/><circle cx="18.500" cy="18.500" r="3" fill="#26343f"/><circle cx="18.500" cy="18.500" r="1.200" fill="#ffcf4a"/>`,
-  ),
-  house: svg(
-    `<path fill="#f2643d" d="M12 3 2.500 11.500h19z"/><path fill="#fff0d8" d="M5 11h14v9.500H5z"/><path fill="#7b5233" d="M10 14.500h4v6h-4z"/>`,
   ),
   clear_sky: svg(
     `<circle cx="12" cy="12" r="5.500" fill="#ffc94d"/><path ${line} stroke="#ffc94d" stroke-width="2" d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M19 5l-1.400 1.400M6.400 17.600 5 19"/>`,
@@ -130,7 +124,6 @@ export interface Actions {
   day(): void;
   play(): void;
   speed(): void;
-  home(): void;
   sell(good: Good): void;
   hold(good: Good, on: boolean): void;
   make(at: number, recipe: number): void;
@@ -169,7 +162,6 @@ export class Ui {
   private readonly ideas: HTMLElement;
   private readonly goal: HTMLElement;
   private readonly lesson: HTMLButtonElement;
-  private readonly houseButton: HTMLButtonElement;
   private folded = false;
   private readonly date: HTMLElement;
   private readonly sun: HTMLElement;
@@ -232,12 +224,6 @@ export class Ui {
     this.said = element('p', 'said', this.dock);
     this.measured = element('p', 'measured', root);
     this.measured.hidden = true;
-    this.houseButton = button('round', side, () => this.openHouse());
-    this.houseButton.innerHTML = ICON.house;
-    this.houseButton.setAttribute('aria-label', 'Farmhouse');
-    const home = button('round', side, () => act.home());
-    home.innerHTML = ICON.centre;
-    home.setAttribute('aria-label', 'Back to the farm');
     this.orders = button('round orders', side, () => this.openOrders());
     this.orders.innerHTML = ICON.orders;
     this.orders.dataset.press = 'orders';
@@ -267,7 +253,6 @@ export class Ui {
     this.day = button('main next', days, () => act.day(), 'Next day');
     this.day.dataset.press = 'day';
     ideas.dataset.press = 'ideas';
-    this.houseButton.dataset.press = 'house';
   }
 
   /** Changes the page only where something is different. */
@@ -287,7 +272,6 @@ export class Ui {
     this.put('goal', saved.toFixed(2), () => {
       this.goal.style.width = `${saved * 100}%`;
     });
-    this.put('house', String(saved >= 1), () => this.houseButton.classList.toggle('ready', saved >= 1));
     this.showLesson(farm, s.press);
     this.put('ideas', String(farm.ideas), () => {
       this.ideas.textContent = farm.ideas.toLocaleString('en-GB');
@@ -331,7 +315,7 @@ export class Ui {
     });
     const offers = farm.orders.filter((o) => !o.taken).length;
     this.put('orders', `${farm.phase} ${offers} ${farm.orders.length}`, () => {
-      this.orders.hidden = farm.phase < 2;
+      this.orders.hidden = farm.orders.length === 0;
       this.orders.dataset.count = offers > 0 ? String(offers) : '';
     });
     this.showRow(s);

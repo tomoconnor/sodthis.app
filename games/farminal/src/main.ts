@@ -142,7 +142,6 @@ function start(root: HTMLElement): void {
     speed: () => {
       speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
     },
-    home: () => view.home(ui.top.offsetHeight, ui.dock.offsetHeight),
     sell: (c) => {
       run({ do: 'sell', good: c });
       ui.update();
@@ -185,7 +184,14 @@ function start(root: HTMLElement): void {
 
   const menu = (): void =>
     ui.openMenu([
-      { text: () => 'Back to the farm', act: () => ui.close() },
+      { text: () => 'Carry on', act: () => ui.close() },
+      {
+        text: () => 'Centre the farm',
+        act: () => {
+          view.home(ui.top.offsetHeight, ui.dock.offsetHeight);
+          ui.close();
+        },
+      },
       {
         text: () => (settings.muted ? 'Sound: off' : 'Sound: on'),
         act: () => {
@@ -534,7 +540,10 @@ function start(root: HTMLElement): void {
     if (fingers.size > 0 || !from) return;
     const cancelled = e.type === 'pointercancel';
     if (!moved && !cancelled && !stroke) {
-      if (tool === 'move' || (tool === 'build' && !build)) look(view.tileAt(from.x, from.y));
+      const at = view.tileAt(from.x, from.y);
+      // No tool does anything to the house, so a tap there always opens it.
+      if (at !== null && farm.tile[at] === T.house && !(tool === 'build' && build)) ui.openHouse();
+      else if (tool === 'move' || (tool === 'build' && !build)) look(at);
       else begin();
     }
     finish(cancelled);
@@ -892,6 +901,7 @@ function start(root: HTMLElement): void {
     view.ghost = box?.ghost ?? ghostNow();
     const plumbing = tool === 'build' && (build === 'well' || build === 'pipe');
     view.showWater = plumbing || tool === 'plant';
+    view.callHouse = farm.refusal({ do: 'house' }) === null;
     view.showShelter = tool === 'build' && build === 'hedge';
     view.showReach = tool === 'till' || tool === 'plant' || (tool === 'build' && build === 'road');
     view.daylight = Math.max(farm.jobs / farm.jobsADay, farm.hour / HOURS);
