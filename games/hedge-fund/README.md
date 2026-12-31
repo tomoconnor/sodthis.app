@@ -24,13 +24,13 @@ If npm fails with `Cannot read properties of null (reading 'edgesOut')`, use `np
 
 ## Layout
 
-| Folder | Contents |
-|---|---|
-| `src/sim` | The game: deterministic, 30 ticks a second, no DOM, clock or `Math.random` |
-| `src/levels` | JSON levels in `data/`, the validating loader, and the endless-mode garden generator |
-| `src/render`, `src/audio`, `src/input` | Thin layers that read the sim |
-| `tools` | Bots, balance report and benchmark, using the same sim |
-| `tests/replays` | A recorded winning input for each level |
+| Folder                                 | Contents                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `src/sim`                              | The game: deterministic, 30 ticks a second, no DOM, clock or `Math.random`           |
+| `src/levels`                           | JSON levels in `data/`, the validating loader, and the endless-mode garden generator |
+| `src/render`, `src/audio`, `src/input` | Thin layers that read the sim                                                        |
+| `tools`                                | Bots, balance report and benchmark, using the same sim                               |
+| `tests/replays`                        | A recorded winning input for each level                                              |
 
 Each agent stands for a whole number of soldiers. Below 3,000 agents a side, gates make more agents; above
 that they make agents stronger. Totals are always exact.
@@ -40,17 +40,17 @@ that they make agents stronger. Totals are always exact.
 One file per level in `src/levels/data`, played in file-name order. The field's origin is the bottom left;
 x runs right and y runs up towards the horde. The loader rejects unknown, missing or unsafe values by name.
 
-| Field | Meaning |
-|---|---|
-| `id`, `name`, `hint` | Text. `id` is the save key, so do not change it once shipped |
-| `seed` | Whole number; same seed and input, same game |
-| `field.width`, `field.length` | Size in units, in steps of 0.5. A soldier takes up about 0.4 |
-| `cannon.fireRate`, `cannon.startX` | Soldiers per second; starting position |
-| `player.health` | Red soldiers that may cross the line before you lose |
-| `horde.size`, `.speed`, `.frontY` | Soldiers; units per second; how far down the field they start |
-| `rails[]` | `x, y, w, h` in steps of 0.5. Blocks everyone |
-| `hedges[]` | The same, plus `health` for each 0.5 × 0.5 cell. One soldier removes 2 a second |
-| `gates[]` | `x, y, w` and `multiplier` (2 to 99). A line across the field at height `y` |
+| Field                              | Meaning                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------- |
+| `id`, `name`, `hint`               | Text. `id` is the save key, so do not change it once shipped                    |
+| `seed`                             | Whole number; same seed and input, same game                                    |
+| `field.width`, `field.length`      | Size in units, in steps of 0.5. A soldier takes up about 0.4                    |
+| `cannon.fireRate`, `cannon.startX` | Soldiers per second; starting position                                          |
+| `player.health`                    | Red soldiers that may cross the line before you lose                            |
+| `horde.size`, `.speed`, `.frontY`  | Soldiers; units per second; how far down the field they start                   |
+| `rails[]`                          | `x, y, w, h` in steps of 0.5. Blocks everyone                                   |
+| `hedges[]`                         | The same, plus `health` for each 0.5 × 0.5 cell. One soldier removes 2 a second |
+| `gates[]`                          | `x, y, w` and `multiplier` (2 to 99). A line across the field at height `y`     |
 
 A level is rejected if a full 10-minute run through every gate could pass `Number.MAX_SAFE_INTEGER`.
 
@@ -74,6 +74,7 @@ A level is ready when **novice** wins every run and, from level 4 on, **centre**
 An early version of levels 6 to 8 passed both and was still far too hard to play.
 
 What was learned while tuning:
+
 - Horde agents are worth `ceil(size / 3000)` soldiers. About 42 agents a second come down a 5-unit lane at speed 0.8.
 - An open lane that kills 75–85% of that rate slows the horde without beating it, which buys time to cut.
 - Put a defensive gate at the bottom of its lane. Once the horde passes a gate, shots there go unmultiplied.

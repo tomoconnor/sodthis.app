@@ -29,13 +29,13 @@ npm run solve -- toaster
 
 ## Layout
 
-| Folder | What is in it |
-| --- | --- |
-| `src/sim` | The rules. Deterministic: no DOM, clock, trig or `Math.random`. |
-| `src/levels` | Level JSON and the loader that checks it. |
-| `src/render`, `src/input`, `src/audio` | Thin layers that read the sim or call its methods. |
-| `solutions` | One winning set of shots per level. |
-| `tools` | Solver, level checker and benchmark, all using the real sim. |
+| Folder                                 | What is in it                                                   |
+| -------------------------------------- | --------------------------------------------------------------- |
+| `src/sim`                              | The rules. Deterministic: no DOM, clock, trig or `Math.random`. |
+| `src/levels`                           | Level JSON and the loader that checks it.                       |
+| `src/render`, `src/input`, `src/audio` | Thin layers that read the sim or call its methods.              |
+| `solutions`                            | One winning set of shots per level.                             |
+| `tools`                                | Solver, level checker and benchmark, all using the real sim.    |
 
 `PLAN.md` records the rules that had to be guessed and how the sim works.
 
@@ -43,21 +43,14 @@ npm run solve -- toaster
 
 ```json
 {
-  "id": "example", "name": "Example", "hint": "Shown until the first shot",
+  "id": "example",
+  "name": "Example",
+  "hint": "Shown until the first shot",
   "seed": 1,
   "balls": 40,
   "volleys": 3,
   "launcher": { "x": 5 },
-  "map": [
-    "........",
-    "#....#..",
-    "#....A..",
-    "######..",
-    "........",
-    "....#..#",
-    "....####",
-    "........"
-  ],
+  "map": ["........", "#....#..", "#....A..", "######..", "........", "....#..#", "....####", "........"],
   "legend": {
     "#": { "kind": "steel" },
     "A": { "kind": "door", "hp": 50 }
@@ -70,25 +63,25 @@ npm run solve -- toaster
 
 Positions count whole bricks from the top left; `.` is open space. The loader rejects unknown fields, leaking tanks, overlaps and impossible amounts, and says where the problem is.
 
-| Field | Meaning |
-| --- | --- |
-| `seed` | For the few random choices the sim makes. |
-| `balls`, `volleys` | Balls per volley (up to 200) and how many volleys. |
-| `launcher` | `x` may be a fraction. `y` defaults to half a brick above the bottom. |
-| `tanks` | Areas full of water at the start. Every side and the floor must be closed. |
-| `fire.need` | Water that puts it out, in bricks' worth: a full 4 by 2 tank holds 8. |
-| `fire.look` | What is burning: a name from `src/render/burning.ts`. |
+| Field              | Meaning                                                                    |
+| ------------------ | -------------------------------------------------------------------------- |
+| `seed`             | For the few random choices the sim makes.                                  |
+| `balls`, `volleys` | Balls per volley (up to 200) and how many volleys.                         |
+| `launcher`         | `x` may be a fraction. `y` defaults to half a brick above the bottom.      |
+| `tanks`            | Areas full of water at the start. Every side and the floor must be closed. |
+| `fire.need`        | Water that puts it out, in bricks' worth: a full 4 by 2 tank holds 8.      |
+| `fire.look`        | What is burning: a name from `src/render/burning.ts`.                      |
 
 Legend kinds:
 
-| Kind | Fields | Behaviour |
-| --- | --- | --- |
-| `brick` | `hp` | Loses 1 per hit and breaks at 0. |
-| `door` | `hp` | The same, but every cell with its letter is one brick. They must form a rectangle. |
-| `steel` | | Never breaks. |
-| `bomb` | `hp`, `blast` (default 20) | When it breaks, takes `blast` off all eight neighbours. |
-| `oneway` | `pass`: `up`, `down`, `left`, `right` | Balls pass in that direction only. Holds water. |
-| `deflector` | `corner`: `nw`, `ne`, `sw`, `se` | A 45 degree slope filling that corner. |
+| Kind        | Fields                                | Behaviour                                                                          |
+| ----------- | ------------------------------------- | ---------------------------------------------------------------------------------- |
+| `brick`     | `hp`                                  | Loses 1 per hit and breaks at 0.                                                   |
+| `door`      | `hp`                                  | The same, but every cell with its letter is one brick. They must form a rectangle. |
+| `steel`     |                                       | Never breaks.                                                                      |
+| `bomb`      | `hp`, `blast` (default 20)            | When it breaks, takes `blast` off all eight neighbours.                            |
+| `oneway`    | `pass`: `up`, `down`, `left`, `right` | Balls pass in that direction only. Holds water.                                    |
+| `deflector` | `corner`: `nw`, `ne`, `sw`, `se`      | A 45 degree slope filling that corner.                                             |
 
 Pickups last until the end of the volley: `split` (each ball becomes two), `pierce` (fly through numbered bricks, hitting each once) and `double` (2 per hit).
 

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:lan": "vite --host",
+    "phone": "vite --host",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
     "test": "vitest run",
     "build": "npm run typecheck && vite build",
@@ -14,8 +14,6 @@
     "levels": "vite-node tools/check.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
-    "typescript": "^7.1.2",
     "vite": "^7.3.8",
     "vite-node": "^3.2.4",
     "vitest": "^3.2.7"

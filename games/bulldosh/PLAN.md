@@ -67,4 +67,4 @@ keep their own copy.
 ## Stages
 
 1. This plan. 2. Sim, loader, tests, benchmark. 3. One playable area, then **stop for phone feedback**.
-4. Bots, five areas, polish. 5. README.
+2. Bots, five areas, polish. 5. README.

@@ -68,4 +68,4 @@ The name, logo, palette, art and layout are not reused.
 ## Stages
 
 1. This plan. 2. Sim, loader, tests, benchmark. 3. One playable level, then **stop for phone feedback**.
-4. Solver, 10 levels, polish. 5. README.
+2. Solver, 10 levels, polish. 5. README.

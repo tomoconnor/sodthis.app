@@ -15,17 +15,20 @@ Read CLAUDE.md first for the rules, and PLAN.md for the design. Delete this file
 ## Stage 4, from the owner's brief
 
 **Economy bots** in `tools/`, using the real sim: upgrades first, gates first, best return on investment.
+
 - All three must finish. Report time per area, total time and longest gap between purchases.
 - Targets: no gap over 3 minutes, and at most 40% between fastest and slowest. State that bot times are not human times.
 - `tests/driver.ts` has a simple heap-to-pit driver to start from.
 
 **Content**: five areas, an ending and a results screen, 30 to 45 minutes in all.
+
 - Rarer gems are heavier and worth more, with a distinct shape and colour each.
 - Upgrades must feel different: wider blade, side plates, stronger engine, magnet, a second pit nearer the gems.
 - The core choice is to upgrade now or open the next area. There must always be enough reachable gems for the next gate
   after buying every upgrade on offer; the loader already checks this.
 
 **Polish**
+
 - Gem rattle, engine note under load, coin sounds, purchase effects. WebAudio with mute; vibration where supported.
 - Pause, restart, reduced motion.
 - Autosave of the full state, versioned, keys named `sodthis:bulldosh:<key>`. Cope with no storage or a corrupt save.

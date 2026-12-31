@@ -1,6 +1,0 @@
-node_modules
-dist
-.DS_Store
-*.local
-# Screenshots of other people's ads: kept locally, not redistributed.
-reference

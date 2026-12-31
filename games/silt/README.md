@@ -41,13 +41,13 @@ npm run levels     # checks every level's saved solutions and rates its difficul
 
 ## Layout
 
-| Path | What it is |
-| --- | --- |
-| `src/sim` | All game logic. Pure and deterministic: no DOM, clock or `Math.random` |
-| `src/render`, `src/input`, `src/audio` | Thin layers over the sim |
-| `src/levels` | Level JSON and the validating loader |
-| `solutions` | Saved winning moves for each level |
-| `tools` | Solver and level checker, running the same sim |
+| Path                                   | What it is                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `src/sim`                              | All game logic. Pure and deterministic: no DOM, clock or `Math.random` |
+| `src/render`, `src/input`, `src/audio` | Thin layers over the sim                                               |
+| `src/levels`                           | Level JSON and the validating loader                                   |
+| `solutions`                            | Saved winning moves for each level                                     |
+| `tools`                                | Solver and level checker, running the same sim                         |
 
 The sim runs at 120 ticks a second. Once nothing can move it stops completely, including its random number generator, so waiting never changes an outcome. Feel settings such as pour speed are in `src/sim/constants.ts`. Changing any that affect sand means solving the levels again.
 
@@ -65,7 +65,10 @@ Add a file to `src/levels`. File names set the order. Positions and sizes are in
   "walls": [{ "x": 0, "y": 5, "w": 1, "h": 1 }],
   "trays": [
     {
-      "x": 0, "y": 0, "w": 4, "h": 2,
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 2,
       "sand": [{ "color": "clay", "x": 0, "y": 1, "w": 4, "h": 1 }]
     }
   ],
@@ -100,12 +103,12 @@ npm run solve -- 09-keystone.json --save
 
 It runs a best-first search over whole moves: put a block somewhere it can reach, then wait for the sand to settle.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--mode exact\|sweep` | both | Which last-grains rule to play under |
-| `--ms`, `--nodes` | 30000, 400000 | Limits for each search |
-| `--move-cost` | 2 | Higher looks for shorter solutions, more slowly |
-| `--save` | off | Write to `solutions/`, unless the saved line still works and is no longer |
+| Option                | Default       | Meaning                                                                   |
+| --------------------- | ------------- | ------------------------------------------------------------------------- |
+| `--mode exact\|sweep` | both          | Which last-grains rule to play under                                      |
+| `--ms`, `--nodes`     | 30000, 400000 | Limits for each search                                                    |
+| `--move-cost`         | 2             | Higher looks for shorter solutions, more slowly                           |
+| `--save`              | off           | Write to `solutions/`, unless the saved line still works and is no longer |
 
 Results are one of:
 

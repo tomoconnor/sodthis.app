@@ -1,8 +1,4 @@
 import { defineConfig } from 'vitest/config';
+import { gameConfig } from '../../vite.shared';
 
-export default defineConfig({
-  // Relative asset paths, so the build works from any folder on any host.
-  base: './',
-  build: { target: 'es2022' },
-  test: { include: ['tests/**/*.test.ts'] },
-});
+export default defineConfig(gameConfig('hose-job'));

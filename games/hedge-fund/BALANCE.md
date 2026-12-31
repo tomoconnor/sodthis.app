@@ -10,38 +10,38 @@ Cells show wins, mean time, and mean health left (or horde killed, if it never w
 - **search** tries schedules in the sim on the level’s own seed; its best plan is then played on every seed.
 - **clumsy** plays that plan 1.5 s late with an aim that wanders by up to a unit.
 
-| Level | centre | greedy | novice | other lane | search | clumsy | One lane is enough? |
-|---|---|---|---|---|---|---|---|
-| 1. First Shots | 0/5 · 36s · 45% killed | 5/5 · 21s · 100% health | 20/20 · 21s · 100% health | – | 5/5 · 21s · 100% health | 5/5 · 22s · 100% health | yes |
-| 2. Pick a Lane | 5/5 · 37s · 38% health | 5/5 · 30s · 100% health | 20/20 · 31s · 100% health | – | 5/5 · 30s · 100% health | 5/5 · 31s · 100% health | yes |
-| 3. Stacked Gates | 5/5 · 30s · 100% health | 5/5 · 30s · 100% health | 20/20 · 30s · 100% health | – | 5/5 · 30s · 100% health | 5/5 · 30s · 100% health | yes |
-| 4. Cut Your Way In | 0/5 · 62s · 29% killed | 0/5 · 58s · 30% killed | 20/20 · 30s · 100% health | – | 5/5 · 25s · 100% health | 5/5 · 26s · 100% health | yes |
-| 5. Thick and Thin | 0/5 · 50s · 17% killed | 0/5 · 50s · 17% killed | 20/20 · 38s · 100% health | 5/5 · 57s · 100% health | 5/5 · 29s · 100% health | 5/5 · 29s · 100% health | yes |
-| 6. Buy Some Time | 0/5 · 60s · 45% killed | 0/5 · 60s · 45% killed | 20/20 · 42s · 100% health | 5/5 · 37s · 100% health | 5/5 · 34s · 100% health | 5/5 · 35s · 100% health | yes |
-| 7. The Back Door | 0/5 · 68s · 53% killed | 0/5 · 68s · 53% killed | 20/20 · 37s · 100% health | 5/5 · 42s · 100% health | 5/5 · 29s · 100% health | 5/5 · 31s · 100% health | yes |
-| 8. Double Hedged | 0/5 · 64s · 36% killed | 0/5 · 64s · 36% killed | 20/20 · 33s · 100% health | 5/5 · 37s · 100% health | 5/5 · 26s · 100% health | 5/5 · 27s · 100% health | yes |
-| 9. Portfolio Theory | 0/5 · 62s · 24% killed | 2/5 · 73s · 29% health | 20/20 · 39s · 100% health | 5/5 · 35s · 100% health | 5/5 · 33s · 100% health | 5/5 · 33s · 100% health | yes |
-| 10. Compound Interest | 0/5 · 45s · 10% killed | 0/5 · 45s · 10% killed | 20/20 · 34s · 100% health | 0/5 · 44s · 6% killed | 5/5 · 30s · 100% health | 5/5 · 29s · 100% health | yes |
-| 11. Narrow Margins | 0/5 · 40s · 23% killed | 5/5 · 25s · 100% health | 20/20 · 25s · 100% health | – | 5/5 · 25s · 100% health | 5/5 · 25s · 100% health | yes |
-| 12. Short Selling | 0/5 · 48s · 57% killed | 0/5 · 48s · 57% killed | 20/20 · 22s · 100% health | 5/5 · 22s · 100% health | 5/5 · 18s · 100% health | 5/5 · 19s · 100% health | yes |
-| 13. Bottleneck | 0/5 · 43s · 89% killed | 0/5 · 43s · 89% killed | 20/20 · 29s · 100% health | 5/5 · 29s · 100% health | 5/5 · 23s · 100% health | 5/5 · 25s · 100% health | yes |
-| 14. Leverage | 0/5 · 49s · 31% killed | 0/5 · 49s · 31% killed | 20/20 · 31s · 100% health | 5/5 · 34s · 100% health | 5/5 · 25s · 100% health | 5/5 · 27s · 100% health | yes |
-| 15. Spread Betting | 0/5 · 52s · 20% killed | 0/5 · 52s · 20% killed | 20/20 · 32s · 100% health | 1/5 · 43s · 5% health | 5/5 · 26s · 100% health | 5/5 · 28s · 100% health | yes |
-| 16. High Frequency | 0/5 · 49s · 72% killed | 0/5 · 49s · 72% killed | 20/20 · 30s · 100% health | 5/5 · 29s · 100% health | 5/5 · 24s · 100% health | 5/5 · 26s · 100% health | yes |
-| 17. Blue Chip | 0/5 · 52s · 7% killed | 0/5 · 52s · 7% killed | 20/20 · 28s · 100% health | 5/5 · 32s · 100% health | 5/5 · 22s · 100% health | 5/5 · 24s · 100% health | yes |
-| 18. No Free Lunch | 0/5 · 50s · 4% killed | 0/5 · 50s · 4% killed | 20/20 · 37s · 100% health | 5/5 · 30s · 100% health | 5/5 · 29s · 100% health | 5/5 · 31s · 100% health | yes |
-| 19. Flash Crash | 0/5 · 42s · 7% killed | 0/5 · 42s · 7% killed | 20/20 · 31s · 100% health | 5/5 · 32s · 100% health | 5/5 · 28s · 100% health | 5/5 · 30s · 100% health | yes |
-| 20. Dividend Day | 0/5 · 52s · 23% killed | 0/5 · 52s · 19% killed | 20/20 · 31s · 100% health | 5/5 · 35s · 100% health | 5/5 · 25s · 100% health | 5/5 · 27s · 100% health | yes |
-| 21. Hostile Takeover | 0/5 · 44s · 7% killed | 0/5 · 44s · 7% killed | 20/20 · 31s · 100% health | 5/5 · 26s · 100% health | 5/5 · 26s · 100% health | 5/5 · 27s · 100% health | yes |
-| 22. Doubling Up | 0/5 · 47s · 16% killed | 0/5 · 47s · 16% killed | 20/20 · 33s · 100% health | 5/5 · 38s · 100% health | 5/5 · 28s · 100% health | 5/5 · 30s · 100% health | yes |
-| 23. Inside Track | 0/5 · 46s · 12% killed | 0/5 · 47s · 12% killed | 20/20 · 32s · 100% health | 5/5 · 33s · 100% health | 5/5 · 26s · 100% health | 5/5 · 28s · 100% health | yes |
-| 24. Reinvest | 0/5 · 50s · 4% killed | 0/5 · 50s · 4% killed | 20/20 · 28s · 100% health | 4/5 · 50s · 45% health | 5/5 · 22s · 100% health | 5/5 · 24s · 100% health | yes |
-| 25. Zero Tolerance | 0/5 · 47s · 5% killed | 0/5 · 47s · 5% killed | 20/20 · 34s · 100% health | 5/5 · 27s · 100% health | 5/5 · 28s · 100% health | 5/5 · 30s · 100% health | yes |
-| 26. Wide Boys | 0/5 · 48s · 30% killed | 0/5 · 48s · 30% killed | 20/20 · 32s · 100% health | 5/5 · 27s · 100% health | 5/5 · 25s · 100% health | 5/5 · 27s · 100% health | yes |
-| 27. Black Swan | 0/5 · 43s · 2% killed | 0/5 · 43s · 2% killed | 20/20 · 32s · 100% health | 0/5 · 44s · 16% killed | 5/5 · 30s · 100% health | 5/5 · 28s · 100% health | yes |
-| 28. Quantitative Easing | 0/5 · 59s · 0% killed | 0/5 · 59s · 0% killed | 20/20 · 31s · 100% health | 0/5 · 59s · 0% killed | 5/5 · 25s · 100% health | 5/5 · 26s · 100% health | yes |
-| 29. Hyperinflation | 0/5 · 66s · 0% killed | 0/5 · 66s · 0% killed | 20/20 · 34s · 100% health | 0/5 · 66s · 0% killed | 5/5 · 30s · 100% health | 5/5 · 32s · 100% health | yes |
-| 30. Too Big to Fail | 0/5 · 70s · 0% killed | 0/5 · 70s · 0% killed | 20/20 · 32s · 100% health | 0/5 · 70s · 0% killed | 5/5 · 26s · 100% health | 5/5 · 27s · 100% health | yes |
+| Level                   | centre                  | greedy                  | novice                    | other lane              | search                  | clumsy                  | One lane is enough? |
+| ----------------------- | ----------------------- | ----------------------- | ------------------------- | ----------------------- | ----------------------- | ----------------------- | ------------------- |
+| 1. First Shots          | 0/5 · 36s · 45% killed  | 5/5 · 21s · 100% health | 20/20 · 21s · 100% health | –                       | 5/5 · 21s · 100% health | 5/5 · 22s · 100% health | yes                 |
+| 2. Pick a Lane          | 5/5 · 37s · 38% health  | 5/5 · 30s · 100% health | 20/20 · 31s · 100% health | –                       | 5/5 · 30s · 100% health | 5/5 · 31s · 100% health | yes                 |
+| 3. Stacked Gates        | 5/5 · 30s · 100% health | 5/5 · 30s · 100% health | 20/20 · 30s · 100% health | –                       | 5/5 · 30s · 100% health | 5/5 · 30s · 100% health | yes                 |
+| 4. Cut Your Way In      | 0/5 · 62s · 29% killed  | 0/5 · 58s · 30% killed  | 20/20 · 30s · 100% health | –                       | 5/5 · 25s · 100% health | 5/5 · 26s · 100% health | yes                 |
+| 5. Thick and Thin       | 0/5 · 50s · 17% killed  | 0/5 · 50s · 17% killed  | 20/20 · 38s · 100% health | 5/5 · 57s · 100% health | 5/5 · 29s · 100% health | 5/5 · 29s · 100% health | yes                 |
+| 6. Buy Some Time        | 0/5 · 60s · 45% killed  | 0/5 · 60s · 45% killed  | 20/20 · 42s · 100% health | 5/5 · 37s · 100% health | 5/5 · 34s · 100% health | 5/5 · 35s · 100% health | yes                 |
+| 7. The Back Door        | 0/5 · 68s · 53% killed  | 0/5 · 68s · 53% killed  | 20/20 · 37s · 100% health | 5/5 · 42s · 100% health | 5/5 · 29s · 100% health | 5/5 · 31s · 100% health | yes                 |
+| 8. Double Hedged        | 0/5 · 64s · 36% killed  | 0/5 · 64s · 36% killed  | 20/20 · 33s · 100% health | 5/5 · 37s · 100% health | 5/5 · 26s · 100% health | 5/5 · 27s · 100% health | yes                 |
+| 9. Portfolio Theory     | 0/5 · 62s · 24% killed  | 2/5 · 73s · 29% health  | 20/20 · 39s · 100% health | 5/5 · 35s · 100% health | 5/5 · 33s · 100% health | 5/5 · 33s · 100% health | yes                 |
+| 10. Compound Interest   | 0/5 · 45s · 10% killed  | 0/5 · 45s · 10% killed  | 20/20 · 34s · 100% health | 0/5 · 44s · 6% killed   | 5/5 · 30s · 100% health | 5/5 · 29s · 100% health | yes                 |
+| 11. Narrow Margins      | 0/5 · 40s · 23% killed  | 5/5 · 25s · 100% health | 20/20 · 25s · 100% health | –                       | 5/5 · 25s · 100% health | 5/5 · 25s · 100% health | yes                 |
+| 12. Short Selling       | 0/5 · 48s · 57% killed  | 0/5 · 48s · 57% killed  | 20/20 · 22s · 100% health | 5/5 · 22s · 100% health | 5/5 · 18s · 100% health | 5/5 · 19s · 100% health | yes                 |
+| 13. Bottleneck          | 0/5 · 43s · 89% killed  | 0/5 · 43s · 89% killed  | 20/20 · 29s · 100% health | 5/5 · 29s · 100% health | 5/5 · 23s · 100% health | 5/5 · 25s · 100% health | yes                 |
+| 14. Leverage            | 0/5 · 49s · 31% killed  | 0/5 · 49s · 31% killed  | 20/20 · 31s · 100% health | 5/5 · 34s · 100% health | 5/5 · 25s · 100% health | 5/5 · 27s · 100% health | yes                 |
+| 15. Spread Betting      | 0/5 · 52s · 20% killed  | 0/5 · 52s · 20% killed  | 20/20 · 32s · 100% health | 1/5 · 43s · 5% health   | 5/5 · 26s · 100% health | 5/5 · 28s · 100% health | yes                 |
+| 16. High Frequency      | 0/5 · 49s · 72% killed  | 0/5 · 49s · 72% killed  | 20/20 · 30s · 100% health | 5/5 · 29s · 100% health | 5/5 · 24s · 100% health | 5/5 · 26s · 100% health | yes                 |
+| 17. Blue Chip           | 0/5 · 52s · 7% killed   | 0/5 · 52s · 7% killed   | 20/20 · 28s · 100% health | 5/5 · 32s · 100% health | 5/5 · 22s · 100% health | 5/5 · 24s · 100% health | yes                 |
+| 18. No Free Lunch       | 0/5 · 50s · 4% killed   | 0/5 · 50s · 4% killed   | 20/20 · 37s · 100% health | 5/5 · 30s · 100% health | 5/5 · 29s · 100% health | 5/5 · 31s · 100% health | yes                 |
+| 19. Flash Crash         | 0/5 · 42s · 7% killed   | 0/5 · 42s · 7% killed   | 20/20 · 31s · 100% health | 5/5 · 32s · 100% health | 5/5 · 28s · 100% health | 5/5 · 30s · 100% health | yes                 |
+| 20. Dividend Day        | 0/5 · 52s · 23% killed  | 0/5 · 52s · 19% killed  | 20/20 · 31s · 100% health | 5/5 · 35s · 100% health | 5/5 · 25s · 100% health | 5/5 · 27s · 100% health | yes                 |
+| 21. Hostile Takeover    | 0/5 · 44s · 7% killed   | 0/5 · 44s · 7% killed   | 20/20 · 31s · 100% health | 5/5 · 26s · 100% health | 5/5 · 26s · 100% health | 5/5 · 27s · 100% health | yes                 |
+| 22. Doubling Up         | 0/5 · 47s · 16% killed  | 0/5 · 47s · 16% killed  | 20/20 · 33s · 100% health | 5/5 · 38s · 100% health | 5/5 · 28s · 100% health | 5/5 · 30s · 100% health | yes                 |
+| 23. Inside Track        | 0/5 · 46s · 12% killed  | 0/5 · 47s · 12% killed  | 20/20 · 32s · 100% health | 5/5 · 33s · 100% health | 5/5 · 26s · 100% health | 5/5 · 28s · 100% health | yes                 |
+| 24. Reinvest            | 0/5 · 50s · 4% killed   | 0/5 · 50s · 4% killed   | 20/20 · 28s · 100% health | 4/5 · 50s · 45% health  | 5/5 · 22s · 100% health | 5/5 · 24s · 100% health | yes                 |
+| 25. Zero Tolerance      | 0/5 · 47s · 5% killed   | 0/5 · 47s · 5% killed   | 20/20 · 34s · 100% health | 5/5 · 27s · 100% health | 5/5 · 28s · 100% health | 5/5 · 30s · 100% health | yes                 |
+| 26. Wide Boys           | 0/5 · 48s · 30% killed  | 0/5 · 48s · 30% killed  | 20/20 · 32s · 100% health | 5/5 · 27s · 100% health | 5/5 · 25s · 100% health | 5/5 · 27s · 100% health | yes                 |
+| 27. Black Swan          | 0/5 · 43s · 2% killed   | 0/5 · 43s · 2% killed   | 20/20 · 32s · 100% health | 0/5 · 44s · 16% killed  | 5/5 · 30s · 100% health | 5/5 · 28s · 100% health | yes                 |
+| 28. Quantitative Easing | 0/5 · 59s · 0% killed   | 0/5 · 59s · 0% killed   | 20/20 · 31s · 100% health | 0/5 · 59s · 0% killed   | 5/5 · 25s · 100% health | 5/5 · 26s · 100% health | yes                 |
+| 29. Hyperinflation      | 0/5 · 66s · 0% killed   | 0/5 · 66s · 0% killed   | 20/20 · 34s · 100% health | 0/5 · 66s · 0% killed   | 5/5 · 30s · 100% health | 5/5 · 32s · 100% health | yes                 |
+| 30. Too Big to Fail     | 0/5 · 70s · 0% killed   | 0/5 · 70s · 0% killed   | 20/20 · 32s · 100% health | 0/5 · 70s · 0% killed   | 5/5 · 26s · 100% health | 5/5 · 27s · 100% health | yes                 |
 
 ## Winning plans found
 
