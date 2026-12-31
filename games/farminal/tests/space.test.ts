@@ -1,4 +1,4 @@
-import { StateHash } from '@sodthis/sim-core';
+import { Mulberry32, StateHash } from '@sodthis/sim-core';
 import { describe, expect, it } from 'vitest';
 import {
   apart,
@@ -146,6 +146,39 @@ describe('keeping in touch', () => {
     years(space, RIPE);
     expect(space.touch()[out]).toBe(true);
   });
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))(
+    'is always possible for every farm, by doing as it says (%i)',
+    (seed) => {
+      const space = farmed(...STARS.map((_, i) => i).slice(1));
+      // One star still wild, or it would all be over.
+      const wild = STARS.findIndex((_, i) => i > 0 && BESIDE[i].length > 3 && i % 8 === seed % 8);
+      space.state[wild] = WILD;
+      space.most = STARS.length;
+      // Every gate spent badly, round home.
+      const rng = new Mulberry32(seed);
+      while (space.spare > 0) {
+        const [from, to] = [0, 1].map(() => HERE[rng.uint32() % HERE.length]);
+        space.run({ act: 'gate', from, to });
+      }
+      let steps = 0;
+      for (; steps < 80; steps++) {
+        const touch = space.touch();
+        const out = STARS.findIndex((_, i) => space.state[i] === FARM && !touch[i]);
+        if (out < 0) break;
+        const way = space.wayTo(out);
+        if (way) {
+          expect(way.wait).toBe(false);
+          ok(space, { act: 'check', star: way.star });
+          space.age[way.star] = RIPE;
+          continue;
+        }
+        if (space.spare < 1) ok(space, { act: 'close', star: space.idlest!.star });
+        const from = STARS.findIndex((_, i) => touch[i] && space.gateOf(i) === null && space.touch()[i]);
+        ok(space, { act: 'gate', from, to: out });
+      }
+      expect(steps).toBeLessThan(80);
+    },
+  );
   it('is lost beyond a farm that goes', () => {
     const { space } = spread();
     const before = space.touch().filter(Boolean).length;

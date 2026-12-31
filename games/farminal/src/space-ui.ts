@@ -179,20 +179,22 @@ export class SpaceUi {
     const gate = space.gateOf(i);
     const make = Number(space.makes(i).toFixed(1));
     const gain = space.relayGain(i);
+    const way = space.wayTo(i);
+    // With every gate used, one can be moved to a farm that nothing else can reach.
+    const idle = farm && !touch && !way && space.spare < 1 && gate === null ? space.idlest : null;
     const could = space.spare > 0 && gate === null && space.count > 1;
     let about: string;
     if (space.whole) about = 'Farm.';
     else if (farm) {
       const left = space.turns - space.doubt[i];
-      const fixes = space.relaysFor(i).length;
       const how =
-        space.checks[i] && !touch
-          ? 'This relay has no signal to pass on.'
-          : fixes > 0
-            ? 'Make one of the ringed farms a relay.'
-            : space.spare > 0
-              ? 'It needs a warp gate to a green farm.'
-              : 'It needs a warp gate, or a chain of farms back to home.';
+        space.relaysFor(i).length > 0
+          ? 'Make a ringed farm a relay.'
+          : way?.wait
+            ? 'Wait for the ringed relay to start.'
+            : way
+              ? 'It needs a few relays in a row. Start with the ringed farm.'
+              : 'Too far for relays: it needs a warp gate.';
       const settling = space.age[i] < RIPE;
       const job = space.checks[i]
         ? settling
@@ -219,7 +221,21 @@ export class SpaceUi {
     else if (!farm && from === null) about = 'Too far away for now.';
     this.put(
       'block',
-      [i, state, about, no, cost, gate, could, gain, touch, space.checks[i], this.linking].join(),
+      [
+        i,
+        state,
+        about,
+        no,
+        cost,
+        gate,
+        could,
+        gain,
+        touch,
+        idle?.star,
+        idle?.loses,
+        space.checks[i],
+        this.linking,
+      ].join(),
       () => {
         this.block.replaceChildren();
         const head = element('div', 'head', this.block);
@@ -251,6 +267,15 @@ export class SpaceUi {
                 : 'Make it a relay',
           );
         if (gate !== null) button('use', row, () => this.act.space({ act: 'close', star: i }), 'Remove warp gate');
+        else if (idle)
+          button(
+            'use',
+            row,
+            () => {
+              if (this.act.space({ act: 'close', star: idle.star })) this.linking = i;
+            },
+            idle.loses > 0 ? `Move a gate here (${idle.loses} lose signal)` : 'Move a gate here',
+          );
         else if (could)
           button(
             `use${this.linking === i ? ' on' : ''}`,

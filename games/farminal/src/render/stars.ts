@@ -410,7 +410,11 @@ export class Stars {
       const had = touch.filter(Boolean).length;
       const good = ends.filter((i) => space.touch(-1, [linking, i]).filter(Boolean).length > had);
       call(good.length > 0 ? good : ends, '#d9c2ff');
-    } else if (picked !== null) call(space.relaysFor(picked), '#ffffff');
+    } else if (picked !== null) {
+      const relays = space.relaysFor(picked);
+      const way = space.wayTo(picked);
+      call(relays.length > 0 || !way ? relays : [way.star], '#ffffff');
+    }
     if (picked !== null) {
       const from = space.state[picked] === FARM ? null : space.from(picked);
       const p = spot(picked);

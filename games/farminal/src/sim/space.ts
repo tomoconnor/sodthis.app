@@ -30,7 +30,7 @@ const SPEED = 2.4;
 /** There are never more strays than this share of your farms. They cannot agree on anything. */
 const QUARREL = 1 / 3;
 /** A warp gate comes with this many farms. It links any two of them, as if they were side by side. */
-export const GATES = [5, 10, 17, 24] as const;
+export const GATES = [5, 9, 13, 17, 22, 28] as const;
 /** At each of these, a copy goes wrong at whichever farm is furthest from a check, in touch or not. */
 export const SLIPS = [9, 16, 23, 30] as const;
 /** Years that a farm which has been brought back keeps its word, whatever happens. */
@@ -311,6 +311,50 @@ export class Space {
     return STARS.map((_, i) => i).filter(
       (i) => i !== HOME_STAR && touch[i] && this.state[i] === FARM && !this.checks[i] && this.asRelay(i)[star],
     );
+  }
+  /**
+   * What would bring signal nearer to a farm along the links: the farm to make a relay, or the relay to wait for.
+   * Null if it is cut off, so that only a gate would do.
+   */
+  wayTo(star: number): { star: number; wait: boolean } | null {
+    const touch = this.touch();
+    if (this.state[star] !== FARM || touch[star]) return null;
+    // Outwards from the farm, to the first one that has signal. Its neighbour is near enough to hear it as a relay.
+    const seen = new Set([star]);
+    for (const i of seen) {
+      if (touch[i]) return i === HOME_STAR ? null : { star: i, wait: this.checks[i] === 1 };
+      const through = this.gateOf(i);
+      for (const n of through === null ? BESIDE[i] : [through, ...BESIDE[i]]) if (this.state[n] === FARM) seen.add(n);
+    }
+    return null;
+  }
+  /** How many farms are joined to home at all, so that relays could bring them signal. */
+  private get joined(): number {
+    const seen = new Set([HOME_STAR]);
+    for (const i of seen) {
+      const through = this.gateOf(i);
+      for (const n of through === null ? BESIDE[i] : [through, ...BESIDE[i]]) if (this.state[n] === FARM) seen.add(n);
+    }
+    return seen.size;
+  }
+  /**
+   * The gate that would be missed least, by one of its ends, and how many farms would lose signal without it. One that
+   * relays could stand in for goes before the only way to somewhere, or gates would be moved back and forth for ever.
+   */
+  get idlest(): { star: number; loses: number } | null {
+    const had = this.touch().filter(Boolean).length;
+    const all = this.joined;
+    const { gates } = this;
+    let best: { star: number; loses: number; cuts: number } | null = null;
+    for (const gate of gates) {
+      this.gates = gates.filter((g) => g !== gate);
+      const loses = had - this.touch().filter(Boolean).length;
+      const cuts = all - this.joined;
+      if (!best || cuts < best.cuts || (cuts === best.cuts && loses < best.loses))
+        best = { star: gate[0], loses, cuts };
+    }
+    this.gates = gates;
+    return best && { star: best.star, loses: best.loses };
   }
   /** Who would have signal if a farm were a relay. Nothing is changed. */
   private asRelay(star: number): boolean[] {

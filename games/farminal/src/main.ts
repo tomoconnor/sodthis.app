@@ -1096,7 +1096,7 @@ function start(root: HTMLElement): void {
       const name = 'star' in n ? STARS[n.star].name : '';
       if (n.is === 'farm' && n.back) ui.say(`${name} is back. It says it is very sorry.`, 4);
       if (n.is === 'doubt') {
-        const fix = space.relaysFor(n.star).length > 0;
+        const fix = space.wayTo(n.star) !== null;
         if (
           explain('signal', `${name} has no signal`, [
             'Home sends out a signal that keeps farms in line. It fades with distance, and this one is too far away. In time it will go astray.',
