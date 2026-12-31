@@ -20,7 +20,7 @@ The name, logo, palette, art and layout are not reused.
    never alters a result.
 3. **The ceiling is solid**, like the sides. Only the bottom is open, for both balls and water.
 4. **Balls pass through the fire and the burning thing.** Neither blocks water either.
-5. **The fire uses up water that touches it**, until it has had what it needs. Then it is out and you win at once.
+5. **The fire uses up water that lands in it**, until it has had what it needs. Then it is out and you win at once.
 6. **You lose as soon as water on the board + water already used is less than the fire needs.** Water stuck in a
    dead end still counts as on the board, because a later shot might free it.
 7. **Hitting two bricks at the same instant** (an inside corner) costs each of them 1.
@@ -31,7 +31,15 @@ The name, logo, palette, art and layout are not reused.
     always hold back water. A bomb damages all eight neighbours when it breaks, and can set off other bombs.
 11. **Pierce and double damage apply to the whole volley** from the moment any ball touches them. **Split** stays open
     for the rest of the volley and splits each ball once. A pickup that was touched is gone after that volley.
-12. **A ball expires after 25 seconds.** Dragging back below the launcher cancels the shot.
+12. **A ball expires after 25 seconds.** Sliding down onto the buttons (or, with a mouse, below the
+    launcher) cancels the shot.
+
+## Changed after playing it
+
+- **Aiming by thumb is relative.** Pointing at the finger was hard: near the edge a pixel was worth almost half a
+  degree, and the thumb hid the target. Now sliding sideways turns the line from where it was, slowly for precision.
+  A mouse still points directly.
+- **Water runs over the burning thing and pools round it** instead of vanishing at the edge of the fire's box.
 
 ## Sim
 

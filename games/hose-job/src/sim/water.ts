@@ -3,6 +3,8 @@ import type { Rect } from './types';
 
 /** Most water that crosses from one cell to the next, sideways or upwards, per tick. */
 const FLOW = FULL / 2;
+/** Most landed water the fire uses per cell per tick. Slow enough for a pool to build up. */
+const SOAK = FULL / 16;
 
 /**
  * Water as whole units in a grid of cells. Every move either lowers water or
@@ -258,12 +260,20 @@ export class Water {
     return moved;
   }
 
+  /**
+   * Water counts once it has landed, so it is seen pouring over whatever is burning
+   * and pooling round it. Nothing gets out through the bottom of the fire unused.
+   */
   private feedFire(): boolean {
-    const { w, vol, fire } = this;
+    const { w, h, vol, solid, falling, fire } = this;
     let burnt = false;
     for (let y = fire.y; y < fire.y + fire.h; y++) {
+      const last = y === fire.y + fire.h - 1;
       for (let i = y * w + fire.x; i < y * w + fire.x + fire.w; i++) {
-        const m = Math.min(vol[i], this.need - this.used);
+        const leaving = last && (y === h - 1 || !solid[i + w]);
+        const landed = !falling[i] && (solid[i + w] || vol[i + w] === FULL);
+        if (!landed && !leaving) continue;
+        const m = Math.min(vol[i], leaving ? FULL : SOAK, this.need - this.used);
         if (m === 0) continue;
         vol[i] -= m;
         this.used += m;

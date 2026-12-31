@@ -1,5 +1,6 @@
 import './style.css';
 import { trackAim } from './input/aim';
+import { Steering } from './input/steer';
 import { LEVELS } from './levels';
 import { Renderer } from './render/renderer';
 import { aimTowards, History, Sim, TICK_RATE } from './sim';
@@ -41,26 +42,50 @@ sim.listener = { hit: (brick) => renderer.flash(brick) };
 let aim: number | null = null;
 let speed = 1;
 
-const aimAt = (clientX: number, clientY: number): number | null => {
-  if (sim.phase !== 'aim') return null;
-  const { x, y } = renderer.toBoard(clientX, clientY);
+/** A mouse is precise and hides nothing, so it simply points. Thumbs steer. */
+let steering: Steering | null = null;
+const pointAt = (e: PointerEvent): number | null => {
+  const { x, y } = renderer.toBoard(e.clientX, e.clientY);
   return aimTowards(x - sim.level.launcher.x, y - sim.level.launcher.y);
 };
+/** Sliding down onto the buttons takes the shot back. */
+const offBoard = (e: PointerEvent): boolean => e.clientY > stage.getBoundingClientRect().bottom;
+const drag = (e: PointerEvent): void => {
+  if (sim.phase !== 'aim') aim = null;
+  else if (e.pointerType === 'mouse') aim = pointAt(e);
+  else {
+    const at = steering?.slide(e.clientX, e.timeStamp) ?? null;
+    aim = offBoard(e) ? null : at;
+  }
+};
 trackAim(stage, {
-  drag: (x, y) => (aim = aimAt(x, y)),
-  release: (x, y) => {
-    const at = aimAt(x, y);
+  press: (e) => {
+    steering = e.pointerType === 'mouse' || sim.phase !== 'aim' ? null : new Steering(sim.aim, e.clientX, e.timeStamp);
+    drag(e);
+  },
+  drag,
+  release: (e) => {
+    drag(e);
+    const at = aim !== null && steering ? steering.release(e.timeStamp) : aim;
     aim = null;
+    steering = null;
     if (at === null) return;
     history.fire(at);
     hint.hidden = true;
   },
-  cancel: () => (aim = null),
+  cancel: () => {
+    aim = null;
+    steering = null;
+  },
 });
 
 const startAgain = () => {
+  // Keep the last aim: the next try is often a small correction to it.
+  const last = sim.aim;
   history.restart();
+  sim.aim = last;
   aim = null;
+  steering = null;
 };
 restart.addEventListener('click', startAgain);
 $('.panel button').addEventListener('click', startAgain);
@@ -72,7 +97,7 @@ fast.addEventListener('click', () => {
 });
 
 $('#name').textContent = sim.level.name;
-hint.textContent = sim.level.hint;
+hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Slide sideways to aim, let go to fire' : sim.level.hint;
 const need = sim.level.fire.need / sim.totalWater;
 $('.meter .need').style.left = `${need * 100}%`;
 

@@ -68,6 +68,10 @@ export class Renderer {
     this.background();
     this.burning(now);
     this.water();
+    // Again, faintly: whatever is burning shows through the water in front of it.
+    g.globalAlpha = 0.4;
+    this.burning(now);
+    g.globalAlpha = 1;
     this.updateBricks();
     g.drawImage(this.bricks, 0, 0);
     this.flashes(now);

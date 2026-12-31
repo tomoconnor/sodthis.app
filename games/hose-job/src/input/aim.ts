@@ -1,7 +1,7 @@
 export interface AimHandlers {
-  /** Called while the pointer is held, in client coordinates. */
-  drag(clientX: number, clientY: number): void;
-  release(clientX: number, clientY: number): void;
+  press(e: PointerEvent): void;
+  drag(e: PointerEvent): void;
+  release(e: PointerEvent): void;
   cancel(): void;
 }
 
@@ -19,15 +19,15 @@ export function trackAim(el: HTMLElement, on: AimHandlers): void {
     } catch {
       // The pointer is already gone; a later press will take over.
     }
-    on.drag(e.clientX, e.clientY);
+    on.press(e);
   });
   el.addEventListener('pointermove', (e) => {
-    if (e.pointerId === active) on.drag(e.clientX, e.clientY);
+    if (e.pointerId === active) on.drag(e);
   });
   el.addEventListener('pointerup', (e) => {
     if (e.pointerId !== active) return;
     active = null;
-    on.release(e.clientX, e.clientY);
+    on.release(e);
   });
   el.addEventListener('pointercancel', (e) => {
     if (e.pointerId !== active) return;

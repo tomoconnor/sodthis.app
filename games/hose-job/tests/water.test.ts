@@ -114,6 +114,20 @@ describe('water', () => {
     expect(sim.water.onBoard()).toBe(WATER_PER_BRICK);
   });
 
+  it('pours down through the fire and is only used once it lands', () => {
+    const sim = new Sim(board(['...', '#.#', '#D#', '#.#', '#.#', '#.#', '###', '...'], D, {
+      tanks: [{ x: 1, y: 1, w: 1, h: 1 }], fire: { x: 1, y: 3, w: 1, h: 3, need: WATER_PER_BRICK, look: 'car' },
+    }));
+    sim.fire(0);
+    sim.recall();
+    (sim as unknown as { damage(i: number, n: number): void }).damage(sim.level.bricks.findIndex((b) => b.kind === 'door'), 1);
+    while (sim.water.used === 0) sim.step();
+    // It has reached the floor, three bricks below the top of the fire.
+    expect(inRect(sim, { x: 1, y: 5, w: 1, h: 1 })).toBeGreaterThan(0);
+    while (sim.phase === 'volley') sim.step();
+    expect(sim.phase).toBe('won');
+  });
+
   it('always settles, and conserves volume, in random caves', () => {
     let s = 11;
     const rand = () => (s = (Math.imul(s, 48271) >>> 0) % 2147483647) / 2147483647;
