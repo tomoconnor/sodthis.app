@@ -349,6 +349,11 @@ function start(root: HTMLElement): void {
       if (cell !== stroke.cell) stroke.short = true;
       return;
     }
+    if (!lacks && (tool === 'till' || tool === 'water')) {
+      stroke.cell ??= cell;
+      boxTo(stroke.cell, cell);
+      return;
+    }
     // A quick finger skips tiles, so do every one on the way.
     for (const at of between(stroke.cell ?? cell, cell)) {
       if (at === stroke.cell) continue;
@@ -361,6 +366,46 @@ function start(root: HTMLElement): void {
       } else stroke.why = why;
     }
     stroke.cell = cell;
+  };
+  /** Marks out a box to till or water. Nothing is done until the finger lifts, so a second finger can call it off. */
+  let box: { to: number; todo: number[]; ghost: Ghost } | null = null;
+  const boxTo = (a: number, b: number): void => {
+    if (box?.to === b) return;
+    const [ax, ay, bx, by] = [a % WIDE, Math.floor(a / WIDE), b % WIDE, Math.floor(b / WIDE)];
+    const can: number[] = [];
+    // Row by row from where the finger went down, so that is what gets done if there are too few jobs.
+    for (let y = ay; ; y += Math.sign(by - ay)) {
+      for (let x = ax; ; x += Math.sign(bx - ax)) {
+        const c = commandFor(farm.cell(x, y));
+        if (c && farm.refusal(c) === null) can.push(farm.cell(x, y));
+        if (x === bx) break;
+      }
+      if (y === by) break;
+    }
+    const todo = can.slice(0, farm.jobsLeft);
+    const sprite = tool === 'water' ? 'pipe' : 'road';
+    box = { to: b, todo, ghost: { cells: [], sprite, good: todo.length > 0, gain: todo, edges: edgesRound(a, b) } };
+    if (a === b) {
+      ui.measure(null);
+      return;
+    }
+    const verb = tool === 'water' ? 'Water' : 'Till';
+    const short = can.length - todo.length;
+    const tiles = `${todo.length} ${todo.length === 1 ? 'tile' : 'tiles'}`;
+    ui.measure(short > 0 ? `${verb} ${tiles}. No jobs left today for ${short} more.` : `${verb} ${tiles}`);
+  };
+  /** Does everything in the box. */
+  const doBox = (): void => {
+    if (!box || !stroke) return;
+    for (const at of box.todo) {
+      const c = commandFor(at);
+      if (c && run(c)) stroke.done++;
+    }
+    if (stroke.done > 0) vibrate(10);
+    else if (stroke.cell !== null) {
+      const c = commandFor(stroke.cell);
+      stroke.why = (c && farm.refusal(c)) ?? 'Nothing to do there.';
+    }
   };
   const between = (a: number, b: number): number[] => {
     const [ax, ay, bx, by] = [a % WIDE, Math.floor(a / WIDE), b % WIDE, Math.floor(b / WIDE)];
@@ -464,6 +509,11 @@ function start(root: HTMLElement): void {
   /** The end of a stroke. */
   const finish = (cancelled: boolean): void => {
     if (!stroke) return;
+    if (box) {
+      ui.measure(null);
+      if (!cancelled) doBox();
+      box = null;
+    }
     if (tool === 'build') {
       if (cancelled) plan = [...planned];
       else planned = [...plan];
@@ -825,7 +875,7 @@ function start(root: HTMLElement): void {
     const dt = Math.min(0.1, (now - drawn) / 1000);
     drawn = now;
     view.still = still();
-    view.ghost = ghostNow();
+    view.ghost = box?.ghost ?? ghostNow();
     const plumbing = tool === 'build' && (build === 'well' || build === 'pipe');
     view.showWater = plumbing || tool === 'plant';
     view.showShelter = tool === 'build' && build === 'hedge';

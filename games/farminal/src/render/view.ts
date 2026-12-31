@@ -55,7 +55,7 @@ export interface Ghost {
   good: boolean;
   /** Tiles that would newly be in reach, or watered. */
   gain: readonly number[];
-  /** For hedges: the lines it would grow on. */
+  /** For hedges, the lines it would grow on. For tilling and watering, the outline of the box. */
   edges?: readonly number[];
 }
 interface Still {
@@ -485,7 +485,8 @@ export class View {
     const { c, ghost } = this;
     if (!ghost) return;
     if (ghost.edges) {
-      c.fillStyle = '#fff6e659';
+      const hedge = ghost.sprite === 'hedge';
+      c.fillStyle = hedge ? '#fff6e659' : ghost.sprite === 'pipe' ? '#5fd0e8a0' : '#9a6440c0';
       for (const at of ghost.gain) c.fillRect((at % WIDE) + 0.04, Math.floor(at / WIDE) + 0.04, 0.92, 0.92);
       const lines = new Path2D();
       for (const id of ghost.edges) {
@@ -495,10 +496,10 @@ export class View {
       }
       c.lineCap = 'round';
       c.strokeStyle = '#26343f';
-      c.lineWidth = 0.34;
+      c.lineWidth = hedge ? 0.34 : 0.2;
       c.stroke(lines);
-      c.strokeStyle = ghost.good ? '#8fd163' : '#d8344f';
-      c.lineWidth = 0.2;
+      c.strokeStyle = ghost.good ? (hedge ? '#8fd163' : '#fff6e6') : '#d8344f';
+      c.lineWidth = hedge ? 0.2 : 0.1;
       c.stroke(lines);
       return;
     }

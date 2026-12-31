@@ -175,6 +175,7 @@ export class Ui {
   private readonly sky: HTMLElement;
   private readonly market: HTMLElement;
   private readonly said: HTMLElement;
+  private readonly measured: HTMLElement;
   private readonly row: HTMLElement;
   private readonly tools = new Map<Tool, HTMLButtonElement>();
   private readonly undo: HTMLButtonElement;
@@ -228,6 +229,8 @@ export class Ui {
     this.dock = element('div', 'dock', root);
     const side = element('div', 'side', this.dock);
     this.said = element('p', 'said', this.dock);
+    this.measured = element('p', 'measured', root);
+    this.measured.hidden = true;
     this.houseButton = button('round', side, () => this.openHouse());
     this.houseButton.innerHTML = ICON.house;
     this.houseButton.setAttribute('aria-label', 'Farmhouse');
@@ -478,6 +481,15 @@ export class Ui {
   quiet(): void {
     this.quietAt = 0;
     this.said.classList.remove('on');
+  }
+
+  /** What a box being dragged will do. Up by the prices, so it never hides the box. */
+  measure(text: string | null): void {
+    this.measured.hidden = text === null;
+    if (text === null) return;
+    this.quiet();
+    this.measured.textContent = text;
+    this.measured.style.top = `${this.market.getBoundingClientRect().bottom + 6}px`;
   }
 
   // Sheets that slide over the farm. Time stops behind them.
