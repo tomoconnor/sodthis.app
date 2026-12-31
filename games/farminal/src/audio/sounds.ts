@@ -15,7 +15,6 @@ export class Sounds {
   /** Set when a touch failed to bring the sound back, or its clock has stopped. */
   private stuck = false;
   private clock = { sound: -1, real: 0 };
-  private nextBird = 0;
   private falling = false;
 
   constructor(private muted: boolean) {}
@@ -75,21 +74,11 @@ export class Sounds {
     if (this.ctx) this.out.gain.setTargetAtTime(muted ? 0 : VOLUME, this.ctx.currentTime, 0.01);
   }
 
-  /** Rain while it rains, and a bird now and then when it is fine. Call every frame. */
-  air(raining: boolean, fine: boolean): void {
-    if (!this.ctx) return;
-    if (raining !== this.falling) {
-      this.falling = raining;
-      this.rain.gain.setTargetAtTime(raining ? 0.09 : 0, this.ctx.currentTime, 0.5);
-    }
-    const now = performance.now();
-    if (!fine || now < this.nextBird) return;
-    if (this.nextBird > 0) {
-      const f = 2300 + Math.random() * 900;
-      for (let i = 0; i < 2 + Math.random() * 3; i++)
-        this.tone('sine', f, f * (i % 2 ? 0.86 : 1.22), 0.07, 0.035, i * 0.11);
-    }
-    this.nextBird = now + 5000 + Math.random() * 9000;
+  /** Rain, for as long as it rains. Call every frame. */
+  air(raining: boolean): void {
+    if (!this.ctx || raining === this.falling) return;
+    this.falling = raining;
+    this.rain.gain.setTargetAtTime(raining ? 0.09 : 0, this.ctx.currentTime, 0.5);
   }
 
   happen(h: Happening): void {

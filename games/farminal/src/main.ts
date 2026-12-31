@@ -685,7 +685,7 @@ function start(root: HTMLElement): void {
     const words = view.arrived ? 'That is your farm. Tap to go back.' : 'Skip';
     if (caption.textContent !== words) caption.textContent = words;
     const quiet = view.isAway || ui.open;
-    sounds.air(!quiet && (farm.weather === 'rain' || farm.weather === 'storm'), !quiet && farm.weather === 'clear');
+    sounds.air(!quiet && (farm.weather === 'rain' || farm.weather === 'storm'));
     ui.show({ farm, tool, crop, build, row: rowNow(), playing, speed });
   };
 
