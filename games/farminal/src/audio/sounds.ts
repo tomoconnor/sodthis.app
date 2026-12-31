@@ -1,4 +1,4 @@
-import type { Happening } from '../sim';
+import type { WorldNews, Happening } from '../sim';
 
 const VOLUME = 0.5;
 /** A cheerful scale, for picking crops quickly. */
@@ -176,6 +176,22 @@ export class Sounds {
         [392, 523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.5, 0.22, i * 0.12));
         break;
     }
+  }
+
+  /** News from the world map. `share` is how much of it is farmed: everything sinks as it fills. */
+  world(n: WorldNews, share: number): void {
+    const low = 1 - share * 0.4;
+    const chord = (notes: number[], each: number, length = 0.3): void =>
+      notes.forEach((f, i) => this.tone('triangle', f * low, f * low, length, 0.17, i * each));
+    if (n.is === 'square') {
+      if (this.ready('square', 0.09)) this.tone('sine', 260 * low, 170 * low, 0.08, 0.16);
+    } else if (n.is === 'block') chord([392, 523, 659], 0.08);
+    else if (n.is === 'crew') {
+      this.tone('sawtooth', 60, 110, 0.7, 0.08);
+      chord([523, 659], 0.1);
+    } else if (n.is === 'town') chord([659, 523, 440, 330], 0.16, 0.6);
+    else if (n.is === 'choice') chord([330, 392, 494], 0.12, 0.7);
+    else chord([262, 330, 392, 523, 659, 784], 0.22, 1.6);
   }
 
   /** The wind, and one long falling chord, on the way up. */

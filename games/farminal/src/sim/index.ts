@@ -14,3 +14,4 @@ export {
 export * from './lessons';
 export * from './valley';
 export * from './yard';
+export * from './world';

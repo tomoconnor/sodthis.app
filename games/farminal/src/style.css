@@ -803,13 +803,13 @@ div.item {
   padding: 0 12px;
   color: #cfdce4;
 }
-.away .top,
+.away .top:not(.world),
 .away .side,
-.away .dock {
+.away .dock:not(.world) {
   opacity: 0;
   pointer-events: none;
 }
-.away .top button {
+.away .top:not(.world) button {
   pointer-events: none;
 }
 .top,
@@ -914,5 +914,115 @@ div.item {
     left: auto;
     width: min(440px, 52%);
     border-radius: 16px 0 0 0;
+  }
+}
+
+/* The world map. */
+.in-world .dock:not(.world) {
+  visibility: hidden;
+}
+.world .both {
+  display: grid;
+  line-height: 1.1;
+}
+.world small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #cfdce4;
+  white-space: nowrap;
+}
+.feed svg {
+  width: 24px;
+  height: 24px;
+}
+.feed {
+  color: #e7b8f2;
+}
+.share {
+  margin-left: auto;
+  font-size: 19px;
+}
+.world .line {
+  justify-self: center;
+  min-height: 20px;
+  margin: 0;
+  padding: 7px 13px;
+  border-radius: 12px;
+  background: #fff6e6f2;
+  color: #26343f;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+.block {
+  display: grid;
+  gap: 8px;
+  min-height: 102px;
+  align-content: center;
+}
+.block p {
+  margin: 0;
+  text-align: center;
+}
+.block .head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.block .words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.block .words b {
+  font-size: 15px;
+}
+.block .head button {
+  flex: none;
+  min-width: 84px;
+}
+.uses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.use {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  height: 50px;
+  padding: 0 2px;
+  grid-template-columns: auto auto;
+  gap: 5px;
+}
+.use svg {
+  width: 22px;
+  height: 22px;
+}
+.use .words span {
+  display: none;
+}
+.use .words b {
+  font-size: 12.5px;
+}
+.use[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px #ffc94d;
+}
+.hire {
+  font-size: 16px;
+}
+.world small i {
+  font-style: normal;
+}
+.card .close {
+  flex: none;
+}
+@media (max-width: 359px) {
+  .world small i {
+    display: none;
   }
 }

@@ -78,6 +78,7 @@ import {
   PLANS,
   SEED_DAYS,
 } from './valley';
+import { World, type WorldAct, type WorldSnapshot } from './world';
 
 /** Everything a player does. The same seed and commands always give the same farm. */
 export type Command =
@@ -112,7 +113,9 @@ export type Command =
   | { do: 'house' }
   /** One hour of farmhands' work. */
   | { do: 'hour' }
-  | { do: 'day' };
+  | { do: 'day' }
+  /** Anything on the world map. */
+  | ({ do: 'world' } & WorldAct);
 
 /** For drawing and sound only. The sim never reads these. */
 export type Happening =
@@ -124,7 +127,7 @@ export type Happening =
   | { is: 'sold'; good: Good; count: number; money: number }
   | { is: 'made'; at: number; good: Good }
   | { is: 'bought'; at: number; animal: Animal }
-  | { is: 'fed'; at: number; good: Good; count: number; hungry: number }
+  | { is: 'fed'; at: number; animal: Animal; good: Good; count: number; hungry: number }
   | { is: 'filled'; good: Good; count: number; money: number }
   | { is: 'late'; good: Good }
   | { is: 'learnt'; what: Upgrade }
@@ -195,6 +198,8 @@ export interface Snapshot {
   drones: number[];
   plans: number[];
   seedStore: number;
+  /** Null until the fourth phase. */
+  world: WorldSnapshot | null;
   rng: number;
 }
 
@@ -274,6 +279,8 @@ export class Farm {
   /** Today so far, and yesterday. */
   today = blank();
   yesterday: Report | null = null;
+  /** From the fourth phase on. */
+  world: World | null = null;
   happened: Happening[] = [];
   /** Goes up whenever a tile looks different, so that drawings can be kept until then. */
   version = 0;
@@ -469,14 +476,26 @@ export class Farm {
     const i = goodAt(good);
     return this.orders.reduce((n, o) => n + (o.taken && o.good === i ? o.count : 0), 0);
   }
-  /** What factories may use: orders come first. */
-  private spare(good: Good): number {
-    return Math.max(0, this.stock[goodAt(good)] - this.ordered(good));
+  /** What the animals will eat of a good tonight. */
+  appetite(good: Good): number {
+    if (!this.mouths) {
+      this.mouths = GOODS.map(() => 0);
+      for (const p of this.places) {
+        const eats = p.count > 0 && this.joined(p) ? ANIMAL[ANIMALS[p.animal]].eats : null;
+        if (eats) this.mouths[goodAt(eats[0])] += eats[1] * p.count;
+      }
+    }
+    return this.mouths[goodAt(good)];
   }
-  /** What a factory is going without because it is being saved for an order. */
+  private mouths: number[] | null = null;
+  /** What factories may use: orders and tonight's feed come first. */
+  private spare(good: Good): number {
+    return Math.max(0, this.stock[goodAt(good)] - this.ordered(good) - this.appetite(good));
+  }
+  /** What a factory is going without because it is being saved for an order, or for the animals. */
   waitsFor(p: Place): Good | null {
     if (p.makes < 0) return null;
-    const short = RECIPES[p.makes].needs.find(([g, n]) => this.spare(g) < n && this.ordered(g) > 0);
+    const short = RECIPES[p.makes].needs.find(([g, n]) => this.spare(g) < n && this.ordered(g) + this.appetite(g) > 0);
     return short ? short[0] : null;
   }
   /** Whether a good is bought and sold here yet. */
@@ -790,6 +809,8 @@ export class Farm {
         if (c.from === c.to || !DUTIES.includes(c.from) || !DUTIES.includes(c.to))
           return 'They are doing that already.';
         return this.drones[DUTIES.indexOf(c.from)] > 0 ? null : 'There are none to move.';
+      case 'world':
+        return this.world ? this.world.refusal(c) : 'There is a farm to run first.';
       case 'hour':
         return this.hour < HOURS ? null : 'The day is over.';
       case 'day':
@@ -1006,6 +1027,7 @@ export class Farm {
         const p = this.placeAt(c.at)!;
         p.animal = ANIMALS.indexOf(c.animal);
         p.count += c.count;
+        this.mouths = null;
         this.money -= ANIMAL[c.animal].price * c.count;
         this.last = null;
         this.version++;
@@ -1047,7 +1069,10 @@ export class Farm {
         this.money -= this.home.price;
         if (this.house === YARD) this.phase = 2;
         if (this.house === LAND) this.phase = 3;
-        if (this.house === SKY) this.phase = 4;
+        if (this.house === SKY) {
+          this.phase = 4;
+          this.world = new World();
+        }
         this.version++;
         this.happened.push({ is: 'moved', at: this.houseAt, house: this.house });
         break;
@@ -1070,6 +1095,9 @@ export class Farm {
       case 'duty':
         this.drones[DUTIES.indexOf(c.from)]--;
         this.drones[DUTIES.indexOf(c.to)]++;
+        break;
+      case 'world':
+        this.world?.run(c);
         break;
       case 'hour':
         this.workHour();
@@ -1094,6 +1122,7 @@ export class Farm {
     this.siloMap = null;
     this.reachMap = this.wetMap = this.pipeMap = this.lee = null;
     this.joins = new WeakMap();
+    this.mouths = null;
   }
   private building = false;
   private set(at: number, t: number): void {
@@ -1197,7 +1226,14 @@ export class Farm {
       if (eats) this.stock[goodAt(eats[0])] -= fed * eats[1];
       const count = Math.min(fed * gives[1], this.roomFor(gives[0]));
       this.stock[goodAt(gives[0])] += count;
-      this.happened.push({ is: 'fed', at: p.at, good: gives[0], count, hungry: p.count - fed });
+      this.happened.push({
+        is: 'fed',
+        at: p.at,
+        animal: ANIMALS[p.animal],
+        good: gives[0],
+        count,
+        hungry: p.count - fed,
+      });
     }
   }
 
@@ -1561,6 +1597,7 @@ export class Farm {
       drones: [...this.drones],
       plans: [...this.plans],
       seedStore: this.seedStore,
+      world: this.world?.snapshot() ?? null,
       rng: this.rng.state,
     };
   }
@@ -1636,6 +1673,8 @@ export class Farm {
     farm.drones = [...list(s.drones, DUTIES.length, (v) => whole(v, 0, DRONES_MOST) >= 0)];
     farm.plans = [...list(s.plans, PLOTS, (v) => whole(v, 0, PLANS.length - 1) >= 0)];
     farm.seedStore = whole(s.seedStore, 0, most);
+    if (s.phase >= 4 !== (s.world !== null)) throw new Error('Bad save');
+    farm.world = s.world && World.restore(s.world);
     if (!Array.isArray(s.places) || !Array.isArray(s.orders)) throw new Error('Bad save');
     let covered = 0;
     farm.places = s.places.map((p) => {
@@ -1653,7 +1692,8 @@ export class Farm {
         count: whole(p.count, 0, animal < 0 ? 0 : ANIMAL[ANIMALS[animal]].fits),
       };
     });
-    if (farm.tile.filter((t) => t === T.factory || t === T.paddock || t === T.depot).length !== covered) throw new Error('Bad save');
+    if (farm.tile.filter((t) => t === T.factory || t === T.paddock || t === T.depot).length !== covered)
+      throw new Error('Bad save');
     farm.orders = s.orders.map((o) => ({
       good: whole(o.good, 0, GOODS.length - 1),
       count: whole(o.count, 1, 1000),
@@ -1697,6 +1737,7 @@ export class Farm {
     for (const o of this.orders) h.numbers([o.good, o.count, o.pays, o.until, Number(o.taken)]);
     h.words(this.drones);
     h.words(this.plans);
+    this.world?.hash(h);
     h.numbers([this.seedStore, this.filled, this.earned, this.rescued, this.rng.state]);
     return h.digest();
   }

@@ -254,5 +254,7 @@ describe.each(STYLES.filter((s) => s.name !== 'wheat only'))('$name bot', (style
     const farm = fresh(2);
     play(farm, style, 700, undefined, 4);
     expect([farm.phase, farm.plotCount]).toEqual([4, PLOTS]);
+    // With depots, drones and all, a save of it loads.
+    expect(Farm.restore(JSON.parse(JSON.stringify(farm.snapshot()))).hash()).toBe(farm.hash());
   });
 });

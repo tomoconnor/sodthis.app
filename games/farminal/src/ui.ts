@@ -47,7 +47,7 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   parent?.append(e);
   return e;
 }
-function button(className: string, parent: HTMLElement, act: () => void, text = ''): HTMLButtonElement {
+export function button(className: string, parent: HTMLElement, act: () => void, text = ''): HTMLButtonElement {
   const b = element('button', className, parent, text);
   b.type = 'button';
   b.addEventListener('click', act);
@@ -105,6 +105,9 @@ export const ICON = {
   ),
   frost: svg(
     `<path ${line} stroke="#bfe6ff" stroke-width="2.200" d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200 3.800 16.800M9.500 4 12 6.500 14.500 4M9.500 20l2.500-2.500 2.500 2.500"/>`,
+  ),
+  sack: svg(
+    `<path fill="#c98bd9" d="M7 7h10c3 4 4 8 3.500 12.500a2 2 0 0 1-2 1.500h-13a2 2 0 0 1-2-1.500C3 15 4 11 7 7z"/><path fill="#8a4f9c" d="M8 2.500 12 4l4-1.500L15.500 7h-7z"/><path ${line} stroke="#fff6e6" stroke-width="1.800" d="M12 18v-6M12 15c-2.500 0-3-1.500-3-3M12 14c2.500 0 3-1.500 3-3"/>`,
   ),
   sprayer: svg(
     `<path ${line} stroke="#6fd0ec" stroke-width="2.200" d="M12 20v-8M12 12C10 6 5 6 3.500 10M12 12c2-6 7-6 8.500-2M12 11V4"/><path fill="#2b7391" d="M8 19h8v3H8z"/>`,
@@ -815,7 +818,13 @@ export class Ui {
     this.refresh = () => this.openPlace(at);
     if (!farm.joined(p)) element('p', 'warn', card, 'It is not touching a road, so nothing can get in or out.');
     const waits = farm.waitsFor(p);
-    if (waits) element('p', 'warn', card, `Waiting: ${GOOD[waits].name.toLowerCase()} is being saved for an order.`);
+    if (waits)
+      element(
+        'p',
+        'warn',
+        card,
+        `Waiting: ${GOOD[waits].name.toLowerCase()} is being saved for ${farm.ordered(waits) > 0 ? 'an order' : 'the animals'}.`,
+      );
     if (p.kind === 'factory' && farm.jammed(p))
       element(
         'p',

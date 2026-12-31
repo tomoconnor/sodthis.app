@@ -43,6 +43,20 @@ const ok = (farm: Farm, c: Command): void => expect(farm.run(c), farm.refusal(c)
 const stock = (farm: Farm, g: Good): number => farm.stock[goodAt(g)];
 
 describe('factories', () => {
+  it('leave the animals enough to eat', () => {
+    const farm = works();
+    quiet(farm);
+    ok(farm, { do: 'build', build: 'factory', at: [BELOW] });
+    ok(farm, { do: 'make', at: BELOW, recipe: recipe('flour') });
+    ok(farm, { do: 'build', build: 'paddock', at: [BELOW + 2] });
+    ok(farm, { do: 'buy', at: BELOW + 2, animal: 'hens', count: 9 });
+    farm.stock[goodAt('wheat')] = 10;
+    farm.happened = [];
+    ok(farm, { do: 'day' });
+    expect(farm.happened.find((h) => h.is === 'fed')).toMatchObject({ animal: 'hens', hungry: 0 });
+    expect(stock(farm, 'eggs')).toBeGreaterThanOrEqual(0);
+  });
+
   it('are only for the second phase', () => {
     const farm = new Farm(1);
     farm.money = 5000;

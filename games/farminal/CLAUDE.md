@@ -4,7 +4,7 @@ A farming game, drawn on a 2D canvas. **Spoilers: this file and PLAN.md describe
 
 ## Status
 
-Phases 1 (farming), 2 (factories, animals, orders) and 3 (land and drones) are playable, with a rough version of the phase 4 zoom out. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. Phase 3 has not been playtested: bots take 12 to 19 minutes over it, against a target of 15 to 20.
+Phases 1 (farming), 2 (factories, animals, orders), 3 (land and drones) and 4 (the world map) are playable, with the zoom out between 3 and 4. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. The owner finished phase 3 on day 255, where bots take 120 to 165 for sensible play: they have been asked whether it dragged. Phase 4 has not been playtested.
 
 ## Commands
 
@@ -32,6 +32,10 @@ npm run pace       # bots play all the phases so far at a guessed human speed; n
 - From phase 3 only drones make ideas. Selling whole fields made so many that there was nothing to choose.
 - A day on a full farm takes about 3.4 ms, close to the target. Farmhands and drones search the whole map every hour: run `npm run bench` after touching either.
 - Upgrades marked `valley`, depots, land and drones must stay out of sight until phase 3.
+- `src/sim/world.ts` holds phase 4, apart from the farm: 30x30 squares in 36 blocks of 5x5, because a square is too small to tap. `Farm.world` is null until the tower is built. While the world is shown the farm's days stand still, and the other way round.
+- The river's course is in `RIVER` in the sim and in `riverAt` in `render/ground.ts`. A test keeps them the same.
+- The world map draws each farmed square as a copy of the player's own farm (`render/globe.ts`).
+- Anything new that `snapshot` can hold needs a check in `restore` that allows it, and a test that restores a farm which has it. `restore` once refused every farm with a depot.
 - Hedges are not tiles. They grow on the lines between tiles, numbered in `src/sim/edges.ts`, so they take up no land: the owner found that hedges which filled tiles cost too much of it. For hedges alone, a `build` command's `at` lists lines.
 - A pipe can run under a road: the tile is a road and `under` is 1. Clearing takes the road first.
 - Dragging to till and to water are ideas to buy (`dragTill`, `dragWater`), at the owner's request. Only `main.ts` checks them: the sim takes one tile at a time either way. Both work like hedges, at the owner's request: drag out a box, and it is all done when the finger lifts. Sowing and picking can always be dragged.

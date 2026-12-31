@@ -3,6 +3,7 @@ import { Sounds } from './audio/sounds';
 import { vibrate } from './audio/vibrate';
 import { type Ghost, View } from './render/view';
 import { Saves } from './save';
+import { WorldUi } from './world-ui';
 import {
   BUILD,
   edgesRound,
@@ -25,6 +26,10 @@ import {
   PLOT,
   plotCorner,
   plotOf,
+  ANIMAL,
+  type Animal,
+  LAND_SQUARES,
+  TOWNS,
 } from './sim';
 import { ICON, type Row, type Tool, Ui } from './ui';
 
@@ -34,6 +39,8 @@ if (!app) throw new Error('Missing #app');
 /** One day at normal speed. */
 const DAY_MS = 2500;
 /** Hours when the rest of a day is hurried through. */
+/** On the world map. */
+const MONTH_MS = 1250;
 const HURRY_MS = 28;
 const SPEEDS = [1, 2, 4];
 /** A finger that has moved less than this is still a tap. */
@@ -66,6 +73,8 @@ function start(root: HTMLElement): void {
   let drawn = 0;
   let unsaved = false;
   let preparing: Generator<void> | null = null;
+  /** Go straight to the world, with no journey: a saved game opens where it was left. */
+  let jumping = false;
 
   const told = (what: string): boolean => settings.told.includes(what);
   /** Says something once, the first time it matters. */
@@ -212,14 +221,21 @@ function start(root: HTMLElement): void {
 
   const menu = (): void =>
     ui.openMenu([
+      ...(farm.world
+        ? [{ text: () => (away() ? 'Visit the farm' : 'Back to the world'), act: () => (away() ? home() : leave()) }]
+        : []),
       { text: () => 'Carry on', act: () => ui.close() },
-      {
-        text: () => 'Centre the farm',
-        act: () => {
-          view.home(ui.top.offsetHeight, ui.dock.offsetHeight);
-          ui.close();
-        },
-      },
+      ...(away()
+        ? []
+        : [
+            {
+              text: () => 'Centre the farm',
+              act: () => {
+                view.home(ui.top.offsetHeight, ui.dock.offsetHeight);
+                ui.close();
+              },
+            },
+          ]),
       {
         text: () => (settings.muted ? 'Sound: off' : 'Sound: on'),
         act: () => {
@@ -264,7 +280,7 @@ function start(root: HTMLElement): void {
             },
           ]
         : []),
-      ...(import.meta.env.DEV ? [{ text: () => 'Test: the zoom out', act: leave }] : []),
+      ...(import.meta.env.DEV && !farm.world ? [{ text: () => 'Test: the zoom out', act: () => leave() }] : []),
       {
         text: () => 'Start again',
         act: () =>
@@ -295,7 +311,7 @@ function start(root: HTMLElement): void {
 
   const spared = (n: number): string => (n > 0 ? ` Your hedges saved ${n}.` : '');
   let takings = 0;
-  let hungry = 0;
+  let hungry = new Map<Animal, number>();
   let picked = new Map<Crop, { count: number; at: number }>();
   const show = (h: Happening): void => {
     sounds.happen(h);
@@ -331,7 +347,7 @@ function start(root: HTMLElement): void {
         view.burst(h.at + WIDE + 1, '#fff6e6', 10);
         break;
       case 'fed':
-        if (h.hungry > 0) hungry += h.hungry;
+        if (h.hungry > 0) hungry.set(h.animal, (hungry.get(h.animal) ?? 0) + h.hungry);
         break;
       case 'filled':
         ui.say(`Order sent: ${h.count} ${GOOD[h.good].name.toLowerCase()} for $${h.money.toLocaleString('en-GB')}.`, 5);
@@ -364,11 +380,7 @@ function start(root: HTMLElement): void {
         for (const at of farm.homeTiles) view.burst(at, '#ecd2a0', 14);
         view.selected = null;
         ui.say(`${farm.home.name}. ${farm.home.about}`, 6);
-        if (farm.phase === 4)
-          ui.tell('That is as far as it goes', [
-            `You did it on day ${farm.day}, having sold $${farm.earned.toLocaleString('en-GB')} of goods.`,
-            'The next part is not built yet. You can carry on farming.',
-          ]);
+        if (farm.world) lookOut();
         break;
       case 'land': {
         const [x, y] = plotCorner(h.plot);
@@ -639,8 +651,10 @@ function start(root: HTMLElement): void {
     sounds.unlock();
     if (e.key === 'Escape') {
       if (ui.open) ui.close();
-      else if (view.isAway) view.comeBack();
-      else pick('move');
+      else if (view.isAway) {
+        if (farm.world) worldUi.pick(null);
+        else view.comeBack();
+      } else pick('move');
     }
   });
 
@@ -865,17 +879,89 @@ function start(root: HTMLElement): void {
   caption.hidden = true;
   root.append(caption);
   caption.addEventListener('click', () => (view.arrived ? view.comeBack() : view.skip()));
-  const leave = (): void => {
+  const leave = (jump = false): void => {
     ui.close();
+    jumping = jump;
     playing = hurrying = false;
     pick('move');
     preparing = view.prepare();
   };
 
+  // The world map.
+
+  /** Whether the world is on the screen, or on its way there. */
+  const away = (): boolean => view.isAway || preparing !== null;
+  const home = (): void => {
+    ui.close();
+    playing = false;
+    view.comeBack();
+  };
+  const worldUi = new WorldUi(root, ui, {
+    world: (act) => {
+      const ok = attempt({ do: 'world', ...act });
+      if (ok && act.act !== 'month') vibrate(12);
+      return ok;
+    },
+    play: () => {
+      playing = !playing;
+      owed = 0;
+      worldUi.askAgain();
+    },
+    speed: () => {
+      speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    },
+    menu: () => menu(),
+  });
+  const lookOut = (): void => {
+    if (told('zoom')) return;
+    ui.tell(
+      'You can see everything',
+      [
+        'The whole valley is yours, and it looks smaller than you expected.',
+        'The bank has lent you $80m. It is your bank now.',
+      ],
+      'Look out of the window',
+      () => leave(),
+    );
+  };
+  const worldNews = (): void => {
+    const { world } = farm;
+    if (!world || world.news.length === 0) return;
+    const { news } = world;
+    world.news = [];
+    for (const n of news) {
+      sounds.world(n, world.count / LAND_SQUARES);
+      if (n.is === 'square') view.lightUp(n.at);
+      if (n.is === 'block' && worldUi.picked === n.block) worldUi.pick(null);
+      if (n.is === 'town') {
+        const name = TOWNS.get(n.block)?.name;
+        ui.say(
+          n.bought
+            ? `${name} has been bought. They were very polite about it.`
+            : `${name} has moved out. Nobody is sure where to.`,
+          5,
+        );
+      }
+      if (n.is === 'whole') {
+        playing = false;
+        vibrate([40, 60, 40, 60, 120]);
+        ui.tell('That is as far as it goes', [
+          `Every square of the world is your farm. It took ${world.month} months.`,
+          'The next part is not built yet. You can still visit the farm, from the menu.',
+        ]);
+      }
+    }
+  };
+  view.canvas.addEventListener('pointerup', (e) => {
+    if (farm.world && view.arrived && !ui.open) worldUi.pick(view.blockAt(e.offsetX, e.offsetY));
+  });
+
   // A phone on its side has no room for the farm between the panels.
 
   const sideways = window.matchMedia('(orientation: landscape) and (max-height: 520px) and (pointer: coarse)');
   let stubborn = false;
+  /** Room left for the panels over the world: fixed, so that the map keeps still as they change. */
+  let worldHeight = [100, 178];
   const turn = document.createElement('div');
   turn.className = 'turn';
   turn.innerHTML = '<div class="phone" aria-hidden="true"></div><h2>Oi, turn me over</h2>';
@@ -900,6 +986,16 @@ function start(root: HTMLElement): void {
   // Time.
 
   const pass = (ms: number): void => {
+    if (farm.world && view.arrived && !ui.open && turn.hidden && playing) {
+      owed += ms * speed;
+      while (owed >= MONTH_MS && playing) {
+        owed -= MONTH_MS;
+        if (farm.world.choice || farm.world.whole) break;
+        run({ do: 'world', act: 'month' });
+        if (farm.world.month % 8 === 0) save();
+      }
+      return;
+    }
     if (ui.open || view.isAway || preparing || !turn.hidden) return;
     if (dusk && fingers.size === 0) {
       dusk = false;
@@ -957,8 +1053,11 @@ function start(root: HTMLElement): void {
       while (performance.now() < until)
         if (preparing.next().done) {
           preparing = null;
-          view.leave();
-          if (!still()) sounds.soar();
+          if (jumping) view.arrive();
+          else {
+            view.leave();
+            if (!still()) sounds.soar();
+          }
           break;
         }
     }
@@ -967,10 +1066,16 @@ function start(root: HTMLElement): void {
     const news = farm.happened;
     farm.happened = [];
     picked = new Map();
-    takings = hungry = 0;
+    takings = 0;
+    hungry = new Map();
     for (const h of news) show(h);
+    worldNews();
     if (takings > 0) view.pop(farm.houseAt, `+$${takings.toLocaleString('en-GB')}`, '#ffc94d');
-    if (hungry > 0) ui.say(`${hungry} ${hungry === 1 ? 'animal' : 'animals'} went hungry, and gave nothing.`, 5);
+    if (hungry.size > 0) {
+      const who = [...hungry].map(([a, n]) => `${n} ${(n === 1 ? ANIMAL[a].one : ANIMAL[a].name).toLowerCase()}`);
+      const what = [...hungry.keys()].map((a) => GOOD[(ANIMAL[a].eats ?? ['wheat'])[0]].name.toLowerCase());
+      ui.say(`${who.join(' and ')} went hungry: not enough ${what.join(' or ')}.`, 6);
+    }
     for (const [c, p] of picked)
       if (news.some((h) => h.is === 'harvested' && h.hand >= 0 && h.crop === c) && playing === false && hurrying)
         view.pop(p.at, `+${p.count}`, COLOUR[c]);
@@ -994,7 +1099,20 @@ function start(root: HTMLElement): void {
     view.daylight = Math.max(farm.jobs / farm.jobsADay, farm.hour / HOURS);
     view.draw(dt);
     root.classList.toggle('away', view.isAway);
-    caption.hidden = !view.isAway;
+    if (view.arrived && !told('zoom') && farm.world) {
+      settings.told.push('zoom');
+      save();
+    }
+    const inWorld = farm.world !== null && view.arrived;
+    // The first time, there is no way past it.
+    caption.hidden = !view.isAway || (farm.world !== null && (view.arrived || !told('zoom')));
+    root.classList.toggle('in-world', inWorld);
+    worldUi.show(farm, inWorld, playing, speed);
+    view.picked = worldUi.picked;
+    if (farm.world) {
+      if (inWorld) worldHeight = [Math.max(worldHeight[0], worldUi.top.offsetHeight), 178];
+      view.margins = { top: worldHeight[0], bottom: worldHeight[1] };
+    }
     const words = view.arrived ? 'That is your farm. Tap to go back.' : 'Skip';
     if (caption.textContent !== words) caption.textContent = words;
     const quiet = view.isAway || ui.open;
@@ -1017,6 +1135,10 @@ function start(root: HTMLElement): void {
   ui.show({ farm, tool, crop, build, row: { show: 'none' }, playing, speed, press: null });
   view.home(ui.top.offsetHeight, ui.dock.offsetHeight);
   view.draw(0);
+  if (farm.world) {
+    if (told('zoom')) leave(true);
+    else lookOut();
+  }
   if (saves.lost) ui.tell('A fresh start', ['Your saved farm could not be read, so this is a new one. Sorry.']);
   requestAnimationFrame(tick);
   if (new URLSearchParams(location.search).has('debug'))

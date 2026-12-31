@@ -13,10 +13,11 @@ import {
   TALL,
   UPGRADES,
   WIDE,
+  World,
 } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 8;
+const VERSION = 9;
 
 export interface Settings {
   /** Panels made small, to show more of the farm. */
@@ -248,6 +249,12 @@ function fromSeventh(old: unknown): unknown {
   }
 }
 
+/** Version 8 stopped when the tower was built. The world begins there. */
+function fromEighth(old: unknown): unknown {
+  const s = old as Snapshot;
+  return { ...s, world: s.phase >= 4 ? new World().snapshot() : null };
+}
+
 /** Each brings a farm one version on, from the first. */
 const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromFirst,
@@ -257,4 +264,5 @@ const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromFifth,
   fromSixth,
   fromSeventh,
+  fromEighth,
 ];

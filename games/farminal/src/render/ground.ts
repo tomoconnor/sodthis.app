@@ -28,10 +28,14 @@ function lumps(x: number, y: number, size: number, salt: number): number {
   return top * (1 - q) + low * q;
 }
 /** Where the river is, going down the map. */
-export const riverAt = (y: number): number =>
-  // Beside the valley for all of its length, and wandering off after that.
-  -11.5 - 13 * (1 - Math.cos((y - 30) / 40)) + 1.5 * Math.sin(y / 19 + 1);
-const riverWide = (y: number): number => 6 + Math.sin(y / 31) * 1.6;
+export function riverAt(y: number): number {
+  // Beside the valley for all of its length, and wandering far across the world after that. See RIVER in the sim.
+  const past = Math.max(0, Math.abs(y - 30) - 90);
+  const far = Math.sign(y - 30) * Math.sin(past / 190) * Math.min(1, past / 200) * 330;
+  return far - 11.5 - 13 * (1 - Math.cos((y - 30) / 40)) + 1.5 * Math.sin(y / 19 + 1);
+}
+const riverWide = (y: number): number =>
+  6 + Math.sin(y / 31) * 1.6 + Math.min(12, Math.max(0, Math.abs(y - 30) - 90) * 0.04);
 
 export interface Area {
   x0: number;
@@ -43,6 +47,21 @@ export interface Area {
 /** Whether a place is on the farm, or within `by` of it. */
 const nearFarm = (farm: Farm, x: number, y: number, by: number): boolean =>
   [-by, by].some((dx) => [-by, by].some((dy) => farm.owns(Math.floor(x + dx), Math.floor(y + dy))));
+
+/** On its own as well, because hills and deserts are painted over it. */
+export function river(c: Ctx, a: Area): void {
+  for (const [colour, extra] of [
+    ['#d9c48c', 1.2],
+    ['#3f8fb5', 0],
+    ['#5cb1d1', -2.2],
+  ] as const) {
+    c.fillStyle = colour;
+    c.beginPath();
+    for (let y = a.y0 - 4; y <= a.y1 + 4; y += 2) c.lineTo(riverAt(y) - riverWide(y) - extra, y);
+    for (let y = a.y1 + 4; y >= a.y0 - 4; y -= 2) c.lineTo(riverAt(y) + riverWide(y) + extra, y);
+    c.fill();
+  }
+}
 
 /** Wild land: meadow, woods and the river. The same place always looks the same, at any size. */
 export function* wild(c: Ctx, a: Area, farm: Farm, fine: boolean): Generator<void> {
@@ -60,17 +79,7 @@ export function* wild(c: Ctx, a: Area, farm: Farm, fine: boolean): Generator<voi
       c.fill();
     }
   yield;
-  for (const [colour, extra] of [
-    ['#d9c48c', 1.2],
-    ['#3f8fb5', 0],
-    ['#5cb1d1', -2.2],
-  ] as const) {
-    c.fillStyle = colour;
-    c.beginPath();
-    for (let y = a.y0 - 4; y <= a.y1 + 4; y += 2) c.lineTo(riverAt(y) - riverWide(y) - extra, y);
-    for (let y = a.y1 + 4; y >= a.y0 - 4; y -= 2) c.lineTo(riverAt(y) + riverWide(y) + extra, y);
-    c.fill();
-  }
+  river(c, a);
   yield;
   const step = 2;
   let row = 0;

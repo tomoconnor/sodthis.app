@@ -18,15 +18,18 @@ import {
   plotCorner,
   plotOf,
   SPAN,
+  BLOCK,
+  BLOCK_SQUARES,
+  WORLD,
 } from '../sim';
-import { type Area, dice, farmGround, MARGIN, stageOf, wild } from './ground';
+import { Globe, terrain } from './globe';
+import { type Area, dice, farmGround, MARGIN, river, stageOf, wild } from './ground';
 import { box, BOX, boxOf, paintGood, type Sprite, Sprites, SWAYS } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** The world map is this many cells each way, and the farm is the middle one. */
-const WORLD = 30;
-const MIDDLE = 15;
+/** The farm is the middle square of the world. */
+const MIDDLE = WORLD / 2;
 const CHUNK = 10;
 /** Pixels per tile that drawings are kept at. */
 const SIZES = [16, 24, 32, 48, 64, 96];
@@ -93,6 +96,11 @@ export class View {
   /** 0 at dawn, 1 at dusk. */
   daylight = 0;
   /** The pull back from the farm, from 0 to 1, or null. */
+  /** The block picked on the world map. */
+  picked: number | null = null;
+  /** What the panels cover while the world is shown. */
+  margins = { top: 0, bottom: 0 };
+  private globe: Globe | null = null;
   private away: { t: number; from: { x: number; y: number; zoom: number }; back: boolean } | null = null;
   private stills: { world: Still; near: Still; farm: Still } | null = null;
   private readonly c: Ctx;
@@ -759,6 +767,16 @@ export class View {
     const { tall } = this.farm;
     const near = yield* make(area(2), 1500, this.farm, true);
     const world = yield* make(area(MIDDLE), 1800, this.farm, false);
+    {
+      const c = world.canvas.getContext('2d')!;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      const each = world.canvas.width / WORLD;
+      terrain(c, each);
+      c.restore();
+      river(c, world.area);
+      yield;
+    }
     this.shore(world);
     // The real farm, crops and all.
     const size = 24;
@@ -812,6 +830,7 @@ export class View {
           b.width,
           b.height,
         );
+    this.globe = new Globe(canvas);
     // Browsers put off the real work until a picture is first used, which would make the journey stutter.
     for (const ready of [world.canvas, near.canvas, canvas]) {
       this.c.drawImage(ready, 0, 0, 64, 64);
@@ -849,6 +868,33 @@ export class View {
   leave(): void {
     if (this.stills) this.away = { t: 0, from: { x: this.x, y: this.y, zoom: this.zoom }, back: false };
   }
+  /** Straight to the world, with no journey. */
+  arrive(): void {
+    this.leave();
+    if (this.away) this.away.t = 1;
+  }
+  /** The block of the world under a finger, if there is any land in it. */
+  blockAt(px: number, py: number): number | null {
+    const { zoom, x, y } = this.far;
+    const { corner, cellSize } = this;
+    const at = (p: number, size: number, mid: number, from: number): number =>
+      Math.floor((((p - size / 2) / zoom + mid - from) / cellSize + MIDDLE) / BLOCK);
+    const i = at(px, this.width, x, corner.x);
+    const j = at(py, this.height, y, corner.y);
+    const across = WORLD / BLOCK;
+    if (i < 0 || j < 0 || i >= across || j >= across) return null;
+    return BLOCK_SQUARES[j * across + i].length > 0 ? j * across + i : null;
+  }
+  lightUp(square: number): void {
+    this.globe?.flash(square, this.seconds);
+  }
+  /** Where the whole world fits between the panels. */
+  private get far(): { x: number; y: number; zoom: number } {
+    const { width, height, corner, cellSize } = this;
+    const { top, bottom } = this.margins;
+    const zoom = Math.min(width, height - top - bottom) / (WORLD * cellSize * 1.02);
+    return { x: corner.x, y: corner.y + (bottom - top) / 2 / zoom, zoom };
+  }
   /** Straight to the end of whichever way it is going. */
   skip(): void {
     if (this.away) this.away.t = this.away.back ? 0 : 1;
@@ -858,18 +904,18 @@ export class View {
   }
 
   private drawAway(dt: number): void {
-    const { away, stills, width, height, corner, cellSize } = this;
+    const { away, stills, width, cellSize } = this;
     if (!away || !stills) return;
     away.t = Math.max(0, Math.min(1, away.t + (away.back ? -2.2 : 1) * (dt / SECONDS)));
     if (away.back && away.t === 0) {
       Object.assign(this, away.from);
       this.away = null;
       this.stills = null;
+      this.globe = null;
       this.drawFarm();
       return;
     }
-    const last = Math.min(width, height) / (WORLD * cellSize * 1.04);
-    const middle = { x: corner.x, y: corner.y };
+    const { zoom: last, ...middle } = this.far;
     if (this.still) {
       // No movement: three still views, each fading into the next.
       const stops = [away.from.zoom, Math.min(away.from.zoom, width / (cellSize * 3.4)), last];
@@ -905,8 +951,16 @@ export class View {
     }
     c.globalAlpha = alpha;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const { world: people } = this.farm;
+    const cold = people ? Globe.cold(people) : 0;
     c.fillStyle = '#4796b4';
     c.fillRect(0, 0, width, height);
+    if (cold > 0) {
+      c.globalAlpha = alpha * cold * 0.7;
+      c.fillStyle = '#39505f';
+      c.fillRect(0, 0, width, height);
+      c.globalAlpha = alpha;
+    }
     c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (width / 2 - at.x * zoom), dpr * (height / 2 - at.y * zoom));
     const { world, near, farm } = stills;
     const show = (s: Still): void =>
@@ -920,10 +974,32 @@ export class View {
       show(near);
     }
     const lines = Math.min(1, Math.max(0, (1.6 - zoom) / 0.9));
+    const { corner, cellSize, globe } = this;
+    const half = MIDDLE * cellSize;
+    if (people && globe) {
+      globe.update(people);
+      c.globalAlpha = alpha;
+      c.drawImage(globe.farms, corner.x - half, corner.y - half, 2 * half, 2 * half);
+    }
     if (lines > 0) this.drawCells(zoom, alpha * lines);
     c.globalAlpha = alpha;
     show(farm);
-    if (lines > 0) this.drawFlag(zoom, alpha * lines, t);
+    if (cold > 0) {
+      c.save();
+      c.translate(corner.x - half, corner.y - half);
+      c.globalAlpha = alpha * cold * 0.3;
+      c.fillStyle = '#3d5568';
+      c.fill(this.coast(2 * half, 0.014));
+      c.restore();
+    }
+    if (people && globe && t >= 1) {
+      c.save();
+      c.translate(corner.x - half, corner.y - half);
+      c.scale(cellSize, cellSize);
+      globe.marks(c, people, this.picked, 1 / (zoom * cellSize), this.seconds, this.still);
+      c.restore();
+    }
+    if (lines > 0) this.drawFlag(zoom, alpha * lines, people && people.count > 12 ? 0 : t);
     c.globalAlpha = 1;
   }
   /** Hedges between the farms that are not there yet. */
@@ -950,8 +1026,8 @@ export class View {
     const { c, corner, cellSize } = this;
     c.globalAlpha = alpha;
     const px = 1 / zoom;
-    c.strokeStyle = '#fff6e6';
-    c.lineWidth = 1.5 * px;
+    c.strokeStyle = '#ec4a3f';
+    c.lineWidth = 2 * px;
     c.strokeRect(corner.x, corner.y, cellSize, cellSize);
     if (t < 1) return;
     const pulse = this.still ? 0.4 : (this.seconds * 0.7) % 1;
