@@ -8,7 +8,7 @@ A new game in this repo, inspired by the owner's terminal game, [Farminal](https
 ## Decisions the owner approved
 
 1. **Drawing.** Canvas 2D with chunky shapes, thick shadows and Bulldosh's colours, not Three.js. It suits a big tiled farm, both zooms and a cool phone. It will not look as solid as Bulldosh.
-2. **Farm direction.** Land grows from 30 to 120 tiles long. It stays 30 across and grows downwards, so you only scroll one way.
+2. **Farm direction.** Changed with the owner's agreement: the valley is a 60x60 square of 16 plots. The farm starts as the middle 4 and plots are bought one at a time. (It was to be 30 across, growing down to 120.)
 3. **More to decide in the later phases**, which mostly play themselves in the original:
    - Phase 3: split drones between field work, seeds and research.
    - Phase 4: land types. River farms spread faster, hills slower, desert needs fertiliser.
@@ -38,7 +38,7 @@ A new game in this repo, inspired by the owner's terminal game, [Farminal](https
 - **Daylight:** 48 actions a day, shown as the sun crossing. The day ends when you lift your finger, never in mid-drag.
 - **Phase 1**, 15 to 20 minutes: 1,500 research points to leave. Choices: crops, pipes, hold or sell, the forecast.
 - **Phase 2**, 15 to 20: 8,000 points and $80,000. Choices: which chains, animals or crops, and space.
-- **Phase 3**, 15 to 20: 40,000 points and $500,000. Choices: land, drones, upgrades.
+- **Phase 3**, 15 to 20: ends with the whole valley owned and a $400,000 tower (it was to be 40,000 points and $500,000). Choices: land, drones, upgrades.
 - **Phase 4**, 8 to 12: 100,000 chronons. **Phase 5**, about 1.
 - **Phase 6**, 10 to 12: every star. **Phase 7**, 2 to 3, then a new game.
 
@@ -54,7 +54,7 @@ A new game in this repo, inspired by the owner's terminal game, [Farminal](https
 - Recorded games of our own in the tests, covering every phase, so a change in the rules shows up at once.
 - Four bots: cautious, automation first, factories first, and one that wastes money. All must finish.
 - Autosave, export and import through `packages/save`. No other game changes.
-- One day on a full farm (120 x 30, 50 factories, 100 animals, 20 drones), worker and drone actions included, in under 4 ms on desktop.
+- One day on a full farm (60 x 60, 50 factories, 100 animals, 20 drones), worker and drone actions included, in under 4 ms on desktop.
 
 ## Order, with one more stop
 

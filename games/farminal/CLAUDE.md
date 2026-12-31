@@ -4,14 +4,15 @@ A farming game, drawn on a 2D canvas. **Spoilers: this file and PLAN.md describe
 
 ## Status
 
-Phases 1 (farming) and 2 (factories, animals, orders) are playable, with a rough version of the phase 4 zoom out. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. Waiting to hear how phase 2 plays.
+Phases 1 (farming), 2 (factories, animals, orders) and 3 (land and drones) are playable, with a rough version of the phase 4 zoom out. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. Phase 3 has not been playtested: bots take 12 to 19 minutes over it, against a target of 15 to 20.
 
 ## Commands
 
 ```
 npm run phone      # dev server on port 5216; the menu has "Test: the zoom out", and ?debug sets window.farminal
 npm run check      # type check, tests and build
-npm run pace       # bots play both phases at a guessed human speed; not a playtest, so say so when reporting it
+npm run bench      # one day on a full farm; target under 4 ms
+npm run pace       # bots play all the phases so far at a guessed human speed; not a playtest, so say so when reporting it
 ```
 
 ## Rules
@@ -26,6 +27,11 @@ npm run pace       # bots play both phases at a guessed human speed; not a playt
 
 - `src/sim` is deterministic: no DOM, `Date`, `Math.random`, trigonometry or powers. Everything the player does is a `Command` given to `Farm.run`; `refusal` says why not, in words the player sees.
 - `src/sim/yard.ts` holds phase 2's goods, recipes and animals. At night everything sells but what `Farm.needed` keeps back for factories, animals and orders.
+- `src/sim/valley.ts` holds phase 3. The map is always 60x60: 16 plots of 15x15, and the farm starts with the middle 4. Unowned tiles are `T.wild`. Check `Farm.owns` or `inside`, never the edge of the map.
+- Drones (`Farm.workDrones`) work plots that have a plan, and need no road. They pick, then sow, then till. They announce nothing per tile, because there would be thousands. `Farm.yesterday` is for the panel only, and is not saved.
+- From phase 3 only drones make ideas. Selling whole fields made so many that there was nothing to choose.
+- A day on a full farm takes about 3.4 ms, close to the target. Farmhands and drones search the whole map every hour: run `npm run bench` after touching either.
+- Upgrades marked `valley`, depots, land and drones must stay out of sight until phase 3.
 - Hedges are not tiles. They grow on the lines between tiles, numbered in `src/sim/edges.ts`, so they take up no land: the owner found that hedges which filled tiles cost too much of it. For hedges alone, a `build` command's `at` lists lines.
 - A pipe can run under a road: the tile is a road and `under` is 1. Clearing takes the road first.
 - Dragging to till and to water are ideas to buy (`dragTill`, `dragWater`), at the owner's request. Only `main.ts` checks them: the sim takes one tile at a time either way. Both work like hedges, at the owner's request: drag out a box, and it is all done when the finger lifts. Sowing and picking can always be dragged.
