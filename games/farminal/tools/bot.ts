@@ -1,4 +1,21 @@
-import { type Build, CROP, CROPS, type Command, type Crop, Farm, HOUSES, T, type Upgrade, WIDE } from '../src/sim';
+import {
+  ANIMAL,
+  ANIMALS,
+  BUILD,
+  type Build,
+  CROP,
+  CROPS,
+  type Command,
+  type Crop,
+  Farm,
+  GOOD,
+  type Good,
+  HOUSES,
+  RECIPES,
+  T,
+  type Upgrade,
+  WIDE,
+} from '../src/sim';
 
 /** Seconds a person is assumed to need. Guesses: these are not playtests. */
 export const PACE = { job: 0.4, tool: 1.5, build: 4, menu: 6, day: 3 };
@@ -13,23 +30,107 @@ export interface Style {
   readonly well: number;
   /** Plants a few hedges. */
   readonly hedges?: boolean;
+  /** What it does with the yard: paddocks it wants, and most factories. */
+  readonly paddocks: number;
+  readonly factories: number;
 }
 export const STYLES: readonly Style[] = [
   {
     name: 'cautious',
-    wants: ['corn', 'berries', 'hand', 'silos', 'boots', 'hand', 'apples', 'compost', 'silos', 'hand'],
+    wants: [
+      'corn',
+      'berries',
+      'hand',
+      'silos',
+      'boots',
+      'hand',
+      'apples',
+      'compost',
+      'silos',
+      'hand',
+      'sheep',
+      'baking',
+      'hand',
+      'cows',
+      'machines',
+      'tractor',
+      'knitting',
+      'hand',
+      'pigs',
+      'pizza',
+      'machines',
+      'hand',
+      'hand',
+    ],
+    paddocks: 4,
+    factories: 6,
     well: 400,
     hedges: true,
   },
   {
     name: 'automation',
-    wants: ['corn', 'hand', 'hand', 'berries', 'silos', 'boots', 'hand', 'silos', 'hand', 'compost', 'boots'],
+    wants: [
+      'corn',
+      'hand',
+      'hand',
+      'berries',
+      'silos',
+      'boots',
+      'hand',
+      'silos',
+      'hand',
+      'compost',
+      'boots',
+      'tractor',
+      'foreman',
+      'sheep',
+      'hand',
+      'machines',
+      'hand',
+      'cows',
+      'knitting',
+      'machines',
+      'hand',
+      'pigs',
+      'pizza',
+      'machines',
+      'hand',
+    ],
+    paddocks: 3,
+    factories: 5,
     well: 600,
   },
-  { name: 'wheat only', wants: ['silos', 'hand', 'silos', 'boots', 'hand', 'boots'], well: 300 },
+  {
+    name: 'wheat only',
+    wants: ['silos', 'hand', 'silos', 'boots', 'hand', 'boots', 'machines', 'hand', 'machines', 'tractor', 'hand'],
+    paddocks: 0,
+    factories: 3,
+    well: 300,
+  },
   {
     name: 'wasteful',
-    wants: ['almanac', 'corn', 'almanac', 'boots', 'almanac', 'boots', 'boots', 'berries', 'hand', 'silos'],
+    wants: [
+      'almanac',
+      'corn',
+      'almanac',
+      'boots',
+      'almanac',
+      'boots',
+      'boots',
+      'berries',
+      'hand',
+      'silos',
+      'cows',
+      'machines',
+      'machines',
+      'foreman',
+      'pigs',
+      'sheep',
+      'hand',
+      'pizza',
+    ],
+    paddocks: 5,
+    factories: 8,
     wasteful: true,
     well: Number.POSITIVE_INFINITY,
   },
@@ -44,8 +145,8 @@ export interface Day {
   bought: string[];
 }
 
-/** Plays the first phase. Returns what happened each day. */
-export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Day[] {
+/** Plays until it reaches phase `until`. Returns what happened each day. */
+export function play(farm: Farm, style: Style, limit = 400, log?: Command[], until = 2): Day[] {
   const days: Day[] = [];
   const wants = [...style.wants];
   const run = (c: Command): boolean => {
@@ -53,7 +154,7 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Da
     if (ok) log?.push(c);
     return ok;
   };
-  while (farm.phase === 1 && farm.day < limit) {
+  while (farm.phase < until && farm.day < limit) {
     let seconds = PACE.day;
     const bought: string[] = [];
     // Keep a little back for seeds.
@@ -61,13 +162,19 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Da
     if (next && farm.money >= next.price + 80 && run({ do: 'house' })) {
       bought.push(next.name);
       seconds += PACE.menu;
-      if (farm.phase > 1) {
+      if (farm.phase >= until) {
         days.push({ day: farm.day, seconds, money: farm.money, ideas: farm.ideas, jobs: 0, bought });
         break;
       }
     }
-    while (wants.length > 0 && run({ do: 'learn', what: wants[0] })) {
-      bought.push(wants.shift()!);
+    // Take whatever can be paid for and slept in, in order, but wait for the yard's own.
+    for (;;) {
+      const at = wants.findIndex((w) => !farm.refusal({ do: 'learn', what: w }));
+      const first = wants.findIndex((w) => farm.priceNext(w) !== null);
+      if (at < 0 || (at > first && farm.phase < 2 && wants[first] !== 'hand')) break;
+      const [what] = wants.splice(at, 1);
+      run({ do: 'learn', what });
+      bought.push(what);
       seconds += PACE.menu;
     }
     const build = (kind: Build, at: number[]): boolean => {
@@ -77,6 +184,96 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Da
       return true;
     };
     const free = (at: number): boolean => farm.canBuildOn(at);
+    const keep = 250;
+    /** Land set aside below a second road for factories, and above it for animals. */
+    const yard = (): void => {
+      const y = farm.tall - 5;
+      const road = Array.from({ length: 24 }, (_, i) => farm.cell(3 + i, y));
+      if (farm.tile[road[0]] !== T.road) {
+        if (farm.money < 240 + keep) return;
+        for (const at of road) run({ do: 'clear', at });
+        if (!build('road', road)) return;
+      }
+      const spot = (kind: 'factory' | 'paddock'): number | null => {
+        const n = kind === 'factory' ? 2 : 3;
+        const top = kind === 'factory' ? y + 1 : y - 3;
+        for (let x = 3; x + n <= 27; x += n) {
+          const at = farm.cell(x, top);
+          if (!farm.placeAt(at)) return at;
+        }
+        return null;
+      };
+      const put = (kind: 'factory' | 'paddock'): number | null => {
+        const at = spot(kind);
+        if (at === null || farm.money < BUILD[kind].price + keep) return null;
+        for (const t of farm.covers(kind, [at])) run({ do: 'clear', at: t });
+        return build(kind, [at]) ? at : null;
+      };
+      // Orders worth more than they would fetch are always taken.
+      farm.orders.forEach((o, order) => {
+        if (!o.taken && run({ do: 'take', order })) {
+          bought.push('order');
+          seconds += PACE.menu;
+        }
+      });
+      const made = (g: Good): number => farm.places.filter((p) => p.makes >= 0 && RECIPES[p.makes].makes === g).length;
+      const supply = (g: Good): number => {
+        const crop = CROPS.find((c) => c === g);
+        if (crop) return (planted(crop) * CROP[crop].gives) / farm.daysFor(crop);
+        const herd = farm.places.filter((p) => p.count > 0 && ANIMAL[ANIMALS[p.animal]].gives[0] === g);
+        return herd.reduce((n, p) => n + p.count * ANIMAL[ANIMALS[p.animal]].gives[1], 0) + made(g) * farm.batches;
+      };
+      const used = (g: Good): number =>
+        farm.places.reduce((n, p) => {
+          const need = p.makes >= 0 ? (RECIPES[p.makes].needs.find(([k]) => k === g)?.[1] ?? 0) : 0;
+          return n + need * farm.batches;
+        }, 0);
+      const bestRecipe = (): number => {
+        let best = -1;
+        let most = 0;
+        RECIPES.forEach((recipe, i) => {
+          if (!farm.knowsRecipe(i)) return;
+          const share = Math.min(1, ...recipe.needs.map(([g, n]) => (supply(g) - used(g)) / (n * farm.batches)));
+          const adds = GOOD[recipe.makes].price - recipe.needs.reduce((n, [g, k]) => n + GOOD[g].price * k * 0.7, 0);
+          const gain = (share * adds) / (1 + made(recipe.makes));
+          if (gain > most && share > 0.3) {
+            most = gain;
+            best = i;
+          }
+        });
+        return best;
+      };
+      const herds = farm.places.filter((p) => p.kind === 'paddock');
+      if (herds.length < style.paddocks && herds.every((p) => p.count > 0)) put('paddock');
+      for (const p of farm.places) {
+        if (p.kind !== 'paddock') continue;
+        // The dearest kind known that there is not already a paddock of.
+        const kinds = ANIMALS.filter((a) => farm.knowsAnimal(a));
+        const fresh = kinds.filter((a) => !herds.some((h) => h.animal === ANIMALS.indexOf(a)));
+        const animal = p.animal >= 0 ? ANIMALS[p.animal] : (fresh.at(-1) ?? kinds.at(-1)!);
+        const count = Math.min(ANIMAL[animal].fits - p.count, Math.floor((farm.money - keep) / ANIMAL[animal].price));
+        if (count > 0 && run({ do: 'buy', at: p.at, animal, count })) {
+          bought.push(animal);
+          seconds += PACE.menu;
+        }
+      }
+      const works = farm.places.filter((p) => p.kind === 'factory');
+      for (const p of works)
+        if (p.makes < 0 && !p.auto) {
+          const recipe = bestRecipe();
+          if (recipe >= 0 && run({ do: 'make', at: p.at, recipe })) {
+            bought.push(`make ${RECIPES[recipe].makes}`);
+            seconds += PACE.menu;
+          }
+        }
+      if (works.length < style.factories && works.every((p) => p.makes >= 0)) {
+        const recipe = bestRecipe();
+        if (recipe >= 0) {
+          const at = put('factory');
+          if (at !== null) run({ do: 'make', at, recipe });
+        }
+      }
+    };
     const cells = (): number[] => Array.from({ length: farm.size }, (_, i) => i);
     const tools = new Set<string>();
     const job = (c: Command): boolean => {
@@ -125,6 +322,7 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Da
       const spot = near.find(free);
       if (spot !== undefined) build('road', [spot]);
     }
+    if (farm.phase === 2) yard();
     for (const at of near) if (farm.tile[at] === T.soil && farm.jobsLeft > 0) job({ do: 'plant', at, crop: best(at) });
     for (const at of near) {
       if (farm.jobsLeft < 2 || farm.money < 20) break;
@@ -140,6 +338,9 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Da
       const at = road.filter(free);
       if (at.length > 0) build('road', at);
     }
+    const { lessonNow } = farm;
+    if (lessonNow && 'done' in lessonNow.count && lessonNow.count.done === 'water')
+      for (const at of near) if (farm.lessonNow === lessonNow) job({ do: 'water', at });
     seconds += tools.size * PACE.tool;
     days.push({ day: farm.day, seconds, money: farm.money, ideas: farm.ideas, jobs: farm.jobs, bought });
     run({ do: 'day' });

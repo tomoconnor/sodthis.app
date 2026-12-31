@@ -4,7 +4,19 @@ export const WIDE = 30;
 export const START_TALL = 30;
 export const MAX_TALL = 120;
 
-export const T = { grass: 0, soil: 1, crop: 2, road: 3, well: 4, pipe: 5, silo: 6, house: 7, hedge: 8 } as const;
+export const T = {
+  grass: 0,
+  soil: 1,
+  crop: 2,
+  road: 3,
+  well: 4,
+  pipe: 5,
+  silo: 6,
+  house: 7,
+  hedge: 8,
+  factory: 9,
+  paddock: 10,
+} as const;
 
 export const CROPS = ['wheat', 'corn', 'berries', 'apples'] as const;
 export type Crop = (typeof CROPS)[number];
@@ -32,7 +44,7 @@ export const CROP: Record<Crop, CropStats> = {
   apples: { name: 'Apples', seed: 60, days: 7, gives: 5, wetGives: 5, price: 30, thirsty: true, again: 4 },
 };
 
-export const BUILDS = ['road', 'silo', 'well', 'pipe', 'hedge'] as const;
+export const BUILDS = ['road', 'silo', 'well', 'pipe', 'hedge', 'factory', 'paddock'] as const;
 export type Build = (typeof BUILDS)[number];
 export const BUILD: Record<Build, { readonly name: string; readonly price: number; readonly about: string }> = {
   road: { name: 'Road', price: 10, about: 'You can work near a road.' },
@@ -40,15 +52,37 @@ export const BUILD: Record<Build, { readonly name: string; readonly price: numbe
   well: { name: 'Well', price: 100, about: 'Waters 2 tiles all round, every day.' },
   pipe: { name: 'Pipe', price: 5, about: 'Carries water from a well. Waters 2 tiles all round.' },
   hedge: { name: 'Hedge', price: 20, about: 'Shelters crops 2 tiles all round from storms and frost.' },
+  factory: { name: 'Factory', price: 700, about: 'Turns what you grow into something dearer. Must touch a road.' },
+  paddock: { name: 'Paddock', price: 150, about: 'Room for one kind of animal. Must touch a road.' },
 };
 
-export const UPGRADES = ['corn', 'berries', 'apples', 'almanac', 'boots', 'silos', 'hand', 'compost'] as const;
+export const UPGRADES = [
+  'corn',
+  'berries',
+  'apples',
+  'almanac',
+  'boots',
+  'silos',
+  'hand',
+  'compost',
+  'sheep',
+  'cows',
+  'pigs',
+  'baking',
+  'knitting',
+  'pizza',
+  'machines',
+  'tractor',
+  'foreman',
+] as const;
 export type Upgrade = (typeof UPGRADES)[number];
 export interface UpgradeStats {
   readonly name: string;
   readonly about: string;
   /** Ideas for each level in turn. */
   readonly prices: readonly number[];
+  /** Not mentioned until the second phase. */
+  readonly yard?: boolean;
 }
 export const UPGRADE: Record<Upgrade, UpgradeStats> = {
   corn: { name: 'Corn', about: 'Three days to grow, three cobs each.', prices: [15] },
@@ -57,8 +91,26 @@ export const UPGRADE: Record<Upgrade, UpgradeStats> = {
   almanac: { name: 'Almanac', about: 'See one more day of weather and prices.', prices: [20, 50, 110] },
   boots: { name: 'Better boots', about: 'Work one tile further from a road.', prices: [30, 70, 140, 260] },
   silos: { name: 'Taller silos', about: 'Every silo holds 15 more.', prices: [35, 80, 170, 320] },
-  hand: { name: 'Farmhand', about: 'Picks and replants for $2 a job, 12 jobs a day.', prices: [80, 160, 280, 420] },
+  hand: {
+    name: 'Farmhand',
+    about: 'Picks and replants for $2 a job, 12 jobs a day.',
+    prices: [80, 160, 280, 420, 500, 600, 700, 800],
+  },
   compost: { name: 'Good compost', about: 'Everything grows one day faster.', prices: [240] },
+  sheep: { name: 'Sheep', about: 'Eat grass and give wool. Factories make it into cloth.', prices: [150], yard: true },
+  cows: { name: 'Cows', about: 'Eat corn and give milk. Factories make it into cheese.', prices: [300], yard: true },
+  pigs: { name: 'Pigs', about: 'Eat apples and dig up truffles, which are worth a lot.', prices: [900], yard: true },
+  baking: { name: 'Baking', about: 'Factories can make cake from flour, eggs and jam.', prices: [350], yard: true },
+  knitting: { name: 'Knitting', about: 'Factories can make jumpers from cloth.', prices: [700], yard: true },
+  pizza: { name: 'Pizza', about: 'Factories can make it from flour, cheese and truffles.', prices: [1500], yard: true },
+  machines: {
+    name: 'Faster machines',
+    about: 'Factories work a quarter faster.',
+    prices: [300, 900, 2000],
+    yard: true,
+  },
+  tractor: { name: 'Tractors', about: 'Farmhands do two jobs an hour.', prices: [600], yard: true },
+  foreman: { name: 'Foreman', about: 'Can choose what a factory makes, afresh each day.', prices: [400], yard: true },
 };
 
 export interface HouseStats {
@@ -72,12 +124,30 @@ export interface HouseStats {
   readonly beds: number;
   /** How much better than usual the shops pay. */
   readonly fame: number;
+  /** Orders it can take on at once. */
+  readonly orders: number;
 }
 /** The farmhouse. It is the way through the game, so each step must be worth having by itself. */
 export const HOUSES: readonly HouseStats[] = [
-  { name: 'Shack', price: 0, about: 'It has a roof.', jobs: 48, beds: 0, fame: 1 },
-  { name: 'Cottage', price: 350, about: '12 more jobs a day, and a bed for a farmhand.', jobs: 60, beds: 1, fame: 1 },
-  { name: 'Farmhouse', price: 1500, about: '12 more jobs a day, and 2 more beds.', jobs: 72, beds: 3, fame: 1 },
+  { name: 'Shack', price: 0, about: 'It has a roof.', jobs: 48, beds: 0, fame: 1, orders: 0 },
+  {
+    name: 'Cottage',
+    price: 350,
+    about: '12 more jobs a day, and a bed for a farmhand.',
+    jobs: 60,
+    beds: 1,
+    fame: 1,
+    orders: 0,
+  },
+  {
+    name: 'Farmhouse',
+    price: 1500,
+    about: '12 more jobs a day, and 2 more beds.',
+    jobs: 72,
+    beds: 3,
+    fame: 1,
+    orders: 0,
+  },
   {
     name: 'Big house',
     price: 4000,
@@ -85,11 +155,49 @@ export const HOUSES: readonly HouseStats[] = [
     jobs: 84,
     beds: 4,
     fame: 1.1,
+    orders: 0,
   },
-  { name: 'The big one', price: 9000, about: 'A whole new yard.', jobs: 84, beds: 4, fame: 1.1 },
+  {
+    name: 'Works',
+    price: 9000,
+    about: 'A yard, with room for new kinds of building.',
+    jobs: 84,
+    beds: 4,
+    fame: 1.1,
+    orders: 1,
+  },
+  {
+    name: 'Office',
+    price: 14000,
+    about: '2 more beds, and 2 orders at a time.',
+    jobs: 84,
+    beds: 6,
+    fame: 1.1,
+    orders: 2,
+  },
+  {
+    name: 'Head office',
+    price: 24000,
+    about: '2 more beds, 3 orders, and shops pay 10% more.',
+    jobs: 84,
+    beds: 8,
+    fame: 1.2,
+    orders: 3,
+  },
+  {
+    name: 'Headquarters',
+    price: 38000,
+    about: 'The biggest building for miles.',
+    jobs: 84,
+    beds: 8,
+    fame: 1.2,
+    orders: 3,
+  },
 ];
 /** Reaching this house ends the first phase. */
 export const YARD = 4;
+/** And this one the second. */
+export const LAND = 7;
 
 export const WEATHERS = ['clear', 'rain', 'drought', 'storm', 'frost'] as const;
 export type Weather = (typeof WEATHERS)[number];
@@ -113,8 +221,6 @@ export const GENTLE_DAYS = 8;
 
 export const PRICE_LOW = 0.45;
 export const PRICE_HIGH = 1.6;
-/** How far one sale pushes its price down, before it recovers. */
-export const GLUT = 0.003;
 export const RECOVER = 0.16;
 
 /** Chances each day, once the gentle days are over. The rest are clear. */

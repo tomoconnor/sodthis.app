@@ -136,7 +136,7 @@ export function farmGround(c: Ctx, farm: Farm, a: Area): void {
     for (let x = x0; x < x1; x++) {
       const i = y * WIDE + x;
       const t = farm.tile[i];
-      if (t === T.grass || t === T.silo || t === T.well || t === T.hedge || t === T.house) {
+      if (t === T.grass || t === T.silo || t === T.well || t === T.hedge || t === T.house || t === T.factory) {
         const k = dice(x, y, 20);
         if (t === T.grass && k < 0.05) flower(c, x + 0.3, y + 0.3, dice(x, y, 21));
         if (k > 0.72) {
@@ -205,7 +205,37 @@ export function farmGround(c: Ctx, farm: Farm, a: Area): void {
         }
       }
     }
+  for (const p of farm.places)
+    if (p.kind === 'paddock') paddock(c, p.at % WIDE, Math.floor(p.at / WIDE), farm.joined(p));
   fence(c, tall);
+}
+/** Three tiles by three of grass, with rails round it, and a gate while it is on a road. */
+function paddock(c: Ctx, x: number, y: number, open: boolean): void {
+  box(c, x + 0.06, y + 0.06, 2.88, 2.88, 0.25, '#7fbf57');
+  for (const [dx, dy] of [
+    [0.6, 0.8],
+    [2.1, 0.6],
+    [1.3, 1.9],
+    [2.4, 2.2],
+    [0.5, 2.3],
+  ])
+    for (const d of [0, 0.1, 0.2]) box(c, x + dx + d, y + dy - (d === 0.1 ? 0.06 : 0), 0.05, 0.17, 0, '#66a645');
+  const rail = open ? '#c98f55' : '#8f9a9c';
+  const post = open ? '#8a5a33' : '#6f7a7d';
+  for (const d of [0.02, 0.2]) {
+    box(c, x + 0.05, y + d, 2.9, 0.08, 0.03, rail);
+    box(c, x + 0.05, y + 2.65 + d, 2.9, 0.08, 0.03, rail);
+  }
+  box(c, x + 0.04, y + 0.05, 0.09, 2.8, 0.03, rail);
+  box(c, x + 2.87, y + 0.05, 0.09, 2.8, 0.03, rail);
+  for (const i of [0, 1, 2, 3])
+    for (const j of [0, 1, 2, 3]) {
+      if (i % 3 > 0 && j % 3 > 0) continue;
+      box(c, x + 0.02 + i * 0.945, y - 0.1 + j * 0.9, 0.13, 0.36, 0.04, post);
+    }
+  // A trough.
+  box(c, x + 1.1, y + 0.42, 0.8, 0.26, 0.06, '#8a5a33');
+  box(c, x + 1.16, y + 0.45, 0.68, 0.14, 0.04, '#e0b04c');
 }
 
 function fence(c: Ctx, tall: number): void {

@@ -1,6 +1,6 @@
-import { CROPS, type Farm, T, type Weather, WIDE } from '../sim';
+import { ANIMALS, CROPS, type Farm, type Place, RECIPES, T, type Weather, WIDE } from '../sim';
 import { type Area, dice, farmGround, MARGIN, stageOf, wild } from './ground';
-import { BOX, boxOf, type Sprite, Sprites, SWAYS } from './sprites';
+import { BOX, boxOf, paintGood, type Sprite, Sprites, SWAYS } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -39,7 +39,7 @@ interface Bit {
 /** What is being considered, but not yet done. */
 export interface Ghost {
   cells: readonly number[];
-  sprite: Sprite | 'road' | 'pipe';
+  sprite: Sprite | 'road' | 'pipe' | 'paddock';
   good: boolean;
   /** Tiles that would newly be in reach, or watered. */
   gain: readonly number[];
@@ -290,6 +290,33 @@ export class View {
           }
         }
       }
+      // And a line round what is near enough, so that the edge is plain on any ground.
+      const edge = new Path2D();
+      const near = (x: number, y: number): boolean =>
+        x >= 0 && y >= 0 && x < WIDE && y < farm.tall && reach[y * WIDE + x] === 1;
+      for (let y = 0; y < farm.tall; y++)
+        for (let x = 0; x < WIDE; x++) {
+          if (!near(x, y)) continue;
+          for (const [dx, dy, x1, y1, x2, y2] of [
+            [0, -1, 0, 0, 1, 0],
+            [0, 1, 0, 1, 1, 1],
+            [-1, 0, 0, 0, 0, 1],
+            [1, 0, 1, 0, 1, 1],
+          ]) {
+            if (near(x + dx, y + dy)) continue;
+            edge.moveTo(x + x1, y + y1);
+            edge.lineTo(x + x2, y + y2);
+          }
+        }
+      c.lineCap = 'round';
+      for (const [colour, width] of [
+        ['#26343f', 6],
+        ['#ffe08a', 3],
+      ] as const) {
+        c.strokeStyle = colour;
+        c.lineWidth = width / this.zoom;
+        c.stroke(edge);
+      }
     }
     for (const [on, map, colour] of [
       [this.showWater, () => farm.piped(), '#3fb8e85c'],
@@ -329,6 +356,8 @@ export class View {
     this.moveHands();
     const wind = farm.weather === 'storm' ? 2.4 : farm.weather === 'rain' ? 1.4 : 0.8;
     for (let y = y0; y <= y1; y++) {
+      for (const p of farm.places)
+        if (Math.floor(p.at / WIDE) + (p.kind === 'factory' ? 1 : 2) === y) this.drawPlace(p);
       for (let x = x0; x <= x1; x++) {
         const at = y * WIDE + x;
         const t = farm.tile[at];
@@ -344,6 +373,61 @@ export class View {
       for (const w of this.walkers)
         if (Math.floor(w.y + 0.5) === y) this.put('hand', w.x, w.y, Math.floor(w.gait) % SWAYS);
     }
+  }
+  private drawPlace(p: Place): void {
+    const { c, farm } = this;
+    const x = p.at % WIDE;
+    const y = Math.floor(p.at / WIDE);
+    const t = this.still ? 0 : this.seconds;
+    if (p.kind === 'factory') {
+      this.put('factory', x, y);
+      if (p.makes >= 0) paintGood(c, RECIPES[p.makes].makes, x + 0.25, y + 0.95, 0.6);
+      else this.note(x + 0.55, y + 1.25, '?');
+      if (p.makes >= 0 && farm.canMake(p))
+        for (let i = 0; i < 3; i++) {
+          const k = (t * 0.35 + i / 3 + x * 0.17) % 1;
+          c.globalAlpha = 0.5 * (1 - k);
+          c.fillStyle = '#e9e4da';
+          c.beginPath();
+          c.arc(x + 1.6 + k * 0.6, y - 0.7 - k * 1.3, 0.16 + k * 0.3, 0, 7);
+          c.fill();
+          c.globalAlpha = 1;
+        }
+      if (!farm.joined(p)) this.note(x + 1, y + 0.2, '!');
+      return;
+    }
+    if (p.count === 0) this.note(x + 1.5, y + 1.5, '?');
+    if (!farm.joined(p)) this.note(x + 1.5, y + 0.3, '!');
+    // Each wanders on a slow path of its own, and stops for a while at each end.
+    const herd = Array.from({ length: p.count }, (_, i) => {
+      const a = t * (0.16 + dice(i, p.at, 60) * 0.1) + dice(i, p.at, 61) * 7;
+      const b = t * (0.13 + dice(i, p.at, 62) * 0.1) + dice(i, p.at, 63) * 7;
+      const rest = (v: number): number => Math.max(-1, Math.min(1, Math.sin(v) * 1.5));
+      const step = Math.cos(a) * (Math.abs(Math.sin(a) * 1.5) < 1 ? 1 : 0);
+      return { x: x + 1 + rest(a) * 0.86, y: y + 1.2 + rest(b) * 0.72, step };
+    }).sort((a, b) => a.y - b.y);
+    for (const h of herd) {
+      const gait = h.step === 0 ? 0 : Math.floor(t * 9) % SWAYS;
+      if (h.step > 0) {
+        c.save();
+        c.translate(2 * h.x + 1, 0);
+        c.scale(-1, 1);
+        this.put(ANIMALS[p.animal], h.x, h.y, gait);
+        c.restore();
+      } else this.put(ANIMALS[p.animal], h.x, h.y, gait);
+    }
+  }
+  /** A round mark over something that wants attention. */
+  private note(x: number, y: number, text: string): void {
+    const { c } = this;
+    c.fillStyle = '#26343f';
+    c.beginPath();
+    c.arc(x, y, 0.42, 0, 7);
+    c.fill();
+    c.fillStyle = '#ffc94d';
+    c.font = '800 0.6px ui-rounded, system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.fillText(text, x, y + 0.21);
   }
   /** Farmhands jump from job to job in the rules, so walk them there. */
   private moveHands(): void {
@@ -371,6 +455,20 @@ export class View {
     if (!ghost) return;
     c.fillStyle = ghost.sprite !== 'well' && ghost.sprite !== 'pipe' ? '#fff6e659' : '#5fd0e880';
     for (const at of ghost.gain) c.fillRect((at % WIDE) + 0.08, Math.floor(at / WIDE) + 0.08, 0.84, 0.84);
+    if (ghost.sprite === 'factory' || ghost.sprite === 'paddock') {
+      const n = ghost.sprite === 'factory' ? 2 : 3;
+      const x = ghost.cells[0] % WIDE;
+      const y = Math.floor(ghost.cells[0] / WIDE);
+      c.fillStyle = ghost.good ? '#fff6e6b0' : '#d8344fcc';
+      c.beginPath();
+      c.roundRect(x + 0.05, y + 0.05, n - 0.1, n - 0.1, 0.25);
+      c.fill();
+      if (ghost.sprite === 'factory') this.put('factory', x, y);
+      c.strokeStyle = ghost.good ? '#2b2f38' : '#7d1c25';
+      c.lineWidth = 0.1;
+      c.stroke();
+      return;
+    }
     for (const at of ghost.cells) {
       const x = at % WIDE;
       const y = Math.floor(at / WIDE);
@@ -432,6 +530,8 @@ export class View {
       c.globalAlpha = 1;
     };
     wash('#ff9a4d', Math.max(0, this.daylight - 0.45) * 0.34);
+    // Smoke dulls the colours a little for each factory at work.
+    wash('#7f858c', Math.min(0.16, this.farm.places.filter((p) => p.makes >= 0).length * 0.02));
     if (weather === 'drought') wash('#ffc46b', 0.16);
     if (weather === 'frost') wash('#cfe8ff', 0.3);
     if (weather === 'rain') wash('#34587a', 0.16);
@@ -542,6 +642,15 @@ export class View {
       b.width,
       b.height,
     );
+    for (const p of this.farm.places)
+      if (p.kind === 'factory')
+        c.drawImage(
+          this.sprites.get('factory', 0, size),
+          (p.at % WIDE) - b.left,
+          Math.floor(p.at / WIDE) - b.top,
+          b.width,
+          b.height,
+        );
     // Browsers put off the real work until a picture is first used, which would make the journey stutter.
     for (const ready of [world.canvas, near.canvas, canvas]) {
       this.c.drawImage(ready, 0, 0, 64, 64);

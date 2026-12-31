@@ -1,10 +1,11 @@
 import { fresh, play, STYLES } from './bot';
 
-console.log('Phase 1, by bots. The minutes assume how fast a person is: these are not playtests.\n');
+const UNTIL = 3;
+console.log('By bots, phase by phase. The minutes assume how fast a person is: these are not playtests.\n');
 for (const style of STYLES) {
   const runs = [1, 2, 3, 4, 5, 6].map((seed) => {
     const farm = fresh(seed);
-    const days = play(farm, style);
+    const days = play(farm, style, 400, undefined, UNTIL);
     const minutes = days.reduce((a, d) => a + d.seconds, 0) / 60;
     // A useful decision is anything bought or built.
     let gap = 0;
@@ -14,7 +15,9 @@ for (const style of STYLES) {
       if (d.bought.length > 0) gap = 0;
       longest = Math.max(longest, gap);
     }
-    return { farm, days, minutes, longest };
+    const first = days.findIndex((d) => d.bought.includes('Works'));
+    const early = days.slice(0, first + 1).reduce((a, d) => a + d.seconds, 0) / 60;
+    return { farm, days, minutes, longest, early };
   });
   const show = (f: (r: (typeof runs)[number]) => number): string =>
     runs.map((r) => f(r).toFixed(0).padStart(4)).join('');
@@ -22,8 +25,10 @@ for (const style of STYLES) {
     style.name.padEnd(12),
     'days',
     show((r) => r.farm.day),
-    '  minutes',
-    show((r) => r.minutes),
+    '  minutes: phase 1',
+    show((r) => r.early),
+    '  phase 2',
+    show((r) => r.minutes - r.early),
   );
   console.log(
     ' '.repeat(12),
@@ -31,6 +36,10 @@ for (const style of STYLES) {
     show((r) => r.longest),
     '  rescued',
     show((r) => r.farm.rescued),
+    '  orders',
+    show((r) => r.farm.filled),
+    '  phase reached',
+    show((r) => r.farm.phase),
   );
   const { days } = runs[0];
   if (process.argv.includes('--days'))

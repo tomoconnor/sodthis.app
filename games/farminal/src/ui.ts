@@ -1,6 +1,13 @@
 import { siteLinks } from '@sodthis/links';
-import { cropPicture, picture } from './render/sprites';
+import { goodPicture, picture } from './render/sprites';
 import {
+  ANIMAL,
+  ANIMALS,
+  type Animal,
+  GOOD,
+  GOODS,
+  type Good,
+  RECIPES,
   BUILD,
   BUILDS,
   type Build,
@@ -67,6 +74,15 @@ export const ICON = {
   centre: svg(
     `<circle cx="12" cy="12" r="6.5" ${line} stroke="#fff6e6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" fill="#fff6e6"/><path ${line} stroke="#fff6e6" stroke-width="2.2" d="M12 2.5v3M12 18.500v3M2.500 12h3M18.500 12h3"/>`,
   ),
+  orders: svg(
+    `<rect x="4.500" y="4" width="15" height="18" rx="2.500" fill="#c98f55"/><rect x="6.500" y="6.500" width="11" height="13.500" rx="1" fill="#fff6e6"/><rect x="8.500" y="2" width="7" height="4.500" rx="1.500" fill="#8fa3ad"/><path ${line} stroke="#26343f" stroke-width="1.600" d="M9 11h6M9 14h6M9 17h3.500"/>`,
+  ),
+  machine: svg(
+    `<path fill="#a9bac2" d="m10.500 2-.5 3-2 .9-2.600-1.700-2 2L5 8.800l-.8 2-3 .6v2.900l3 .6.8 2-1.600 2.600 2 2L8 19.800l2 .8.500 3h3l.5-3 2-.8 2.600 1.700 2-2L19 16.900l.8-2 3-.6v-2.900l-3-.6-.8-2 1.600-2.600-2-2L16 5.900 14 5l-.5-3z"/><circle cx="12" cy="12.800" r="3.500" fill="#26343f"/>`,
+  ),
+  tractor: svg(
+    `<path fill="#ec4a3f" d="M9 6h7v5h5v6H4v-5h5z"/><path fill="#8fd0e8" d="M10.500 7.500h4V11h-4z"/><circle cx="7.500" cy="16.500" r="5" fill="#26343f"/><circle cx="7.500" cy="16.500" r="2.200" fill="#ffcf4a"/><circle cx="18.500" cy="18.500" r="3" fill="#26343f"/><circle cx="18.500" cy="18.500" r="1.200" fill="#ffcf4a"/>`,
+  ),
   house: svg(
     `<path fill="#f2643d" d="M12 3 2.500 11.500h19z"/><path fill="#fff0d8" d="M5 11h14v9.500H5z"/><path fill="#7b5233" d="M10 14.500h4v6h-4z"/>`,
   ),
@@ -115,8 +131,13 @@ export interface Actions {
   play(): void;
   speed(): void;
   home(): void;
-  sell(crop: Crop): void;
-  hold(crop: Crop, on: boolean): void;
+  sell(good: Good): void;
+  hold(good: Good, on: boolean): void;
+  make(at: number, recipe: number): void;
+  buy(at: number, animal: Animal, count: number): void;
+  demolish(at: number): void;
+  take(order: number): void;
+  skip(): void;
   learn(what: Upgrade): void;
   house(): void;
   menu(): void;
@@ -157,12 +178,13 @@ export class Ui {
   private readonly row: HTMLElement;
   private readonly tools = new Map<Tool, HTMLButtonElement>();
   private readonly undo: HTMLButtonElement;
+  private readonly orders: HTMLButtonElement;
   private readonly day: HTMLButtonElement;
   private readonly playing: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
   readonly dock: HTMLElement;
   readonly top: HTMLElement;
-  private readonly crops: Record<Crop, string>;
+  private readonly goods: Record<Good, string>;
   private readonly builds: Record<Build, string>;
   private shown: Record<string, string> = {};
   private quietAt = 0;
@@ -173,13 +195,16 @@ export class Ui {
     private readonly root: HTMLElement,
     private readonly act: Actions,
   ) {
-    this.crops = {
-      wheat: cropPicture('wheat'),
-      corn: cropPicture('corn'),
-      berries: cropPicture('berries'),
-      apples: cropPicture('apples'),
+    this.goods = Object.fromEntries(GOODS.map((g) => [g, goodPicture(g)])) as Record<Good, string>;
+    this.builds = {
+      road: '',
+      silo: picture('silo'),
+      well: picture('well'),
+      pipe: '',
+      hedge: picture('hedge'),
+      factory: picture('factory'),
+      paddock: picture('cows'),
     };
-    this.builds = { road: '', silo: picture('silo'), well: picture('well'), pipe: '', hedge: picture('hedge') };
     this.top = element('div', 'top', root);
     const bar = element('div', 'bar', this.top);
     const money = element('div', 'money', bar);
@@ -198,10 +223,7 @@ export class Ui {
     const menu = button('menu', bar, () => act.menu());
     menu.setAttribute('aria-label', 'Menu');
     this.market = element('div', 'market', this.top);
-    this.lesson = button('lesson', this.top, () => {
-      this.folded = !this.folded;
-      this.lesson.classList.toggle('folded', this.folded);
-    });
+    this.lesson = button('lesson', this.top, () => this.openLesson());
 
     this.dock = element('div', 'dock', root);
     const side = element('div', 'side', this.dock);
@@ -212,6 +234,10 @@ export class Ui {
     const home = button('round', side, () => act.home());
     home.innerHTML = ICON.centre;
     home.setAttribute('aria-label', 'Back to the farm');
+    this.orders = button('round orders', side, () => this.openOrders());
+    this.orders.innerHTML = ICON.orders;
+    this.orders.dataset.press = 'orders';
+    this.orders.setAttribute('aria-label', 'Orders');
     this.undo = button('round undo', side, () => act.undo(), 'Undo');
 
     this.said.setAttribute('role', 'status');
@@ -279,7 +305,7 @@ export class Ui {
     this.put('sowing', s.crop, () => {
       const b = this.tools.get('plant');
       b?.querySelector('img')?.remove();
-      b?.prepend(image(this.crops[s.crop]));
+      b?.prepend(image(this.goods[s.crop]));
     });
     this.put('undo', String(farm.canUndo), () => {
       this.undo.hidden = !farm.canUndo;
@@ -298,6 +324,11 @@ export class Ui {
     this.put('speed', String(s.speed), () => {
       this.speed.textContent = `${s.speed}x`;
       this.speed.setAttribute('aria-label', `Speed: ${s.speed} times`);
+    });
+    const offers = farm.orders.filter((o) => !o.taken).length;
+    this.put('orders', `${farm.phase} ${offers} ${farm.orders.length}`, () => {
+      this.orders.hidden = farm.phase < 2;
+      this.orders.dataset.count = offers > 0 ? String(offers) : '';
     });
     this.showRow(s);
     if (this.quietAt > 0 && performance.now() > this.quietAt) this.quiet();
@@ -334,17 +365,19 @@ export class Ui {
     const row = [...this.row.children].map((b) => b.getAttribute('data-press')).join();
     this.put('press', `${press} ${row} ${this.shown.known}`, () => {
       for (const b of this.root.querySelectorAll('.pulse')) b.classList.remove('pulse');
-      if (press) this.root.querySelector(`[data-press="${press}"]`)?.classList.add('pulse');
+      const b = press ? this.root.querySelector(`[data-press="${press}"]`) : null;
+      b?.classList.add('pulse');
+      b?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   }
 
   private showMarket(farm: Farm): void {
-    const known = CROPS.filter((c) => farm.knows(c));
+    const known = GOODS.filter((g) => farm.trades(g));
     this.put('known', known.join(), () => {
       this.market.replaceChildren();
       for (const c of known) {
         const b = button('price', this.market, () => this.openMarket(c));
-        b.append(image(this.crops[c]));
+        b.append(image(this.goods[c]));
         const text = element('span', 'text', b);
         element('b', '', text);
         element('span', 'stock', text);
@@ -352,7 +385,7 @@ export class Ui {
       }
     });
     known.forEach((c, i) => {
-      const n = CROPS.indexOf(c);
+      const n = GOODS.indexOf(c);
       const level = farm.price[n];
       const trend = level > 1.12 ? 'high' : level < 0.85 ? 'low' : 'fair';
       const count = farm.stock[n];
@@ -362,7 +395,7 @@ export class Ui {
         b.querySelector('b')!.textContent = `$${farm.priceOf(c)}`;
         b.querySelector('.stock')!.textContent = `${count}${farm.hold[n] ? ' kept' : ''}`;
         const words = { high: 'high', low: 'low', fair: 'fair' }[trend];
-        b.setAttribute('aria-label', `${CROP[c].name}: $${farm.priceOf(c)} each, ${words}. ${count} stored.`);
+        b.setAttribute('aria-label', `${GOOD[c].name}: $${farm.priceOf(c)} each, ${words}. ${count} stored.`);
       });
     });
   }
@@ -372,7 +405,7 @@ export class Ui {
       row.show === 'crops'
         ? `crops ${crop} ${farm.seeds} ${CROPS.filter((c) => farm.knows(c)).join()}`
         : row.show === 'builds'
-          ? `builds ${build} ${BUILDS.map((b) => farm.money >= BUILD[b].price).join()}`
+          ? `builds ${farm.phase} ${build} ${BUILDS.map((b) => farm.money >= BUILD[b].price).join()}`
           : JSON.stringify(row);
     this.put('row', key, () => {
       const r = this.row;
@@ -385,7 +418,7 @@ export class Ui {
           const b = button('choice', r, () => this.act.crop(c));
           b.dataset.press = c;
           b.setAttribute('aria-pressed', String(c === crop));
-          b.append(image(this.crops[c]));
+          b.append(image(this.goods[c]));
           element('b', '', b, CROP[c].name);
           const { days } = { days: farm.daysFor(c) };
           const price = c === 'wheat' && farm.seeds > 0 ? `${farm.seeds} left` : `$${CROP[c].seed}`;
@@ -393,6 +426,7 @@ export class Ui {
         }
       if (row.show === 'builds') {
         for (const k of BUILDS) {
+          if (farm.phase < 2 && (k === 'factory' || k === 'paddock')) continue;
           const b = button('choice', r, () => this.act.build(k));
           b.dataset.press = k;
           b.setAttribute('aria-pressed', String(k === build));
@@ -429,7 +463,7 @@ export class Ui {
     });
   }
   cropIcon(c: Crop): string {
-    return this.crops[c];
+    return this.goods[c];
   }
 
   /** One short line above the tools. */
@@ -461,8 +495,14 @@ export class Ui {
     const at = this.sheet?.querySelector('.card')?.scrollTop ?? 0;
     this.close();
     this.sheet = element('div', 'sheet', this.root);
-    this.sheet.addEventListener('click', (e) => {
-      if (e.target === this.sheet) this.close();
+    // The tap that opened this ends in a click, which lands here. Only a press that began here may close it.
+    const { sheet } = this;
+    let pressed = false;
+    sheet.addEventListener('pointerdown', (e) => {
+      pressed = e.target === sheet;
+    });
+    sheet.addEventListener('click', (e) => {
+      if (pressed && e.target === sheet) this.close();
     });
     const card = element('div', `card ${className}`, this.sheet);
     card.setAttribute('role', 'dialog');
@@ -477,6 +517,26 @@ export class Ui {
   }
   farm: Farm | null = null;
 
+  private openLesson(): void {
+    const l = this.farm?.lessonNow;
+    if (!l) return;
+    const card = this.card(l.job);
+    element('p', '', card, l.how);
+    if (l.pays > 0) element('p', 'quiet', card, `Pays $${l.pays}.`);
+    button('main', card, () => this.close(), 'Got it');
+    const fold = (): void => {
+      this.folded = !this.folded;
+      this.lesson.classList.toggle('folded', this.folded);
+      this.close();
+    };
+    button('', card, fold, this.folded ? 'Show how on the farm' : 'Show only the title on the farm');
+    const skip = (): void => {
+      this.act.skip();
+      this.close();
+    };
+    button('quiet-button', card, skip, 'Skip this job');
+  }
+
   openIdeas(): void {
     const { farm } = this;
     if (!farm) return;
@@ -489,10 +549,27 @@ export class Ui {
       const item = button('item', card, () => this.act.learn(u));
       const full = u === 'hand' && farm.hands.length >= farm.home.beds;
       item.disabled = farm.ideas < price || full;
-      if (u === 'corn' || u === 'berries' || u === 'apples') item.append(image(this.crops[u]));
-      else if (u === 'silos') item.append(image(this.builds.silo));
-      else if (u === 'hand') item.append(image(picture('hand')));
-      else item.insertAdjacentHTML('beforeend', { almanac: ICON.rain, boots: ICON.boots, compost: ICON.till }[u]);
+      const art: Record<Upgrade, string> = {
+        corn: this.goods.corn,
+        berries: this.goods.berries,
+        apples: this.goods.apples,
+        silos: this.builds.silo,
+        hand: picture('hand'),
+        sheep: picture('sheep'),
+        cows: picture('cows'),
+        pigs: picture('pigs'),
+        baking: this.goods.cake,
+        knitting: this.goods.jumper,
+        pizza: this.goods.pizza,
+        foreman: this.builds.factory,
+        almanac: ICON.rain,
+        boots: ICON.boots,
+        compost: ICON.till,
+        machines: ICON.machine,
+        tractor: ICON.tractor,
+      };
+      if (art[u].startsWith('<')) item.insertAdjacentHTML('beforeend', art[u]);
+      else item.append(image(art[u]));
       const words = element('div', 'words', item);
       element('b', '', words, UPGRADE[u].name + (farm.has(u) > 0 ? ` ${farm.has(u) + 1}` : ''));
       element('span', '', words, full ? 'Needs a bed. Build a bigger house first.' : UPGRADE[u].about);
@@ -533,11 +610,119 @@ export class Ui {
     b.disabled = short > 0;
   }
 
-  openMarket(c: Crop): void {
+  /** A factory or paddock. */
+  openPlace(at: number): void {
+    const { farm } = this;
+    const p = farm?.placeAt(at);
+    if (!farm || !p) return;
+    const card = this.card(p.kind === 'factory' ? 'Factory' : 'Paddock', 'list');
+    this.refresh = () => this.openPlace(at);
+    if (!farm.joined(p)) element('p', 'warn', card, 'It is not touching a road, so nothing can get in or out.');
+    if (p.kind === 'factory') {
+      element('p', '', card, `Makes ${farm.batches} a day, if there is enough to make them from.`);
+      if (farm.has('foreman') > 0) {
+        const b = button('item', card, () => this.act.make(at, -1));
+        b.setAttribute('aria-pressed', String(p.auto));
+        b.append(image(picture('hand')));
+        const words = element('div', 'words', b);
+        element('b', '', words, 'Let the foreman choose');
+        element('span', '', words, 'Whatever pays best each morning.');
+      }
+      RECIPES.forEach(({ makes, needs }, i) => {
+        if (!farm.knowsRecipe(i)) return;
+        const b = button('item', card, () => this.act.make(at, i));
+        b.setAttribute('aria-pressed', String(!p.auto && p.makes === i));
+        b.append(image(this.goods[makes]));
+        const words = element('div', 'words', b);
+        const same = farm.places.filter((o) => o !== p && o.makes === i).length;
+        element('b', '', words, GOOD[makes].name + (same > 0 ? ` (${same} other${same > 1 ? 's' : ''})` : ''));
+        const list = element('span', 'needs', words);
+        for (const [g, n] of needs) {
+          const have = farm.stock[GOODS.indexOf(g)];
+          const need = element('em', '', list);
+          need.append(image(this.goods[g]), `${n} ${GOOD[g].name.toLowerCase()} (${have})`);
+        }
+        const adds = farm.priceOf(makes) - needs.reduce((n, [g, k]) => n + farm.priceOf(g) * k, 0);
+        const money = element('div', 'adds', b);
+        element('strong', '', money, `$${farm.priceOf(makes)}`);
+        element('span', adds < 0 ? 'dear' : '', money, `${adds < 0 ? '−' : '+'}$${Math.abs(adds)}`);
+      });
+      element(
+        'p',
+        'quiet',
+        card,
+        'In brackets is how many you have. The small sum is what it adds, over selling what goes in.',
+      );
+    } else {
+      const kind = p.animal >= 0 ? ANIMALS[p.animal] : null;
+      if (kind && p.count > 0) {
+        const { name, fits } = ANIMAL[kind];
+        element('p', '', card, `${name}: ${p.count} of ${fits}.`);
+      } else element('p', '', card, 'Choose what to keep. One kind to a paddock.');
+      for (const a of ANIMALS) {
+        if (!farm.knowsAnimal(a) || (kind && p.count > 0 && a !== kind)) continue;
+        const { name, one, price, eats, gives, fits } = ANIMAL[a];
+        const room = fits - p.count;
+        const row = element('div', 'item', card);
+        row.append(image(picture(a)));
+        const words = element('div', 'words', row);
+        element('b', '', words, `${name}, $${price} each`);
+        const food = eats ? `Each eats ${eats[1]} ${GOOD[eats[0]].name.toLowerCase()} a day` : 'Each eats grass';
+        element('span', '', words, `${food} and gives ${gives[1]} ${GOOD[gives[0]].name.toLowerCase()}. ${fits} fit.`);
+        if (room === 0) {
+          element('strong', '', row, 'Full');
+          continue;
+        }
+        const count = Math.max(1, Math.min(room, Math.floor(farm.money / price)));
+        if (count > 1) {
+          const lots = button('main', row, () => this.act.buy(at, a, count), `Buy ${count}`);
+          lots.setAttribute('aria-label', `Buy ${count} ${name.toLowerCase()} for $${count * price}`);
+        }
+        const b = button(count > 1 ? '' : 'main', row, () => this.act.buy(at, a, 1), 'Buy 1');
+        b.setAttribute('aria-label', `Buy one ${one} for $${price}`);
+        b.disabled = farm.money < price;
+      }
+    }
+    button('quiet-button', card, () => this.act.demolish(at), 'Knock it down, for half its cost back');
+  }
+
+  openOrders(): void {
     const { farm } = this;
     if (!farm) return;
-    const n = CROPS.indexOf(c);
-    const card = this.card(CROP[c].name, 'market-card');
+    const card = this.card('Orders', 'list');
+    this.refresh = () => this.openOrders();
+    const taken = farm.orders.filter((o) => o.taken).length;
+    element(
+      'p',
+      '',
+      card,
+      `You can take ${farm.home.orders} at once, and have ${taken}. They are sent off as soon as you have enough.`,
+    );
+    if (farm.orders.length === 0) element('p', 'quiet', card, 'Nobody wants anything today.');
+    farm.orders.forEach((o, i) => {
+      const good = GOODS[o.good];
+      const row = element('div', 'item', card);
+      row.append(image(this.goods[good]));
+      const words = element('div', 'words', row);
+      element('b', '', words, `${o.count} ${GOOD[good].name.toLowerCase()} for ${cash(o.pays)}`);
+      const left = o.until - farm.day;
+      const when = left <= 0 ? 'Last day.' : left === 1 ? '1 more day.' : `${left} more days.`;
+      const usual = `Usually ${cash(Math.round(o.count * GOOD[good].price * farm.home.fame))}.`;
+      element('span', '', words, `You have ${farm.stock[o.good]}. ${when} ${o.taken ? '' : usual}`);
+      if (o.taken) {
+        element('strong', '', row, 'Taken');
+        return;
+      }
+      const b = button('main', row, () => this.act.take(i), 'Take');
+      b.disabled = farm.refusal({ do: 'take', order: i }) !== null;
+    });
+  }
+
+  openMarket(c: Good): void {
+    const { farm } = this;
+    if (!farm) return;
+    const n = GOODS.indexOf(c);
+    const card = this.card(GOOD[c].name, 'market-card');
     this.refresh = () => this.openMarket(c);
     const level = farm.price[n];
     const mood = level > 1.12 ? 'Prices are high.' : level < 0.85 ? 'Prices are low.' : 'Prices are fair.';
@@ -545,7 +730,7 @@ export class Ui {
       'p',
       '',
       card,
-      `${mood} Usually about $${CROP[c].price} each. Selling a lot at once pushes the price down.`,
+      `${mood} Usually about $${GOOD[c].price} each. Selling a lot at once pushes the price down.`,
     );
     const days = farm.has('almanac');
     const chart = element('div', 'chart', card);
@@ -553,7 +738,7 @@ export class Ui {
       const price = farm.priceIn(c, d);
       const col = element('div', d === 0 ? 'now' : '', chart);
       element('b', '', col, `$${price}`);
-      element('i', '', col).style.height = `${Math.round((price / (CROP[c].price * 1.6)) * 70)}px`;
+      element('i', '', col).style.height = `${Math.round((price / (GOOD[c].price * farm.home.fame * 1.6)) * 70)}px`;
       element('span', '', col, d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `Day ${farm.day + d}`);
     }
     if (days === 0) element('p', 'quiet', chart, 'An almanac would show what is coming.');
@@ -572,6 +757,9 @@ export class Ui {
       farm.hold[n] ? 'Holding: keep it overnight' : 'Selling: goes every night',
     );
     hold.setAttribute('aria-pressed', String(farm.hold[n]));
+    const kept = farm.needed()[n];
+    if (kept > 0)
+      element('p', '', card, `${kept} are kept back each night for your factories, animals and orders. The rest sell.`);
     element('p', 'quiet', card, `Silos: ${farm.stored} of ${farm.room} full.`);
   }
 

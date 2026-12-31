@@ -1,8 +1,8 @@
 import { SaveSlot, type Store } from '@sodthis/save';
-import { Farm, LESSONS, type Snapshot, START_TALL, T, WIDE } from './sim';
+import { Farm, GOODS, LESSONS, type Snapshot, START_TALL, T, UPGRADES, WIDE } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 2;
+const VERSION = 3;
 
 export interface Settings {
   muted: boolean;
@@ -28,7 +28,8 @@ export class Saves {
     if (typeof s.still === 'boolean') this.settings.still = s.still;
     if (Array.isArray(s.told)) this.settings.told = s.told.filter((v): v is string => typeof v === 'string');
     if (r.version === VERSION) this.farm = r.farm;
-    else if (r.version === 1) this.farm = fromFirst(r.farm);
+    else if (r.version === 1) this.farm = fromSecond(fromFirst(r.farm));
+    else if (r.version === 2) this.farm = fromSecond(r.farm);
     else if (r.farm) this.lost = true;
   }
 
@@ -77,6 +78,25 @@ function fromFirst(old: unknown): unknown {
     s.jobs = Math.min(s.jobs, 48);
     s.lesson = LESSONS.findIndex((l) => 'have' in l.count && l.count.have === 'house');
     s.lessonDone = 0;
+    return s;
+  } catch {
+    return { broken: true };
+  }
+}
+
+/** Version 2 had only crops, and no factories, animals or orders. */
+function fromSecond(old: unknown): unknown {
+  try {
+    const s = structuredClone(old) as Snapshot;
+    const fill = <V>(list: V[], length: number, v: V): V[] => [...list, ...Array(length - list.length).fill(v)];
+    s.stock = fill(s.stock, GOODS.length, 0);
+    s.hold = fill(s.hold, GOODS.length, false);
+    s.price = fill(s.price, GOODS.length, 1);
+    for (const a of s.ahead) a.push = fill(a.push, GOODS.length, 0);
+    s.level = fill(s.level, UPGRADES.length, 0);
+    s.places = [];
+    s.orders = [];
+    s.filled = 0;
     return s;
   } catch {
     return { broken: true };

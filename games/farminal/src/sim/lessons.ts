@@ -1,7 +1,8 @@
 /** What a lesson counts. `done` counts things as they happen; the rest look at the farm as it is. */
 export type Counts =
   | { done: 'till' | 'plant' | 'harvest' | 'water' | 'day' }
-  | { have: 'corn' | 'silos' | 'wells' | 'pipes' | 'piped' | 'house' | 'hands' | 'hedges' | 'apples' };
+  | { have: 'corn' | 'silos' | 'wells' | 'pipes' | 'piped' | 'house' | 'hands' | 'hedges' | 'apples' }
+  | { have: 'factories' | 'making' | 'paddocks' | 'animals' | 'filled' | 'fancy' };
 
 export interface Lesson {
   /** The job, in a few words. */
@@ -135,6 +136,70 @@ export const LESSONS: readonly Lesson[] = [
     how: 'Each new house gives you longer days and more beds. Tap the house button to see what is next.',
     count: { have: 'house' },
     goal: 4,
+    pays: 700,
+    press: ['house'],
+  },
+  {
+    job: 'Build a factory',
+    how: 'It turns what you grow into something dearer. It must touch a road. Tap Build, then Factory.',
+    count: { have: 'factories' },
+    goal: 1,
+    pays: 100,
+    press: ['build', 'factory', 'confirm'],
+  },
+  {
+    job: 'Set the factory to work',
+    how: 'Tap it and choose what to make. What it needs is kept back each night, and the rest still sells.',
+    count: { have: 'making' },
+    goal: 1,
+    pays: 200,
+    press: ['move'],
+  },
+  {
+    job: 'Build a paddock',
+    how: 'Animals need no picking or sowing. A paddock must touch a road. Tap Build, then Paddock.',
+    count: { have: 'paddocks' },
+    goal: 1,
+    pays: 200,
+    press: ['build', 'paddock', 'confirm'],
+  },
+  {
+    job: 'Buy 4 hens',
+    how: 'Tap the paddock. Hens eat one wheat a day each and give two eggs. Hungry hens give none.',
+    count: { have: 'animals' },
+    goal: 4,
+    pays: 200,
+    press: ['move'],
+  },
+  {
+    job: 'Fill an order',
+    how: 'Shops pay far more for what they ask for. Tap the clipboard and take one you can make in time.',
+    count: { have: 'filled' },
+    goal: 1,
+    pays: 500,
+    press: ['orders'],
+  },
+  {
+    job: 'Run 4 factories',
+    how: 'Selling lots of one thing makes it cheap. Make different things, and all of them sell well.',
+    count: { have: 'making' },
+    goal: 4,
+    pays: 800,
+    press: ['build', 'factory', 'confirm'],
+  },
+  {
+    job: 'Make cake, jumpers or pizza',
+    how: 'These use what your other factories make, and are worth the most. Learn one from the light bulb.',
+    count: { have: 'fancy' },
+    goal: 1,
+    pays: 1500,
+    press: ['ideas'],
+  },
+  {
+    job: 'Build the headquarters',
+    how: 'Tap the house button to see what comes next.',
+    count: { have: 'house' },
+    goal: 7,
     pays: 0,
     press: ['house'],
   },

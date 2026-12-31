@@ -236,10 +236,18 @@ svg {
   border-width: 3px 0;
   background: linear-gradient(#fff6e6, #fff6e6) center / 100% 3px no-repeat;
 }
+.market {
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -8px;
+  padding: 0 8px;
+  pointer-events: auto;
+}
 .price {
   display: flex;
   align-items: center;
-  flex: 0 1 98px;
+  flex: 0 0 auto;
+  width: 88px;
   gap: 5px;
   min-width: 0;
   min-height: 46px;
@@ -357,6 +365,31 @@ svg {
   align-items: stretch;
   gap: 6px;
   min-height: 60px;
+}
+.row.builds,
+.row.crops {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px;
+  margin: -6px auto;
+}
+.row.builds .choice {
+  flex: 1 0 58px;
+}
+.round.orders {
+  position: relative;
+}
+.orders:not([data-count=""])::after {
+  content: attr(data-count);
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  min-width: 22px;
+  height: 22px;
+  line-height: 22px;
+  border-radius: 11px;
+  background: #d8344f;
+  color: #fff;
 }
 .words {
   flex: 1;
@@ -517,6 +550,53 @@ svg {
   width: 40px;
   height: 40px;
 }
+.item > button {
+  padding: 0 12px;
+}
+div.item .words {
+  flex-basis: 150px;
+}
+div.item {
+  flex-wrap: wrap;
+  justify-content: end;
+  border-radius: 14px;
+  background: #37495a;
+}
+.item[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px #ffc94d;
+}
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+}
+.needs em {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-style: normal;
+}
+.needs img {
+  width: 19px;
+  height: 19px;
+}
+.adds {
+  display: grid;
+  justify-items: end;
+}
+.adds span {
+  color: #7ff0c0;
+  font-size: 13px;
+}
+.adds .dear,
+.warn {
+  color: #ffab91;
+}
+.quiet-button {
+  background: none;
+  color: #c2d0d9;
+  font-weight: 500;
+}
 .item strong {
   font-size: 18px;
   color: #ffc94d;
@@ -598,7 +678,7 @@ svg {
     padding: 0 7px;
   }
   .price {
-    flex: 1 1 0;
+    width: 71px;
     gap: 3px;
     padding: 0 3px 0 4px;
     font-size: 13px;
@@ -612,6 +692,15 @@ svg {
   .price b::after {
     margin-left: 1px;
     border-inline-width: 4px;
+  }
+}
+@media (max-height: 640px) {
+  .side {
+    grid-auto-flow: column;
+    bottom: calc(100% + 8px);
+  }
+  .dock .said {
+    bottom: calc(100% + 66px);
   }
 }
 @media (max-height: 520px) {

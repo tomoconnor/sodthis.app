@@ -49,7 +49,7 @@ describe('crops', () => {
     nextDay(farm);
     expect(farm.ripe(HERE)).toBe(true);
     expect(farm.run({ do: 'harvest', at: HERE })).toBe(true);
-    expect(farm.stock).toEqual([1, 0, 0, 0]);
+    expect([farm.stock[0], farm.stored]).toEqual([1, 1]);
     expect(farm.tile[HERE]).toBe(T.soil);
   });
 
@@ -191,20 +191,20 @@ describe('the market', () => {
     const farm = farmIn();
     expect(farm.worth('corn', 200)).toBeLessThan(200 * farm.priceOf('corn'));
     farm.stock[1] = 200;
-    farm.run({ do: 'sell', crop: 'corn' });
+    farm.run({ do: 'sell', good: 'corn' });
     const low = farm.price[1];
     expect(low).toBeLessThan(1);
-    for (const a of farm.ahead) a.push = [0, 0, 0, 0];
+    for (const a of farm.ahead) a.push.fill(0);
     nextDay(farm);
     expect(farm.price[1]).toBeGreaterThan(low);
   });
 
   it('sells overnight unless told to hold', () => {
     const farm = farmIn();
-    farm.stock = [10, 10, 0, 0];
-    farm.run({ do: 'hold', crop: 'corn', on: true });
+    farm.stock[0] = farm.stock[1] = 10;
+    farm.run({ do: 'hold', good: 'corn', on: true });
     nextDay(farm);
-    expect(farm.stock).toEqual([0, 10, 0, 0]);
+    expect([farm.stock[0], farm.stock[1]]).toEqual([0, 10]);
     expect(farm.earned).toBeGreaterThan(0);
     expect(farm.ideas).toBe(Math.floor(farm.earned / 10));
   });
@@ -360,6 +360,12 @@ describe('lessons', () => {
       farm.run({ do: 'till', at: HERE - WIDE * 2 - i });
     }
     expect([farm.lesson, farm.lessonDone, farm.money]).toEqual([1, 0, START_MONEY + LESSONS[0].pays]);
+  });
+
+  it('can be skipped, for no pay', () => {
+    const farm = farmIn();
+    farm.run({ do: 'skip' });
+    expect([farm.lesson, farm.money]).toEqual([1, START_MONEY]);
   });
 
   it('cannot be paid twice by undoing', () => {

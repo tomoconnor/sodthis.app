@@ -4,14 +4,14 @@ A farming game, drawn on a 2D canvas. **Spoilers: this file and PLAN.md describe
 
 ## Status
 
-Phase 1 (farming) is playable, with a rough version of the phase 4 zoom out. The owner found it too easy and wanted a farmhouse to upgrade and a more guided start; both are in. Phase 2 is next.
+Phases 1 (farming) and 2 (factories, animals, orders) are playable, with a rough version of the phase 4 zoom out. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. Waiting to hear how phase 2 plays.
 
 ## Commands
 
 ```
 npm run phone      # dev server on port 5216; the menu has "Test: the zoom out", and ?debug sets window.farminal
 npm run check      # type check, tests and build
-npm run pace       # bots play phase 1 at a guessed human speed; not a playtest, so say so when reporting it
+npm run pace       # bots play both phases at a guessed human speed; not a playtest, so say so when reporting it
 ```
 
 ## Rules
@@ -25,9 +25,12 @@ npm run pace       # bots play phase 1 at a guessed human speed; not a playtest,
 ## Code
 
 - `src/sim` is deterministic: no DOM, `Date`, `Math.random`, trigonometry or powers. Everything the player does is a `Command` given to `Farm.run`; `refusal` says why not, in words the player sees.
+- `src/sim/yard.ts` holds phase 2's goods, recipes and animals. At night everything sells but what `Farm.needed` keeps back for factories, animals and orders.
+- A new version of the save needs a step in `save.ts` that brings the last one along: the owner's farm is real.
 - New mutable state must go into `snapshot`, `restore` and `hash`. `happened` is for sound and pictures only, and never read by the sim.
 - `tests/play.test.ts` pins a hash. Change it only when the rules were meant to change.
 - Bots, tests and tools use the real sim.
+- A tap on the farm must never also click: `touchend` on the canvas is cancelled, or the click lands on whatever panel the tap opened.
 - With a tool held, one finger works and two move the farm. With none, one finger moves it. A second finger must never do work.
 - The zoom out must start from the player's real farm, with no cut. `View.prepare` draws its pictures a slice at a time and makes the browser finish them first; without that it stutters.
 - `View` draws at about 30 frames a second when nothing is happening, to keep phones cool.

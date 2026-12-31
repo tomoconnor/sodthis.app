@@ -134,6 +134,17 @@ export class Sounds {
         this.tone('square', 1319, 1319, 0.05, 0.05);
         this.tone('triangle', 1760, 1760, 0.22, 0.16, 0.06);
         break;
+      case 'bought':
+        if (h.animal === 'hens') [0, 0.12, 0.2].forEach((d) => this.tone('triangle', 900, 620, 0.07, 0.14, d));
+        else {
+          const f = { sheep: 420, cows: 170, pigs: 250 }[h.animal];
+          this.tone('sawtooth', f, f * 0.8, h.animal === 'cows' ? 0.6 : 0.3, 0.09);
+          this.tone('triangle', f * 1.01, f * 0.8, h.animal === 'cows' ? 0.6 : 0.3, 0.16);
+        }
+        break;
+      case 'filled':
+        [784, 988, 1175].forEach((f, i) => this.tone('triangle', f, f, 0.2, 0.18, i * 0.08));
+        break;
       case 'learnt':
         [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.2, 0.2, i * 0.07));
         break;

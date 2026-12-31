@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Saves } from '../src/save';
-import { type Command, Farm, T } from '../src/sim';
+import { type Command, CROPS, Farm, GOODS, T } from '../src/sim';
 import { fresh, play, STYLES } from '../tools/bot';
 
 const memory = (start: Record<string, string> = {}) => {
@@ -42,8 +42,8 @@ describe('the same seed and commands', () => {
   it('give a farm that is known. If this changes, old saves play differently: do it on purpose', () => {
     expect([log.length, first.hash()]).toMatchInlineSnapshot(`
       [
-        1406,
-        "907fb508",
+        1264,
+        "8738dc7f",
       ]
     `);
   });
@@ -64,7 +64,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 2, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 3, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),
@@ -90,7 +90,13 @@ describe('saving', () => {
   it('brings a farm from before the farmhouse along', () => {
     const now = fresh(3);
     play(now, STYLES[0], 12);
-    const { house, houseAt, lesson, lessonDone, ...old } = now.snapshot();
+    const { house, houseAt, lesson, lessonDone, places, orders, filled, ...old } = now.snapshot();
+    const crops = <V>(list: V[]): V[] => list.slice(0, CROPS.length);
+    old.stock = crops(old.stock);
+    old.hold = crops(old.hold);
+    old.price = crops(old.price);
+    for (const a of old.ahead) a.push = crops(a.push);
+    old.level.length = 8;
     for (const at of now.homeTiles) old.tile[at] = 0;
     // Early start was the seventh upgrade.
     old.level.splice(6, 0, 2);
@@ -99,7 +105,8 @@ describe('saving', () => {
     const farm = saves.load();
     expect(saves.lost).toBe(false);
     expect([farm?.phase, farm?.house, farm?.ideas]).toEqual([1, 0, old.ideas + 155 + 1500]);
-    expect([farm?.day, farm?.money, farm?.stock]).toEqual([old.day, old.money, old.stock]);
+    expect([farm?.day, farm?.money, farm?.stock.slice(0, 4)]).toEqual([old.day, old.money, old.stock]);
+    expect(farm?.stock.length).toBe(GOODS.length);
     expect(farm?.hands.length).toBe(now.hands.length);
     expect(farm?.tile.filter((t) => t === T.road).length).toBe(now.tile.filter((t) => t === T.road).length);
   });

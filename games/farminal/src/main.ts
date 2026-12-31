@@ -5,6 +5,9 @@ import { type Ghost, View } from './render/view';
 import { Saves } from './save';
 import {
   BUILD,
+  GOOD,
+  SPAN,
+  type Upgrade,
   type Build,
   CROP,
   CROPS,
@@ -137,12 +140,29 @@ function start(root: HTMLElement): void {
     },
     home: () => view.home(ui.top.offsetHeight, ui.dock.offsetHeight),
     sell: (c) => {
-      run({ do: 'sell', crop: c });
+      run({ do: 'sell', good: c });
       ui.update();
     },
     hold: (c, on) => {
-      run({ do: 'hold', crop: c, on });
+      run({ do: 'hold', good: c, on });
       ui.update();
+    },
+    make: (at, recipe) => {
+      if (attempt({ do: 'make', at, recipe })) ui.close();
+    },
+    buy: (at, animal, count) => {
+      if (attempt({ do: 'buy', at, animal, count })) ui.update();
+    },
+    demolish: (at) =>
+      ui.tell(
+        'Knock it down?',
+        ['You get back half of what it cost, and half of what any animals did. They go to live next door.'],
+        'Yes, knock it down',
+        () => run({ do: 'demolish', at }),
+      ),
+    skip: () => void run({ do: 'skip' }),
+    take: (order) => {
+      if (attempt({ do: 'take', order })) ui.update();
     },
     learn: (what) => {
       if (!attempt({ do: 'learn', what })) return;
@@ -205,6 +225,8 @@ function start(root: HTMLElement): void {
   // What happened, in sound and pictures.
 
   const spared = (n: number): string => (n > 0 ? ` Your hedges saved ${n}.` : '');
+  let takings = 0;
+  let hungry = 0;
   let picked = new Map<Crop, { count: number; at: number }>();
   const show = (h: Happening): void => {
     sounds.happen(h);
@@ -232,11 +254,22 @@ function start(root: HTMLElement): void {
         for (const at of h.at.slice(0, 12)) view.burst(at, '#ecd2a0', 4);
         break;
       case 'sold':
-        view.pop(
-          farm.cell(6 + 6 * CROPS.indexOf(h.crop), Math.max(1, Math.round(view.y) - 2)),
-          `+$${h.money}`,
-          '#ffc94d',
-        );
+        takings += h.money;
+        break;
+      case 'made':
+        break;
+      case 'bought':
+        view.burst(h.at + WIDE + 1, '#fff6e6', 10);
+        break;
+      case 'fed':
+        if (h.hungry > 0) hungry += h.hungry;
+        break;
+      case 'filled':
+        ui.say(`Order sent: ${h.count} ${GOOD[h.good].name.toLowerCase()} for $${h.money.toLocaleString('en-GB')}.`, 5);
+        vibrate([12, 40, 12]);
+        break;
+      case 'late':
+        ui.say(`The shop gave up waiting for its ${GOOD[h.good].name.toLowerCase()}.`, 5);
         break;
       case 'dawn':
         view.newDay(h.weather);
@@ -262,6 +295,11 @@ function start(root: HTMLElement): void {
         for (const at of farm.homeTiles) view.burst(at, '#ecd2a0', 14);
         view.selected = null;
         ui.say(`${farm.home.name}. ${farm.home.about}`, 6);
+        if (farm.phase === 3)
+          ui.tell('That is as far as it goes', [
+            `You did it on day ${farm.day}, having sold $${farm.earned.toLocaleString('en-GB')} of goods.`,
+            'The next part is not built yet. You can carry on farming.',
+          ]);
         break;
       case 'gran':
         ui.tell('A letter from Gran', [
@@ -325,6 +363,14 @@ function start(root: HTMLElement): void {
   /** Lays a road or pipe from where the finger went down, along and then up or down. */
   const layTo = (cell: number): void => {
     if (!stroke) return;
+    if (build === 'factory' || build === 'paddock') {
+      // Under the finger, and never over the edge.
+      const n = SPAN[build];
+      const x = Math.min(WIDE - n, Math.max(0, (cell % WIDE) - (n >> 1)));
+      const y = Math.min(farm.tall - n, Math.max(0, Math.floor(cell / WIDE) - (n >> 1)));
+      plan = [farm.cell(x, y)];
+      return;
+    }
     if (build === 'silo' || build === 'well' || build === 'hedge') {
       plan = [cell];
       return;
@@ -423,6 +469,8 @@ function start(root: HTMLElement): void {
   };
   view.canvas.addEventListener('pointerup', lift);
   view.canvas.addEventListener('pointercancel', lift);
+  // A tap here can open a panel. Without this, the click that follows would press whatever the panel put there.
+  view.canvas.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
   view.canvas.addEventListener(
     'wheel',
     (e) => {
@@ -444,6 +492,10 @@ function start(root: HTMLElement): void {
 
   const look = (at: number | null): void => {
     if (tool === 'build') tool = 'move';
+    if (at !== null && farm.placeAt(at)) {
+      ui.openPlace(at);
+      return;
+    }
     if (at !== null && farm.tile[at] === T.house) {
       ui.openHouse();
       return;
@@ -528,6 +580,10 @@ function start(root: HTMLElement): void {
     if (key === ghostKey && ghost) return ghost;
     ghostKey = key;
     const have = build === 'road' ? farm.reach() : build === 'hedge' ? farm.sheltered() : farm.piped();
+    if (build === 'factory' || build === 'paddock') {
+      ghost = { cells: plan, sprite: build, good, gain: [] };
+      return ghost;
+    }
     const radius = build === 'road' ? farm.reachRadius : build === 'silo' ? -1 : build === 'hedge' ? SHELTER : WATER;
     const gain = new Set<number>();
     for (const at of plan)
@@ -564,8 +620,9 @@ function start(root: HTMLElement): void {
       return second && crop !== second && farm.knows(second as Crop) ? second : null;
     }
     if (first === 'ideas') {
-      const what = 'have' in l.count && l.count.have === 'corn' ? 'corn' : 'hand';
-      return farm.refusal({ do: 'learn', what }) ? null : first;
+      const have = 'have' in l.count ? l.count.have : '';
+      const any: Upgrade[] = have === 'corn' ? ['corn'] : have === 'hands' ? ['hand'] : ['baking', 'knitting', 'pizza'];
+      return any.some((what) => farm.refusal({ do: 'learn', what }) === null) ? first : null;
     }
     if (first === 'house') return farm.refusal({ do: 'house' }) ? null : first;
     if (first === 'water' && !farm.tile.includes(T.crop)) return tool === 'plant' ? null : 'plant';
@@ -578,20 +635,24 @@ function start(root: HTMLElement): void {
       if (!build || plan.length === 0) return { show: 'builds' };
       const why = farm.refusal({ do: 'build', build, at: plan });
       const gain = ghostNow()?.gain.length ?? 0;
-      const lonely = build === 'silo' && !farm.byRoad(plan[0]);
+      const lonely =
+        (build === 'silo' || build === 'factory' || build === 'paddock') &&
+        !farm.covers(build, plan).some((at) => farm.byRoad(at));
       const note =
         why ??
         (lonely
           ? 'Not beside a road, so it would not be used.'
           : build === 'silo'
             ? `Holds ${farm.siloSize} more.`
-            : build === 'road'
-              ? `Reaches ${gain} more tiles.`
-              : build === 'hedge'
-                ? `Shelters ${gain} more tiles.`
-                : build === 'pipe' && !joined()
-                  ? 'Dry: it must touch a well, or a pipe from one.'
-                  : `Waters ${gain} more tiles.`);
+            : build === 'factory' || build === 'paddock'
+              ? 'Touching a road. Good.'
+              : build === 'road'
+                ? `Reaches ${gain} more tiles.`
+                : build === 'hedge'
+                  ? `Shelters ${gain} more tiles.`
+                  : build === 'pipe' && !joined()
+                    ? 'Dry: it must touch a well, or a pipe from one.'
+                    : `Waters ${gain} more tiles.`);
       const name = plan.length > 1 ? `${plan.length} ${build === 'road' ? 'roads' : 'pipes'}` : BUILD[build].name;
       return { show: 'confirm', text: `${name}: $${plan.length * BUILD[build].price}`, note, ok: why === null };
     }
@@ -683,7 +744,10 @@ function start(root: HTMLElement): void {
     const news = farm.happened;
     farm.happened = [];
     picked = new Map();
+    takings = hungry = 0;
     for (const h of news) show(h);
+    if (takings > 0) view.pop(farm.houseAt, `+$${takings.toLocaleString('en-GB')}`, '#ffc94d');
+    if (hungry > 0) ui.say(`${hungry} ${hungry === 1 ? 'animal' : 'animals'} went hungry, and gave nothing.`, 5);
     for (const [c, p] of picked)
       if (news.some((h) => h.is === 'harvested' && h.hand >= 0 && h.crop === c) && playing === false && hurrying)
         view.pop(p.at, `+${p.count}`, COLOUR[c]);
