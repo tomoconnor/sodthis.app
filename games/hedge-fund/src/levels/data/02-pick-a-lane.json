@@ -1,6 +1,7 @@
 {
   "id": "pick-a-lane",
   "name": "Pick a Lane",
+  "intro": "A railing splits the garden. Which gate is worth more?",
   "hint": "A railing splits the garden. Which gate is worth more?",
   "seed": 102,
   "field": { "width": 16, "length": 48 },

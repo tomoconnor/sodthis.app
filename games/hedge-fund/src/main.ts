@@ -177,7 +177,7 @@ function finishRound(ended: EndlessRun, won: boolean): void {
     : null;
   save.data.run = next;
   save.write();
-  hud.finishRound({ ...ended, killed }, next, save.data.bestRounds, record);
+  hud.finishRound({ ...ended, killed }, next, save.data.bestRounds, record, sim.level.hint);
 }
 
 function frame(now: number): void {

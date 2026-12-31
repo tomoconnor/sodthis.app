@@ -1,6 +1,7 @@
 {
   "id": "black-swan",
   "name": "Black Swan",
+  "intro": "The fastest gnomes yet.",
   "hint": "The fastest gnomes yet. The left hedge is thin and hides 485,100.",
   "seed": 127,
   "field": { "width": 16, "length": 108 },

@@ -1,6 +1,7 @@
 {
   "id": "stacked",
   "name": "Stacked Gates",
+  "intro": "Gates in a row multiply together: ×2, ×2 and ×5 make 20.",
   "hint": "Gates in a row multiply together: ×2, ×2 and ×5 make 20.",
   "seed": 103,
   "field": { "width": 16, "length": 48 },

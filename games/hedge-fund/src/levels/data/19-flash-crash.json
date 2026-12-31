@@ -1,6 +1,7 @@
 {
   "id": "flash-crash",
   "name": "Flash Crash",
+  "intro": "They start a long way off, but they run.",
   "hint": "They start a long way off but they run. Cut through on the left before they arrive.",
   "seed": 119,
   "field": { "width": 16, "length": 84 },

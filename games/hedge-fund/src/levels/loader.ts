@@ -14,9 +14,10 @@ export class LevelError extends Error {
 
 type Obj = Record<string, unknown>;
 
-function object(v: unknown, path: string, keys: readonly string[]): Obj {
+function object(v: unknown, path: string, keys: readonly string[], optional: readonly string[] = []): Obj {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new LevelError(path, 'must be an object');
-  for (const k of Object.keys(v)) if (!keys.includes(k)) throw new LevelError(`${path}.${k}`, 'is not a known field');
+  for (const k of Object.keys(v))
+    if (!keys.includes(k) && !optional.includes(k)) throw new LevelError(`${path}.${k}`, 'is not a known field');
   for (const k of keys) if (!(k in v)) throw new LevelError(`${path}.${k}`, 'is missing');
   return v as Obj;
 }
@@ -67,19 +68,12 @@ export function maxBlueTotal(fireRate: number, gates: readonly GateDef[]): numbe
 
 /** Validate untrusted JSON. Throws a LevelError naming the offending field. */
 export function parseLevel(data: unknown): Level {
-  const o = object(data, 'level', [
-    'id',
-    'name',
-    'hint',
-    'seed',
-    'field',
-    'cannon',
-    'player',
-    'horde',
-    'rails',
-    'hedges',
-    'gates',
-  ]);
+  const o = object(
+    data,
+    'level',
+    ['id', 'name', 'hint', 'seed', 'field', 'cannon', 'player', 'horde', 'rails', 'hedges', 'gates'],
+    ['intro'],
+  );
   const f = object(o.field, 'field', ['width', 'length']);
   const width = aligned(f.width, 'field.width', 6, 64);
   const length = aligned(f.length, 'field.length', 16, 128);
@@ -126,6 +120,7 @@ export function parseLevel(data: unknown): Level {
   const level: Level = {
     id: text(o.id, 'id'),
     name: text(o.name, 'name'),
+    ...(o.intro === undefined ? {} : { intro: text(o.intro, 'intro') }),
     hint: text(o.hint, 'hint'),
     seed: int(o.seed, 'seed', 0, 0xffffffff),
     field: { width, length },

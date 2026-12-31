@@ -1,6 +1,7 @@
 {
   "id": "hostile-takeover",
   "name": "Hostile Takeover",
+  "intro": "A great hedge holds the gnomes back, for now.",
   "hint": "A great hedge holds the gnomes back while you cut. Be through before they are.",
   "seed": 121,
   "field": { "width": 16, "length": 48 },

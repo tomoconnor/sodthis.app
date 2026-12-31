@@ -1,6 +1,7 @@
 {
   "id": "short-selling",
   "name": "Short Selling",
+  "intro": "They start close.",
   "hint": "They start close. The hedge on the left is thin: go straight for it.",
   "seed": 112,
   "field": { "width": 16, "length": 36 },

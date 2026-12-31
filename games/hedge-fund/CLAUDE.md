@@ -29,6 +29,8 @@ Strict TypeScript, Vite, Vitest. `README.md` covers layout, level format and bal
 - Difficulty is judged by the `novices` bots, which must win every level. `search` and `clumsy` already know the
   answer, so their wins prove nothing. Levels 6 to 8 once passed them and were impossible for a real player.
 - From level 4 on, holding the centre must lose.
+- `hint` gives the answer, so it appears only after a loss. `intro` appears before play and must not say where to go:
+  a player complained that the level text gave too much away.
 - Level `id` is the save key and the replay file name. Do not change one that has shipped.
 - After changing a level or anything in `src/sim`, run `npm run balance`, then the tests.
 - Adding a level also means updating the count in `tests/levels.test.ts` and adding it to the `novices-*`,

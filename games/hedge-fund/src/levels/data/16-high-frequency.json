@@ -1,6 +1,7 @@
 {
   "id": "high-frequency",
   "name": "High Frequency",
+  "intro": "The cannon fires three times as fast today.",
   "hint": "The cannon fires three times as fast today. Small gates soon add up.",
   "seed": 116,
   "field": { "width": 16, "length": 48 },

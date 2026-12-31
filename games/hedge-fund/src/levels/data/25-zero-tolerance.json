@@ -1,6 +1,7 @@
 {
   "id": "zero-tolerance",
   "name": "Zero Tolerance",
+  "intro": "One gnome over the line ends it.",
   "hint": "One gnome over the line ends it. Cut early on either side and none will get that far.",
   "seed": 125,
   "field": { "width": 16, "length": 48 },

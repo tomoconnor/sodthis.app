@@ -13,6 +13,7 @@ describe('level loader', () => {
 
   it.each<[string, string, object]>([
     ['an unknown field', 'level.gems', { gems: 1 }],
+    ['a blank intro', 'intro', { intro: ' ' }],
     ['a fractional multiplier', 'gates[0].multiplier', { gates: [gate(2.5)] }],
     ['a multiplier of 100', 'gates[0].multiplier', { gates: [gate(100)] }],
     ['a gate off the field', 'gates[0]', { gates: [{ x: 6, y: 12, w: 5, multiplier: 2 }] }],
@@ -36,6 +37,11 @@ describe('level loader', () => {
     }
     expect(error).toBeInstanceOf(LevelError);
     expect((error as LevelError).path).toBe(path);
+  });
+
+  it('keeps an intro, which is optional', () => {
+    expect(parseLevel(makeLevel({ intro: 'They run.' })).intro).toBe('They run.');
+    expect(parseLevel(makeLevel())).not.toHaveProperty('intro');
   });
 
   it('rejects missing fields and non-objects', () => {

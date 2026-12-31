@@ -22,6 +22,9 @@ export interface GateDef {
 export interface Level {
   id: string;
   name: string;
+  /** Shown before the first shot. Must not say which way to go: working that out is the game. */
+  intro?: string;
+  /** How to win. Shown only after a loss. */
   hint: string;
   seed: number;
   field: { width: number; length: number };

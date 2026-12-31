@@ -1,6 +1,7 @@
 {
   "id": "two-lanes",
   "name": "Cut Your Way In",
+  "intro": "Bankers cut through any hedge in their way, but it takes them time.",
   "hint": "The open lane alone is too weak. Cut through the hedge on the right for ×5 and then ×20.",
   "seed": 104,
   "field": { "width": 16, "length": 48 },

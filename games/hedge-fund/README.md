@@ -42,7 +42,9 @@ x runs right and y runs up towards the horde. The loader rejects unknown, missin
 
 | Field                              | Meaning                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------- |
-| `id`, `name`, `hint`               | Text. `id` is the save key, so do not change it once shipped                    |
+| `id`, `name`                       | Text. `id` is the save key, so do not change it once shipped                    |
+| `intro`                            | Optional text shown before the first shot. Must not say which lane to take      |
+| `hint`                             | Text shown after a loss. This one may give the answer away                      |
 | `seed`                             | Whole number; same seed and input, same game                                    |
 | `field.width`, `field.length`      | Size in units, in steps of 0.5. A soldier takes up about 0.4                    |
 | `cannon.fireRate`, `cannon.startX` | Soldiers per second; starting position                                          |

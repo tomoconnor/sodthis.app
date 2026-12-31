@@ -88,7 +88,7 @@ export class Hud {
     this.root.hidden = false;
     this.hint.replaceChildren();
     el('strong', '', this.hint, heading);
-    this.hint.append(` ${sim.level.hint} `);
+    if (sim.level.intro) this.hint.append(`${sim.level.intro} `);
     el('em', '', this.hint, 'Drag to aim and start.');
     this.hint.classList.remove('gone');
     this.update(sim);
@@ -163,7 +163,7 @@ export class Hud {
   }
 
   /** After a round: `next` is the run as it goes on, or null if it has ended. */
-  finishRound(ended: EndlessRun, next: EndlessRun | null, best: number, record: boolean): void {
+  finishRound(ended: EndlessRun, next: EndlessRun | null, best: number, record: boolean, hint: string): void {
     const cleared = next ? ended.round : ended.round - 1;
     const rounds = `${cleared} round${cleared === 1 ? '' : 's'} cleared`;
     const killed = `${count((next ?? ended).killed)} gnomes liquidated`;
@@ -171,7 +171,7 @@ export class Hud {
       next ? `Round ${ended.round} cleared` : 'Fund closed',
       next
         ? `${killed}. Health for the next round: ${Math.round(next.health * 100)}%.`
-        : `${rounds}, ${killed}. ${record ? 'That is your best run yet.' : `Your best is ${best}.`}`,
+        : `${rounds}, ${killed}. ${record ? 'That is your best run yet.' : `Your best is ${best}.`} ${hint}`,
     );
     if (next) this.button(actions, `Round ${next.round}`, this.actions.endless);
     else this.button(actions, 'New run', this.actions.restart);

@@ -1,6 +1,7 @@
 {
   "id": "blue-chip",
   "name": "Blue Chip",
+  "intro": "Only two bankers a second today, so make each one count.",
   "hint": "Only two bankers a second, so make each one count. The left lane turns one into 4,950.",
   "seed": 117,
   "field": { "width": 16, "length": 48 },
