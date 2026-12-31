@@ -152,7 +152,7 @@ describe('determinism', () => {
 
   it('has a pinned hash, so a change to the rules cannot slip by unnoticed', () => {
     const h = run(5, [-200, 20]);
-    expect(h[h.length - 1]).toMatchInlineSnapshot(`"18f45d3a"`);
+    expect(h[h.length - 1]).toMatchInlineSnapshot(`"930ed61c"`);
   });
 
   it('does nothing at all while aiming', () => {

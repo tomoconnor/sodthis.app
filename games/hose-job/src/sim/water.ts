@@ -20,6 +20,8 @@ export class Water {
 
   private readonly pressed: Uint8Array;
   private readonly queue: Int32Array;
+  /** One row's sideways changes, so that every cell in it moves at once. */
+  private readonly change: Int16Array;
   /** Top cell of each column in the body being levelled. */
   private readonly tops: Int32Array;
 
@@ -35,6 +37,7 @@ export class Water {
     this.falling = new Uint8Array(n);
     this.pressed = new Uint8Array(n);
     this.queue = new Int32Array(n);
+    this.change = new Int16Array(w);
     this.tops = new Int32Array(n);
   }
 
@@ -52,10 +55,11 @@ export class Water {
   step(): void {
     if (!this.active) return;
     const fell = this.fall();
+    const fanned = this.fan();
     const spread = this.spread();
     const levelled = this.level();
     const burnt = this.feedFire();
-    this.active = fell || spread || levelled || burnt;
+    this.active = fell || fanned || spread || levelled || burnt;
   }
 
   private fall(): boolean {
@@ -76,6 +80,34 @@ export class Water {
       vol[i + w] += m;
       falling[i] = 1;
       moved = true;
+    }
+    return moved;
+  }
+
+  /** Falling water widens into the air beside it, so a stream is not stuck at one cell across. */
+  private fan(): boolean {
+    const { w, h, vol, solid, falling, change } = this;
+    let moved = false;
+    for (let y = 0; y < h - 1; y++) {
+      const row = y * w;
+      let any = false;
+      for (let x = 0; x < w; x++) {
+        const i = row + x;
+        if (!falling[i] || vol[i] < 4) continue;
+        for (const side of [-1, 1]) {
+          const j = i + side;
+          if (x + side < 0 || x + side >= w || solid[j] || solid[j + w] || vol[j + w] === FULL) continue;
+          const m = (vol[i] - vol[j]) >> 2;
+          if (m <= 0) continue;
+          change[x] -= m;
+          change[x + side] += m;
+          any = true;
+        }
+      }
+      if (!any) continue;
+      moved = true;
+      for (let x = 0; x < w; x++) vol[row + x] += change[x];
+      change.fill(0);
     }
     return moved;
   }
