@@ -21,7 +21,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "biome check --error-on-warnings",
     "format": "biome check --write",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "deploy": "npm run check && wrangler deploy"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

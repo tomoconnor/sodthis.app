@@ -46,7 +46,7 @@ function notices() {
   return `Sod This includes the following third-party software.\n\n${parts.join('\n----\n\n')}`;
 }
 
-/** Cloudflare Pages reads this file; other hosts ignore it. A rule may hold only one *, so each game needs its own. */
+/** Cloudflare reads this file; other hosts ignore it. A rule may hold only one *, so each game needs its own. */
 function headers() {
   // Everything the pages use is in dist/, so let the browser refuse anything else.
   const policy = [

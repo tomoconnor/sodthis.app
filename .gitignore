@@ -5,3 +5,4 @@ dist/
 
 # Screenshots of other people's ads: kept locally, never redistributed.
 reference/
+.wrangler/

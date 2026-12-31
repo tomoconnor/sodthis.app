@@ -30,10 +30,15 @@ The tests take two to three minutes, nearly all of it Hedge Fund's bots. For one
 
 ## Putting it online
 
-Nothing is deployed yet. `dist/` is ready for Cloudflare Pages, including its `404.html` and `_headers`; no server code or settings are needed. There are two ways, and **a project made the second way cannot be switched to the first**:
+The site runs on Cloudflare Workers as plain files, with no server code. `wrangler.jsonc` has the settings, and the build writes the `404.html` and `_headers` that go with them.
 
-- **From GitHub**, so that every push to `main` goes live. Build command `npm run build`, output directory `dist`. `.node-version` sets the Node version. Cloudflare does not run the tests, so let CI pass first.
-- **By hand.** Run `npm run check`, then `npx wrangler pages deploy dist`, or drag `dist/` on to the dashboard.
+```
+wrangler login          # once
+npm run deploy          # every check, then puts dist/ live
+wrangler dev            # or try dist/ locally first, with the live headers
+```
+
+The first deploy goes to a `workers.dev` address. To use the real one, uncomment `routes` in `wrangler.jsonc` and deploy again; the domain has to be in the same Cloudflare account.
 
 Leave Cloudflare's Web Analytics off. The site promises no tracking, and the headers block its script anyway.
 
