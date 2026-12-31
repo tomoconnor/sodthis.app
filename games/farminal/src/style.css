@@ -1045,6 +1045,10 @@ div.item {
   background: radial-gradient(#10181f80, #10181fb3);
   animation: arrive 2s ease-out both;
 }
+/* What was left is behind this one. */
+.ending.clear {
+  background: none;
+}
 .page {
   display: grid;
   justify-items: center;
@@ -1112,4 +1116,66 @@ div.item {
 }
 .use .words {
   flex: none;
+}
+
+/* Messages over the world and the stars. */
+.dock.world .said {
+  bottom: calc(100% + 8px);
+}
+/* The stars. */
+.uses.two {
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+.use.on {
+  box-shadow: inset 0 0 0 3px #d9c2ff;
+}
+.uses.two .use {
+  display: block;
+  font-size: 14px;
+}
+.space .hire {
+  font-size: 14px;
+}
+.space .feed {
+  color: #fff6e6;
+}
+/* The last field. The farm beneath takes the touches. */
+.last-field {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 18px;
+  padding: max(70px, env(safe-area-inset-top)) 24px 24px;
+  pointer-events: none;
+}
+.last-field .line {
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: #10181fd9;
+  color: #fff6e6;
+  font-size: 21px;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+  animation: arrive 1.1s ease-out both;
+}
+.last-field button {
+  pointer-events: auto;
+}
+.dawn {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #05080f;
+  pointer-events: none;
+  animation: dawn 3s ease-in forwards;
+}
+@keyframes dawn {
+  to {
+    opacity: 0;
+  }
 }

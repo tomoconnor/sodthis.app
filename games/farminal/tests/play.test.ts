@@ -58,7 +58,7 @@ describe('saving', () => {
       setItem: (k: string, v: string) => void kept.set(k, v),
     };
     const farm = fresh(1).snapshot();
-    const broken = JSON.stringify({ version: 10, farm: { ...farm, drones: undefined } });
+    const broken = JSON.stringify({ version: 11, farm: { ...farm, drones: undefined } });
     kept.set('sodthis:farminal:save', broken);
     const saves = new Saves(() => store);
     expect([saves.lost, saves.load(), saves.found()]).toEqual([true, null, null]);
@@ -66,7 +66,7 @@ describe('saving', () => {
     saves.write(fresh(2));
     expect(kept.get('sodthis:farminal:lost')).toBe(broken);
     // As if the fault had been in the game, and was mended.
-    kept.set('sodthis:farminal:lost', JSON.stringify({ version: 10, farm }));
+    kept.set('sodthis:farminal:lost', JSON.stringify({ version: 11, farm }));
     expect(new Saves(() => store).found()?.hash()).toBe(fresh(1).hash());
   });
   it('keeps the farm and settings', () => {
@@ -83,7 +83,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 10, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 11, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),

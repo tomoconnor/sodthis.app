@@ -26,6 +26,8 @@ export interface WorldActions {
   play(): void;
   speed(): void;
   menu(): void;
+  /** Leaves for the stars. */
+  up(): void;
 }
 /** Millions, in the fewest characters. */
 export const millions = (n: number): string =>
@@ -47,6 +49,8 @@ export class WorldUi {
   private readonly speed: HTMLButtonElement;
   private readonly crew: HTMLButtonElement;
   private readonly shown: Record<string, string> = {};
+  /** There is nothing left to do here. */
+  private over = false;
   /** A choice, once it has been put to the player. */
   private asked = -1;
 
@@ -73,7 +77,7 @@ export class WorldUi {
     const days = element('div', 'days', this.dock);
     this.playing = button('play', days, () => act.play());
     this.speed = button('speed', days, () => act.speed());
-    this.crew = button('next hire', days, () => act.world({ act: 'crew' }));
+    this.crew = button('next hire', days, () => (this.over ? act.up() : void act.world({ act: 'crew' })));
     this.top.hidden = this.dock.hidden = true;
   }
 
@@ -124,7 +128,14 @@ export class WorldUi {
     });
     const price = CREW_PRICES[world.bought];
     const can = world.refusal({ act: 'crew' }) === null;
-    this.put('crew', `${price} ${can} ${world.crews}`, () => {
+    this.over = world.whole;
+    this.put('crew', `${price} ${can} ${world.crews} ${world.whole}`, () => {
+      if (world.whole) {
+        this.crew.textContent = 'Look up';
+        this.crew.disabled = false;
+        this.crew.classList.add('main');
+        return;
+      }
       this.crew.textContent = price === undefined ? `${world.crews} crews` : `Crew ${world.crews + 1}: $${price}m`;
       this.crew.disabled = !can;
       this.crew.classList.toggle('main', can);
@@ -136,7 +147,7 @@ export class WorldUi {
 
   /** The one thing most worth knowing. */
   private lineFor(world: World, playing: boolean): string {
-    if (world.whole) return 'There is nothing left to farm.';
+    if (world.whole) return 'There is nothing left to farm down here.';
     if (world.choice) return 'There is something to decide.';
     const sick = world.blight.map((n, b) => (n > 0 && !world.burning.includes(b) ? b : -1)).filter((b) => b >= 0);
     const near = sick.filter((b) => world.blight[b] <= SPREADS && world.threatens(b).length > 0);
@@ -161,9 +172,14 @@ export class WorldUi {
   private showBlock(world: World): void {
     const b = this.picked;
     if (b === null) {
-      this.put('block', 'none', () => {
+      this.put('block', `none ${world.whole}`, () => {
         this.block.replaceChildren();
-        element('p', 'quiet', this.block, 'Tap the map to choose where to go next, and what land is for.');
+        element(
+          'p',
+          'quiet',
+          this.block,
+          world.whole ? 'It is all farm.' : 'Tap the map to choose where to go next, and what land is for.',
+        );
       });
       return;
     }

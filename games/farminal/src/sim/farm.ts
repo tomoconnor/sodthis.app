@@ -78,6 +78,7 @@ import {
   PLANS,
   SEED_DAYS,
 } from './valley';
+import { Space, type SpaceAct, type SpaceSnapshot } from './space';
 import { World, type WorldAct, type WorldSnapshot } from './world';
 
 /** Everything a player does. The same seed and commands always give the same farm. */
@@ -115,7 +116,10 @@ export type Command =
   | { do: 'hour' }
   | { do: 'day' }
   /** Anything on the world map. */
-  | ({ do: 'world' } & WorldAct);
+  | ({ do: 'world' } & WorldAct)
+  /** Leaves the world for the stars. */
+  | { do: 'up' }
+  | ({ do: 'space' } & SpaceAct);
 
 /** For drawing and sound only. The sim never reads these. */
 export type Happening =
@@ -200,6 +204,7 @@ export interface Snapshot {
   seedStore: number;
   /** Null until the fourth phase. */
   world: WorldSnapshot | null;
+  space: SpaceSnapshot | null;
   rng: number;
 }
 
@@ -281,6 +286,8 @@ export class Farm {
   yesterday: Report | null = null;
   /** From the fourth phase on. */
   world: World | null = null;
+  /** The stars, once the world has been left. */
+  space: Space | null = null;
   happened: Happening[] = [];
   /** Goes up whenever a tile looks different, so that drawings can be kept until then. */
   version = 0;
@@ -809,6 +816,10 @@ export class Farm {
         if (c.from === c.to || !DUTIES.includes(c.from) || !DUTIES.includes(c.to))
           return 'They are doing that already.';
         return this.drones[DUTIES.indexOf(c.from)] > 0 ? null : 'There are none to move.';
+      case 'up':
+        return this.phase === 5 ? null : 'There is still land down here.';
+      case 'space':
+        return this.space ? this.space.refusal(c) : 'There is still land down here.';
       case 'world':
         return this.world ? this.world.refusal(c) : 'There is a farm to run first.';
       case 'hour':
@@ -1096,9 +1107,17 @@ export class Farm {
         this.drones[DUTIES.indexOf(c.from)]--;
         this.drones[DUTIES.indexOf(c.to)]++;
         break;
+      case 'up':
+        this.phase = 6;
+        this.space = new Space();
+        break;
+      case 'space':
+        this.space?.run(c);
+        if (this.space?.whole) this.phase = 7;
+        break;
       case 'world':
         this.world?.run(c);
-        if (this.world?.whole) this.phase = 5;
+        if (this.world?.whole && this.phase < 5) this.phase = 5;
         break;
       case 'hour':
         this.workHour();
@@ -1599,6 +1618,7 @@ export class Farm {
       plans: [...this.plans],
       seedStore: this.seedStore,
       world: this.world?.snapshot() ?? null,
+      space: this.space?.snapshot() ?? null,
       rng: this.rng.state,
     };
   }
@@ -1676,6 +1696,8 @@ export class Farm {
     farm.seedStore = whole(s.seedStore, 0, most);
     if (s.phase >= 4 !== (s.world !== null)) throw new Error('Bad save');
     farm.world = s.world && World.restore(s.world);
+    if (s.phase >= 6 !== (s.space !== null)) throw new Error('Bad save');
+    farm.space = s.space && Space.restore(s.space);
     if (!Array.isArray(s.places) || !Array.isArray(s.orders)) throw new Error('Bad save');
     let covered = 0;
     farm.places = s.places.map((p) => {
@@ -1739,6 +1761,7 @@ export class Farm {
     h.words(this.drones);
     h.words(this.plans);
     this.world?.hash(h);
+    this.space?.hash(h);
     h.numbers([this.seedStore, this.filled, this.earned, this.rescued, this.rng.state]);
     return h.digest();
   }

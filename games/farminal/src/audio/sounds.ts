@@ -1,4 +1,4 @@
-import type { WorldNews, Happening } from '../sim';
+import type { SpaceNews, WorldNews, Happening } from '../sim';
 
 const VOLUME = 0.5;
 /** A cheerful scale, for picking crops quickly. */
@@ -199,6 +199,35 @@ export class Sounds {
     } else if (n.is === 'town') chord([659, 523, 440, 330], 0.16, 0.6);
     else if (n.is === 'choice') chord([330, 392, 494], 0.12, 0.7);
     else chord([262, 330, 392, 523, 659, 784], 0.22, 1.6);
+  }
+
+  /** News from the stars: thin and far off, with nothing low under it. */
+  space(n: SpaceNews): void {
+    const ping = (notes: number[], each: number, length = 0.6): void =>
+      notes.forEach((f, i) => this.tone('sine', f, f, length, 0.13, i * each));
+    if (n.is === 'sent') {
+      if (this.ready('sent', 0.12)) this.tone('sine', 300, 1100, 0.5, 0.09);
+    } else if (n.is === 'farm') ping(n.back ? [494, 659, 988] : [659, 988, 1319], 0.09);
+    else if (n.is === 'doubt') {
+      if (this.ready('doubt', 0.5)) ping([740, 698], 0.16);
+    } else if (n.is === 'stray' || n.is === 'slip') {
+      if (this.ready('stray', 0.3))
+        [311, 294, 208].forEach((f, i) => this.tone('sawtooth', f, f * 0.94, 0.45, 0.06, i * 0.13));
+    } else if (n.is === 'gate') ping([523, 784, 1175, 1568], 0.12, 0.9);
+    else if (n.is === 'choice') ping([440, 659, 587], 0.16, 0.8);
+    else ping([392, 523, 659, 784, 1047, 1319], 0.26, 2);
+  }
+  /** The last field, which sounds like the first one. */
+  lastField(what: 'till' | 'sow' | 'grow' | 'ripe' | 'pick'): void {
+    if (what === 'till') {
+      if (this.ready('till', 0.07)) this.puff(420, 0.09, 0.35);
+    } else if (what === 'sow') this.tone('sine', 330, 160, 0.2, 0.4);
+    else if (what === 'grow') this.pluck(0.2);
+    else if (what === 'ripe')
+      [262, 330, 392, 523, 659].forEach((f, i) => this.tone('triangle', f, f, 1.8, 0.16, i * 0.16));
+    else
+      for (let i = 0; i < 24; i++)
+        this.tone('triangle', SCALE[(i * 3) % SCALE.length], SCALE[(i * 3) % SCALE.length], 0.2, 0.12, i * 0.19);
   }
 
   /** One slow chord for each page of the ending. */

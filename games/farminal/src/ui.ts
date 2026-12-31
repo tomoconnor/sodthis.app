@@ -544,6 +544,10 @@ export class Ui {
   }
 
   /** One short line above the tools. */
+  /** Puts messages over whichever panel is on the screen. */
+  speakFrom(dock: HTMLElement): void {
+    if (this.said.parentElement !== dock) dock.append(this.said);
+  }
   say(text: string, seconds = 4): void {
     this.said.textContent = text;
     this.said.classList.add('on');

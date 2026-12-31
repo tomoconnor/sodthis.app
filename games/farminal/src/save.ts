@@ -20,7 +20,7 @@ import {
 } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 10;
+const VERSION = 11;
 
 export interface Settings {
   /** Panels made small, to show more of the farm. */
@@ -273,6 +273,9 @@ function fromNinth(old: unknown): unknown {
   return { ...s, world, phase: count === LAND_SQUARES ? 5 : 4 };
 }
 
+/** Version 10 had nothing after the false ending. */
+const fromTenth = (old: unknown): unknown => ({ ...(old as Snapshot), space: null });
+
 /** Each brings a farm one version on, from the first. */
 const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromFirst,
@@ -284,4 +287,5 @@ const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromSeventh,
   fromEighth,
   fromNinth,
+  fromTenth,
 ];

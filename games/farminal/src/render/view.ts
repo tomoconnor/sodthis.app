@@ -24,6 +24,7 @@ import {
 } from '../sim';
 import { Globe, terrain } from './globe';
 import { type Area, dice, farmGround, MARGIN, river, stageOf, wild } from './ground';
+import { type LastField, Stars } from './stars';
 import { box, BOX, boxOf, paintGood, type Sprite, Sprites, SWAYS } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -37,6 +38,9 @@ const SIZES = [16, 24, 32, 48, 64, 96];
 const FAR = 9;
 export const ZOOM = { min: 10.5, max: 64 };
 const SECONDS = 8;
+const UP_SECONDS = 9;
+/** Drawings of a crop, from seedling to ripe. */
+const STAGES = 4;
 
 interface Chunk {
   canvas: HTMLCanvasElement;
@@ -103,6 +107,13 @@ export class View {
   /** Once there is no more world, stars come out where the sea was. */
   night = false;
   private dusk = 0;
+  /** The way up to the stars, from 0 to 1, or null while the world is below. */
+  private up: number | null = null;
+  readonly stars = new Stars();
+  /** The star picked, and one end of a gate being put up. */
+  star: number | null = null;
+  linking: number | null = null;
+  last: LastField | null = null;
   private globe: Globe | null = null;
   private away: { t: number; from: { x: number; y: number; zoom: number }; back: boolean } | null = null;
   private stills: { world: Still; near: Still; farm: Still } | null = null;
@@ -222,10 +233,50 @@ export class View {
 
   /** Whether anything is moving that needs drawing at full speed. */
   get busy(): boolean {
-    return this.away !== null || this.pops.length > 0 || this.bits.length > 0;
+    return (
+      (this.away !== null && !this.arrived) ||
+      (this.up !== null && this.up < 1) ||
+      this.last !== null ||
+      this.pops.length > 0 ||
+      this.bits.length > 0
+    );
   }
   get isAway(): boolean {
     return this.away !== null;
+  }
+  get inSpace(): boolean {
+    return this.up !== null;
+  }
+  /** Among the stars, with the journey over. */
+  get above(): boolean {
+    return this.up === 1;
+  }
+  /** Leaves the world for the stars. It must be on the screen. */
+  rise(jump = false): void {
+    if (!this.arrived || !this.farm.space) return;
+    this.picked = null;
+    // One clean picture of the world, to curl up.
+    this.drawAway(0);
+    const { zoom } = this.far;
+    const { top, bottom } = this.margins;
+    const r = MIDDLE * this.cellSize * zoom;
+    this.stars.capture(this.canvas, this.dpr, this.width / 2, this.height / 2 - (bottom - top) / 2, r, (n) =>
+      this.coast(n, 0.014),
+    );
+    this.up = jump ? 1 : 0;
+  }
+  fall(): void {
+    this.up = null;
+  }
+  /** Back to the farm at once, for a new one. */
+  drop(): void {
+    this.up = this.away = this.stills = this.globe = this.last = null;
+  }
+  private get room(): { width: number; height: number; top: number; bottom: number } {
+    return { width: this.width, height: this.height, ...this.margins };
+  }
+  starAt(px: number, py: number): number | null {
+    return this.stars.starAt(this.room, px, py);
   }
   get arrived(): boolean {
     return this.away !== null && !this.away.back && this.away.t >= 1;
@@ -234,7 +285,8 @@ export class View {
   draw(dt: number): void {
     this.seconds += dt;
     this.frame++;
-    if (this.away) this.drawAway(dt);
+    if (this.up !== null) this.drawUp(dt);
+    else if (this.away) this.drawAway(dt);
     else this.drawFarm();
   }
 
@@ -900,12 +952,50 @@ export class View {
   }
   /** Straight to the end of whichever way it is going. */
   skip(): void {
+    if (this.up !== null) {
+      this.up = 1;
+      return;
+    }
     if (this.away) this.away.t = this.away.back ? 0 : 1;
   }
   comeBack(): void {
     if (this.away) this.away.back = true;
   }
 
+  private drawUp(dt: number): void {
+    const { c, dpr, seconds, still } = this;
+    const { space } = this.farm;
+    if (!space || this.up === null) return;
+    this.up = Math.min(1, this.up + dt / UP_SECONDS);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const show = (t: number, alpha = 1): void =>
+      this.stars.draw(c, this.room, space, t, seconds, still, this.star, this.linking, alpha);
+    if (still && this.up < 1) {
+      // Three still views, each fading into the next.
+      const stops = [0, 0.5, 0.999];
+      const at = this.up * 2;
+      const i = Math.min(1, Math.floor(at));
+      const mix = Math.min(1, Math.max(0, (at - i - 0.3) / 0.5));
+      show(stops[i]);
+      if (mix > 0) show(stops[i + 1], mix);
+    } else show(this.up);
+    c.globalAlpha = 1;
+    if (this.last) {
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const { last } = this;
+      const size = SIZES.find((s) => s >= last.size * dpr * 0.95) ?? SIZES[SIZES.length - 1];
+      this.stars.drawLast(c, last, seconds, still, (x, y, cell, ripe) => {
+        const stage = Math.min(STAGES - 1, Math.floor(ripe * STAGES));
+        c.drawImage(
+          this.sprites.get(`wheat${stage}` as Sprite, 0, size),
+          x - BOX.left * cell,
+          y - BOX.top * cell,
+          BOX.width * cell,
+          BOX.height * cell,
+        );
+      });
+    }
+  }
   private drawAway(dt: number): void {
     const { away, stills, width, cellSize } = this;
     if (!away || !stills) return;

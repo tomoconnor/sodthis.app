@@ -4,6 +4,8 @@ import { vibrate } from './audio/vibrate';
 import { type Ghost, View } from './render/view';
 import { Saves } from './save';
 import { Ending } from './ending';
+import { Last } from './last';
+import { SpaceUi } from './space-ui';
 import { WorldUi } from './world-ui';
 import {
   BUILD,
@@ -32,6 +34,9 @@ import {
   LAND_SQUARES,
   TOWNS,
   World,
+  FARM,
+  Space,
+  STARS,
 } from './sim';
 import { ICON, type Row, type Tool, Ui } from './ui';
 
@@ -43,6 +48,8 @@ const DAY_MS = 2500;
 /** Hours when the rest of a day is hurried through. */
 /** On the world map. */
 const MONTH_MS = 1000;
+/** Among the stars. */
+const YEAR_MS = 1250;
 const HURRY_MS = 28;
 const SPEEDS = [1, 2, 4];
 /** A finger that has moved less than this is still a tap. */
@@ -78,6 +85,9 @@ function start(root: HTMLElement): void {
   /** Go straight to the world, with no journey: a saved game opens where it was left. */
   let jumping = false;
 
+  /** Kept from one farm to the next, and what the stars explain once. */
+  const SEEN = ['seen world', 'seen stars'];
+  const SPACE_TOLD = ['stars', 'doubt', 'stray', 'gate', 'alone'];
   const told = (what: string): boolean => settings.told.includes(what);
   /** Says something once, the first time it matters. */
   const teach = (what: string, text: string, seconds = 9): boolean => {
@@ -224,7 +234,12 @@ function start(root: HTMLElement): void {
   const menu = (): void =>
     ui.openMenu([
       ...(farm.world
-        ? [{ text: () => (away() ? 'Visit the farm' : 'Back to the world'), act: () => (away() ? home() : leave()) }]
+        ? [
+            {
+              text: () => (away() ? 'Visit the farm' : farm.space ? 'Back to the stars' : 'Back to the world'),
+              act: () => (away() ? home() : leave(farm.space !== null)),
+            },
+          ]
         : []),
       { text: () => 'Carry on', act: () => ui.close() },
       ...(away()
@@ -267,9 +282,17 @@ function start(root: HTMLElement): void {
             },
           ]
         : []),
-      ...(farm.phase >= 5 && away() ? [{ text: () => 'See the ending again', act: () => finale() }] : []),
+      ...(farm.phase === 5 && away() ? [{ text: () => 'Look up', act: () => up() }] : []),
+      ...(farm.phase >= 5 && away()
+        ? [
+            {
+              text: () => (farm.space?.end ? 'See the end again' : 'See the ending again'),
+              act: () => (farm.space?.end ? theEnd() : finale()),
+            },
+          ]
+        : []),
       // Only for trying out, so these are not in the built game.
-      ...(import.meta.env.DEV
+      ...(import.meta.env.DEV && farm.world
         ? [
             {
               text: () => 'Test: start the world again',
@@ -280,7 +303,10 @@ function start(root: HTMLElement): void {
                   'Yes, start it',
                   () => {
                     farm.world = new World();
+                    farm.space = null;
                     farm.phase = 4;
+                    view.fall();
+                    lastOne.stop();
                     playing = false;
                     settings.told = settings.told.filter((t) => t !== 'blight' && t !== 'ending');
                     worldUi.pick(null);
@@ -289,6 +315,43 @@ function start(root: HTMLElement): void {
                   },
                 ),
             },
+            {
+              text: () => 'Test: start the stars again',
+              act: () =>
+                ui.tell(
+                  'Start the stars again?',
+                  ['Your farm and your world are not touched.'],
+                  'Yes, start them',
+                  () => {
+                    farm.space = null;
+                    farm.phase = 5;
+                    playing = false;
+                    lastOne.stop();
+                    settings.told = settings.told.filter((t) => !SPACE_TOLD.includes(t));
+                    up();
+                  },
+                ),
+            },
+            {
+              text: () => 'Test: skip to the last part',
+              act: () => {
+                ui.close();
+                playing = false;
+                farm.space ??= new Space();
+                farm.space.state.fill(FARM);
+                farm.space.age.fill(4);
+                farm.space.end = 0;
+                farm.phase = 7;
+                unsaved = true;
+                if (view.arrived && !view.inSpace) view.rise(true);
+                if (view.inSpace) lastField();
+                else leave(true);
+              },
+            },
+          ]
+        : []),
+      ...(import.meta.env.DEV
+        ? [
             {
               text: () => 'Test: a farm at Headquarters',
               act: () =>
@@ -306,15 +369,23 @@ function start(root: HTMLElement): void {
         text: () => 'Start again',
         act: () =>
           ui.tell('Start again?', ['This farm will be gone for good.'], 'Yes, start again', () => {
-            farm = new Farm(newSeed());
-            settings.told = [];
-            reset();
+            newFarm();
           }),
       },
     ]);
   const still = (): boolean => settings.still ?? device.matches;
 
+  /** A new farm. Anyone who has seen the journeys may skip them this time. */
+  const newFarm = (): void => {
+    farm = new Farm(newSeed());
+    settings.told = SEEN.filter((t) => told(t));
+    lastOne.stop();
+    view.fall();
+    reset();
+    saves.write(farm);
+  };
   const reset = (): void => {
+    view.drop();
     ui.farm = farm;
     view.load(farm);
     tool = 'move';
@@ -673,7 +744,8 @@ function start(root: HTMLElement): void {
     if (e.key === 'Escape') {
       if (ui.open) ui.close();
       else if (view.isAway) {
-        if (farm.world) worldUi.pick(null);
+        if (view.inSpace) spaceUi.tap(null);
+        else if (farm.world) worldUi.pick(null);
         else view.comeBack();
       } else pick('move');
     }
@@ -899,7 +971,7 @@ function start(root: HTMLElement): void {
   caption.type = 'button';
   caption.hidden = true;
   root.append(caption);
-  caption.addEventListener('click', () => (view.arrived ? view.comeBack() : view.skip()));
+  caption.addEventListener('click', () => (view.arrived && !view.inSpace ? view.comeBack() : view.skip()));
   const leave = (jump = false): void => {
     ui.close();
     jumping = jump;
@@ -914,6 +986,7 @@ function start(root: HTMLElement): void {
   const away = (): boolean => view.isAway || preparing !== null;
   const home = (): void => {
     ui.close();
+    view.fall();
     playing = false;
     view.comeBack();
   };
@@ -932,7 +1005,133 @@ function start(root: HTMLElement): void {
       speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
     },
     menu: () => menu(),
+    up: () => up(),
   });
+  const spaceUi = new SpaceUi(
+    root,
+    ui,
+    {
+      space: (act) => {
+        const ok = attempt({ do: 'space', ...act });
+        if (ok && act.act !== 'year') vibrate(12);
+        return ok;
+      },
+      play: () => {
+        playing = !playing;
+        owed = 0;
+        spaceUi.askAgain();
+      },
+      speed: () => {
+        speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+      },
+      menu: () => menu(),
+    },
+    () => (farm.space?.end ? theEnd() : lastField()),
+  );
+  /** From the world to the stars. */
+  const up = (): void => {
+    ui.close();
+    playing = false;
+    worldUi.pick(null);
+    spaceUi.picked = spaceUi.linking = null;
+    if (!farm.space && !run({ do: 'up' })) return;
+    save();
+    view.rise();
+    if (!still()) sounds.soar();
+  };
+  const lookUp = (): void =>
+    ui.tell(
+      'It has got dark',
+      [
+        'You had never looked up before. There was always something to pick.',
+        'There are some lights. Nobody is farming them.',
+      ],
+      'Look up',
+      () => up(),
+    );
+  const lastOne = new Last(root, (what) => sounds.lastField(what));
+  const lastField = (): void => {
+    if (lastOne.on || !view.above) return;
+    ui.close();
+    ui.quiet();
+    spaceUi.picked = null;
+    lastOne.start(root.clientWidth, root.clientHeight, (leaveOne) => {
+      if (farm.space?.end === 0) run({ do: 'space', act: 'end', option: leaveOne ? 1 : 0 });
+      save();
+      theEnd();
+    });
+  };
+  const theEnd = (): void => {
+    ui.close();
+    ui.quiet();
+    ending.finish(
+      farm,
+      still(),
+      () => {
+        // The screen stays dark for a moment, and there is the shed again.
+        const dark = document.createElement('div');
+        dark.className = 'dawn';
+        root.append(dark);
+        dark.addEventListener('animationend', () => dark.remove());
+        newFarm();
+      },
+      () => lastOne.stop(),
+    );
+  };
+  const spaceNews = (): void => {
+    const { space } = farm;
+    if (!space || space.news.length === 0) return;
+    const { news } = space;
+    space.news = [];
+    /** Explains something once, and stops time for it. */
+    const explain = (what: string, title: string, lines: string[]): boolean => {
+      if (told(what) || ui.open) return false;
+      settings.told.push(what);
+      ui.tell(title, lines);
+      return true;
+    };
+    for (const n of news) {
+      sounds.space(n);
+      const name = 'star' in n ? STARS[n.star].name : '';
+      if (n.is === 'farm' && n.back) ui.say(`${name} is back. It says it is very sorry.`, 4);
+      if (n.is === 'doubt')
+        explain('doubt', 'Out of touch', [
+          'Copies are checked against home, along the lines between farms. This one is too far away, and in time it will go astray.',
+          'Turn a farm on the way over to checking copies, or put up a warp gate, and it will be in touch again.',
+        ]);
+      if (n.is === 'stray' || n.is === 'slip') {
+        vibrate([30, 50, 30]);
+        const why =
+          n.is === 'slip'
+            ? `${name} was the furthest from a check, and a bad copy got in.`
+            : n.from === null
+              ? `${name} was out of touch for too long.`
+              : `${STARS[n.from].name} has taken ${name}.`;
+        if (
+          !explain('stray', 'Gone astray', [
+            why,
+            'It will take its neighbours, one by one. Tap it and send a probe to bring it back.',
+          ])
+        )
+          ui.say(why, 5);
+      }
+      if (n.is === 'gate')
+        if (
+          !explain('gate', 'A warp gate', [
+            'It joins any two farms, however far apart, as if they were side by side.',
+            'Checks go through it. So do strays.',
+          ])
+        )
+          ui.say('You have another warp gate.', 4);
+      if (n.is === 'whole') {
+        playing = false;
+        vibrate([40, 60, 40, 60, 120]);
+        spaceUi.picked = spaceUi.linking = null;
+        save();
+        setTimeout(() => lastField(), 1800);
+      }
+    }
+  };
   const lookOut = (): void => {
     if (told('zoom')) return;
     ui.tell(
@@ -953,15 +1152,7 @@ function start(root: HTMLElement): void {
       const first = !told('ending');
       if (first) settings.told.push('ending');
       saves.flush();
-      if (first)
-        setTimeout(
-          () =>
-            ui.tell('It has got dark', [
-              'You had never looked up before. There was always something to pick.',
-              'That is as far as it goes for now: the next part is not built yet.',
-            ]),
-          still() ? 500 : 3500,
-        );
+      if (first) setTimeout(() => farm.phase === 5 && view.arrived && !ui.open && lookUp(), still() ? 500 : 3500);
     });
   };
   const worldNews = (): void => {
@@ -1013,7 +1204,31 @@ function start(root: HTMLElement): void {
     }
   };
   view.canvas.addEventListener('pointerup', (e) => {
-    if (farm.world && view.arrived && !ui.open) worldUi.pick(view.blockAt(e.offsetX, e.offsetY));
+    if (lastOne.on) {
+      const { x, y } = drag ?? { x: e.offsetX, y: e.offsetY };
+      lastOne.touch(e.offsetX, e.offsetY, x, y);
+      // The end of a stroke is not a tap, or tilling would sow the seed.
+      if (pressed && Math.hypot(e.offsetX - pressed.x, e.offsetY - pressed.y) < SLOP) lastOne.tap(e.offsetX, e.offsetY);
+      drag = pressed = null;
+    } else if (view.inSpace) {
+      if (view.above && !ui.open) spaceUi.tap(view.starAt(e.offsetX, e.offsetY));
+    } else if (farm.world && view.arrived && !ui.open) worldUi.pick(view.blockAt(e.offsetX, e.offsetY));
+  });
+  // Tilling the last field.
+  let drag: { x: number; y: number } | null = null;
+  let pressed: { x: number; y: number } | null = null;
+  view.canvas.addEventListener('pointerdown', (e) => {
+    if (!lastOne.on) return;
+    drag = pressed = { x: e.offsetX, y: e.offsetY };
+    lastOne.touch(e.offsetX, e.offsetY, e.offsetX, e.offsetY);
+  });
+  view.canvas.addEventListener('pointermove', (e) => {
+    if (!lastOne.on || !drag) return;
+    lastOne.touch(e.offsetX, e.offsetY, drag.x, drag.y);
+    drag = { x: e.offsetX, y: e.offsetY };
+  });
+  view.canvas.addEventListener('pointercancel', () => {
+    drag = null;
   });
 
   // A phone on its side has no room for the farm between the panels.
@@ -1021,7 +1236,7 @@ function start(root: HTMLElement): void {
   const sideways = window.matchMedia('(orientation: landscape) and (max-height: 520px) and (pointer: coarse)');
   let stubborn = false;
   /** Room left for the panels over the world: fixed, so that the map keeps still as they change. */
-  let worldHeight = [100, 178];
+  let worldHeight = [root.clientWidth < 360 ? 114 : 100, 178];
   const turn = document.createElement('div');
   turn.className = 'turn';
   turn.innerHTML = '<div class="phone" aria-hidden="true"></div><h2>Oi, turn me over</h2>';
@@ -1046,6 +1261,20 @@ function start(root: HTMLElement): void {
   // Time.
 
   const pass = (ms: number): void => {
+    if (view.inSpace) {
+      const { space } = farm;
+      if (!space || !view.above || ui.open || !turn.hidden || !playing) return;
+      owed += ms * speed;
+      while (owed >= YEAR_MS && playing) {
+        owed -= YEAR_MS;
+        if (space.choice || space.whole) break;
+        run({ do: 'space', act: 'year' });
+        if (space.year % 5 === 0) save();
+        // Something new may have been explained: let it be read.
+        if (space.news.length > 0) break;
+      }
+      return;
+    }
     if (farm.world && view.arrived && !ui.open && turn.hidden && playing) {
       owed += ms * speed;
       while (owed >= MONTH_MS && playing) {
@@ -1094,6 +1323,7 @@ function start(root: HTMLElement): void {
 
   const resize = (): void => {
     view.resize(root.clientWidth, root.clientHeight);
+    lastOne.resize(root.clientWidth, root.clientHeight);
     view.clamp();
   };
   const save = (): void => {
@@ -1113,8 +1343,10 @@ function start(root: HTMLElement): void {
       while (performance.now() < until)
         if (preparing.next().done) {
           preparing = null;
-          if (jumping) view.arrive();
-          else {
+          if (jumping) {
+            view.arrive();
+            view.rise(true);
+          } else {
             view.leave();
             if (!still()) sounds.soar();
           }
@@ -1130,10 +1362,15 @@ function start(root: HTMLElement): void {
     hungry = new Map();
     for (const h of news) show(h);
     worldNews();
+    spaceNews();
+    lastOne.tick(ms / 1000);
     ending.tick(ms / 1000);
     // A game that was finished before there was an ending.
     if (farm.phase === 5 && view.arrived && !told('ending') && !ending.on && !ui.open) finale();
     view.night = farm.phase >= 5 && told('ending') && !ending.on;
+    view.last = lastOne.field;
+    view.star = spaceUi.picked;
+    view.linking = spaceUi.linking;
     if (takings > 0) view.pop(farm.houseAt, `+$${takings.toLocaleString('en-GB')}`, '#ffc94d');
     if (hungry.size > 0) {
       const who = [...hungry].map(([a, n]) => `${n} ${(n === 1 ? ANIMAL[a].one : ANIMAL[a].name).toLowerCase()}`);
@@ -1167,17 +1404,29 @@ function start(root: HTMLElement): void {
       settings.told.push('zoom');
       save();
     }
-    const inWorld = farm.world !== null && view.arrived;
+    if (view.arrived && farm.world && !told('seen world')) settings.told.push('seen world');
+    if (view.above && !told('stars')) {
+      settings.told.push('stars');
+      if (!told('seen stars')) settings.told.push('seen stars');
+      save();
+      saves.flush();
+    }
+    const inWorld = farm.world !== null && view.arrived && !view.inSpace;
     // The first time, there is no way past it.
-    caption.hidden = !view.isAway || (farm.world !== null && (view.arrived || !told('zoom')));
-    root.classList.toggle('in-world', inWorld);
+    caption.hidden = view.inSpace
+      ? view.above || !told('seen stars')
+      : !view.isAway || (farm.world !== null && (view.arrived || !told('seen world')));
+    root.classList.toggle('in-world', inWorld || view.inSpace);
     worldUi.show(farm, inWorld, playing, speed);
+    spaceUi.show(farm, view.above, playing, speed);
+    ui.speakFrom(view.above ? spaceUi.dock : inWorld ? worldUi.dock : ui.dock);
     view.picked = worldUi.picked;
     if (farm.world) {
+      if (view.above) worldHeight = [Math.max(worldHeight[0], spaceUi.top.offsetHeight), 178];
       if (inWorld) worldHeight = [Math.max(worldHeight[0], worldUi.top.offsetHeight), 178];
       view.margins = { top: worldHeight[0], bottom: worldHeight[1] };
     }
-    const words = view.arrived ? 'That is your farm. Tap to go back.' : 'Skip';
+    const words = view.arrived && !view.inSpace ? 'That is your farm. Tap to go back.' : 'Skip';
     if (caption.textContent !== words) caption.textContent = words;
     const quiet = view.isAway || ui.open;
     sounds.air(!quiet && (farm.weather === 'rain' || farm.weather === 'storm'));

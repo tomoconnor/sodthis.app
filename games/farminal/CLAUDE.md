@@ -4,7 +4,7 @@ A farming game, drawn on a 2D canvas. **Spoilers: this file and PLAN.md describe
 
 ## Status
 
-Phases 1 (farming), 2 (factories, animals, orders), 3 (land and drones), 4 (the world map) and 5 (the false ending) are playable, with the zoom out between 3 and 4. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. The owner finished phase 3 on day 255, where bots take 120 to 165 for sensible play: they enjoyed it, and the zoom out. They finished the first phase 4 in 554 months, about 10 minutes, and called it "kinda dull", so it was made shorter and given blight and united towns. That version and phase 5 have not been playtested.
+Phases 1 (farming), 2 (factories, animals, orders), 3 (land and drones), 4 (the world map), 5 (the false ending), 6 (the stars) and 7 (the last field, and the real ending) are all playable, with a zoom out between 3 and 4 and another between 5 and 6. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. The owner finished phase 3 on day 255, where bots take 120 to 165 for sensible play: they enjoyed it, and the zoom out. They finished the first phase 4 in 554 months, about 10 minutes, and called it "kinda dull", so it was made shorter and given blight and united towns. Neither that version nor phases 6 and 7 are known to have been playtested. Not done yet: save export and import, the README, and the homepage.
 
 ## Commands
 
@@ -35,6 +35,10 @@ npm run pace       # bots play all the phases so far at a guessed human speed; n
 - `src/sim/world.ts` holds phase 4, apart from the farm: 30x30 squares in 36 blocks of 5x5, because a square is too small to tap. `Farm.world` is null until the tower is built. While the world is shown the farm's days stand still, and the other way round.
 - Blight spreads between neighbouring blocks used for the same thing, so the layout matters. Ignoring it must cost time but never the game, and handling it well must cost little: `tests/world.test.ts` checks both. Keep outbreaks few.
 - Phase 5 (`src/ending.ts`) is only shown, never simulated. The sim's part is `phase = 5` once every square is farmed.
+- `src/sim/space.ts` holds phase 6. 38 fixed stars in four groups, 30x36 rather than the original's 60x20, so that they fit one screen and can be tapped. Farms are only safe in touch with home, along links; only gates join the groups. Playing carelessly must cost time, but every bot must finish: a star brought back keeps its word for 40 years, and strays never outnumber a third of the farms, so nobody can be stuck.
+- `render/stars.ts` takes a picture of the player's own world off the screen and curls it into a ball. Never swap in a generic planet.
+- Phase 7 (`src/last.ts`) is only shown. The sim keeps `phase = 7` and which ending was chosen.
+- `ui.say` shows inside whichever dock `ui.speakFrom` was given. The farm's dock is hidden away from the farm, and messages over the world were once invisible for that reason.
 - The river's course is in `RIVER` in the sim and in `riverAt` in `render/ground.ts`. A test keeps them the same.
 - The world map draws each farmed square as a copy of the player's own farm (`render/globe.ts`).
 - Anything new that `snapshot` can hold needs a check in `restore` that allows it, and a test that restores a farm which has it. `restore` once refused every farm with a depot.

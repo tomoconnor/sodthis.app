@@ -1,5 +1,6 @@
-import { World } from '../src/sim';
+import { Space, World } from '../src/sim';
 import { fresh, play, STYLES } from './bot';
+import { playSpace, SPACE_STYLES } from './space-bot';
 import { playWorld, WORLD_STYLES } from './world-bot';
 
 const UNTIL = 4;
@@ -74,5 +75,19 @@ for (const style of WORLD_STYLES) {
   console.log(
     style.name.padEnd(12),
     `months ${world.month}  minutes ${minutes.toFixed(1)}  decisions ${decided.length}  longest gap ${Math.round(gap)}s  finished ${world.whole}  $${Math.floor(world.money)}m left`,
+  );
+}
+
+console.log(
+  '\nPhase 6, among the stars. Assumes 1.25 seconds a year at the slowest speed, and 4 more for each decision.',
+);
+for (const style of SPACE_STYLES) {
+  const space = new Space();
+  const decided = playSpace(space, style);
+  const gap = decided.reduce((most, y, i) => Math.max(most, y - (decided[i - 1] ?? 0)), 0);
+  const minutes = (space.year * 1.25 + decided.length * 4) / 60;
+  console.log(
+    style.name.padEnd(12),
+    `years ${space.year}  minutes ${minutes.toFixed(1)}  decisions ${decided.length}  longest gap ${Math.round(gap * 1.25)}s  finished ${space.whole}  lost ${space.lost}`,
   );
 }

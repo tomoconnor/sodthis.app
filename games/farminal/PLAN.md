@@ -40,7 +40,7 @@ A new game in this repo, inspired by the owner's terminal game, [Farminal](https
 - **Phase 2**, 15 to 20: 8,000 points and $80,000. Choices: which chains, animals or crops, and space.
 - **Phase 3**, 15 to 20: ends with the whole valley owned and a $400,000 tower (it was to be 40,000 points and $500,000). Choices: land, drones, upgrades.
 - **Phase 4**, about 6 (it was 8 to 12, and dull): ends with all 888 squares of land farmed (it was to be 100,000 chronons). Choices: where crews go, what each block is for, buying towns or going round them, and five picks of one from two. **Phase 5**, about 1. Blight and towns that hold out together were added after the first playtest.
-- **Phase 6**, 10 to 12: every star. **Phase 7**, 2 to 3, then a new game.
+- **Phase 6**, 6 to 8 (it was 10 to 12, but phase 4 was dull at 10): every star. **Phase 7**, 2 to 3, then a new game.
 
 ## The two zoom-outs
 
