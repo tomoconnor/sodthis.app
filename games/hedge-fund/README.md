@@ -10,7 +10,6 @@ better ones, and stop the gnome horde before it reaches you. No ads, accounts, p
 Needs Node 22, 24 or 26; last tested on 26.15.1 (Vitest does not support odd-numbered releases such as 23, though it has worked there).
 
 ```
-npm install
 npm run dev        # this computer
 npm run phone      # also on your local network, port 5188: open the "Network" address on your phone
 npm test           # all tests
@@ -19,7 +18,8 @@ npm run bench      # time one sim tick with 6,000 agents
 npm run balance    # play every level with every bot; about four minutes
 ```
 
-`npm run build` writes a static site to `dist/`. Paths are relative, so it can be served from any folder.
+Run these from this folder, after `npm install` at the top of the repo. `npm run build` writes to `dist/`, to be served at
+`/hedge-fund/`; the build at the top of the repo puts the whole site together.
 If npm fails with `Cannot read properties of null (reading 'edgesOut')`, use `npx npm@11 install`.
 
 ## Layout

@@ -5,7 +5,7 @@ Mobile-first falling-sand and sliding-block puzzle. Part of the Sod This collect
 ## Commands
 
 ```
-npm run dev:lan      # dev server, reachable from a phone on the same Wi-Fi
+npm run phone        # dev server, reachable from a phone on the same Wi-Fi
 npm test             # all tests, including every saved solution and the tick benchmark
 npx vitest run tests/drag.test.ts   # one file
 npm run typecheck    # also checks src/sim without DOM types
@@ -44,5 +44,5 @@ Tests, type check and build must pass before each commit. Never weaken a test to
 
 ## Other
 
-- `reference/` holds screenshots of another company's game, for understanding the rules only. Do not commit it or copy its name, art or layouts.
+- `reference/silt/`, at the top of the repo, holds screenshots of another company's game, for understanding the rules only. Do not commit it or copy its name, art or layouts.
 - No timers, lives, ads, purchases, accounts or analytics.

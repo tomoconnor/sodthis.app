@@ -16,7 +16,7 @@ Strict TypeScript, Vite, Vitest. `README.md` covers layout, level format and bal
 
 - Three.js is the only runtime dependency. No downloaded assets: models, textures and sounds are made in code.
 - No ads, purchases, accounts, analytics or hidden difficulty changes. Endless rounds depend only on seed and round.
-- `reference/` is git-ignored and only for understanding the genre. Never copy its name, logo, characters or art.
+- `reference/hedge-fund/`, at the top of the repo, is git-ignored and only for understanding the genre. Never copy its name, logo, characters or art.
 - `src/sim` is deterministic: no DOM, Three.js, `Date` or `Math.random`, and only `+ - * /` and `Math.sqrt` on
   floats, so that every JS engine gives the same hash. `tsconfig.sim.json` compiles it without DOM types.
 - Render, audio, input and HUD read the sim. The player's only effect on it is `sim.aim(x)`.

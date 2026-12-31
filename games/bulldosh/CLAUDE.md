@@ -28,7 +28,7 @@ Commits are signed through 1Password. If signing fails, ask the owner to unlock 
 - New mutable sim state must go into `snapshot`, `restore` and `hash`.
 - Gems are whole-number counts per type per cell. Move them only through `Field.move`, so that remaining + sold always equals the start. If gems do not fit, the move is undone and the dozer stops; never delete any.
 - `tools/` and tests use the real sim. Do not reimplement rules there.
-- There are no shared packages. `rng.ts` and `hash.ts` are adapted from the sibling games, which each keep a copy.
+- The random numbers and state hash come from `@sodthis/sim-core`, shared with Hedge Fund and Hose Job. `src/sim/rng.ts` adds the draws this game needs.
 
 ## How pushing works (`src/sim/blade.ts`)
 
@@ -58,6 +58,6 @@ Known flaw: the first blade carries roughly 15 to 30% less on a slant than strai
 
 ## Other
 
-- `reference/` is a screenshot of someone else's ad, for understanding the rules only. Do not commit it, copy its name, art, characters or layout, or name or make claims about any advertiser.
+- `reference/bulldosh/`, at the top of the repo, is a screenshot of someone else's ad, for understanding the rules only. Do not commit it, copy its name, art, characters or layout, or name or make claims about any advertiser.
 - No offline earnings, prestige, timers, ads, purchases, accounts or analytics.
 - Bot times are not human times. Say so wherever they are reported.

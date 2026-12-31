@@ -61,8 +61,7 @@ The name, art, characters, palette and layout are not reused.
 ## Layout
 
 `src/sim` rules, `src/content` JSON and loader, `src/render`, `src/input`, `src/audio` thin layers, `tools` bench and bots.
-There are no shared packages to reuse. The seeded PRNG and state hash are adapted from the sibling games, which each
-keep their own copy.
+The seeded PRNG and state hash come from `packages/sim-core`.
 
 ## Stages
 

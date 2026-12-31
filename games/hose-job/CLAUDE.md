@@ -42,7 +42,7 @@ npm run phone      # port 5199; often already running for playtesting, so reuse 
 ## Constraints
 
 - No ads, purchases, accounts, analytics, timers or network requests.
-- `reference/` holds someone else's screenshot. It is git-ignored: never commit it, or copy its name, logo, art or layout. Don't name or make claims about any advertiser.
+- `reference/hose-job/`, at the top of the repo, holds someone else's screenshot. It is git-ignored: never commit it, or copy its name, logo, art or layout. Don't name or make claims about any advertiser.
 - All art and sound is original and made in code; there are no asset files.
 - Doors, bricks and pickups must differ by shape or pattern, not just colour. New effects must respect `Renderer.calm` (reduced motion).
 - The game must still work when `localStorage` or audio is unavailable.

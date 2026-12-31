@@ -1,0 +1,29 @@
+# Contributing
+
+Bug reports, fixes and new levels are welcome. For a new game or a rule change, open an issue first.
+
+## Before you send a change
+
+Run `npm run check`. It must pass. `npm run format` fixes most lint complaints.
+
+- Never weaken a test to make it pass. If a test is wrong, say why.
+- Saved solutions and replays must still win. If you meant to change how a game plays, say so and record them again.
+- Try it on a phone, or at phone size. The tests do not cover drawing.
+- Read the game's `CLAUDE.md` and `PLAN.md`. They record what playtesting settled.
+
+## House rules
+
+- No ads, purchases, accounts, analytics, cookies, external fonts or third-party requests.
+- Do not copy an advertised game's name, logo, characters, art or level layouts, and do not name or make claims about advertisers.
+- Keep screenshots of ads in `reference/<slug>/`, which git ignores. Never commit them.
+- Art and sound are made in code. If you add anything made by someone else, say where it came from and check that its licence works with AGPL-3.0.
+
+## Adding a game
+
+1. Create `games/<slug>/` with a package called `@sodthis/<slug>`, `"license": "AGPL-3.0-only"`, and the same scripts as the others.
+2. Use `gameConfig('<slug>')` from `vite.shared.ts`, and extend `tsconfig.base.json`.
+3. Title the page `<Game> | Sod This`, and show `siteLinks()` from `@sodthis/links`.
+4. Save with `SaveSlot` from `@sodthis/save`, which uses the key `sodthis:<slug>:save`.
+5. Add it to `site/games.json`, with an icon in `site/icons/<slug>.svg`. The site's tests check most of this.
+
+By contributing, you agree to license your work under AGPL-3.0-only.

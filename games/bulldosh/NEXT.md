@@ -9,7 +9,7 @@ Read CLAUDE.md first for the rules, and PLAN.md for the design. Delete this file
   Take that as approval to start stage 4. They did not answer the detailed questions (is it twitchy, does the wider
   blade feel like a treat, does spill look right in motion), so ask again when there is something new to try.
 - The owner paused here to make changes across the whole games collection. **Check what changed before starting**:
-  shared packages, naming, layout or tooling may differ from what CLAUDE.md says.
+  the games are now one repo, with shared packages, naming and tooling. The top-level README and CLAUDE.md explain it.
 - Last measured: 61 tests passing; 0.18 ms a tick at p99 with 50,000 gems on the owner's Mac (target 5 ms).
 
 ## Stage 4, from the owner's brief
@@ -31,7 +31,7 @@ Read CLAUDE.md first for the rules, and PLAN.md for the design. Delete this file
 
 - Gem rattle, engine note under load, coin sounds, purchase effects. WebAudio with mute; vibration where supported.
 - Pause, restart, reduced motion.
-- Autosave of the full state, versioned, keys named `sodthis:bulldosh:<key>`. Cope with no storage or a corrupt save.
+- Autosave of the full state, versioned, with keys named `sodthis:bulldosh:<key>`. See `SaveSlot` in `@sodthis/save`. Cope with no storage or a corrupt save.
 - Fade scenery that hides the dozer. Lower gem density, effects and pixel ratio if frames drop, without changing the sim.
 
 **Stage 5** is a README: running, building, content files and balancing. No claims about any advertiser.

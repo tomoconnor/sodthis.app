@@ -6,10 +6,11 @@ TypeScript, Canvas 2D and WebAudio, with no runtime dependencies.
 
 ## Running
 
+Run `npm install` at the top of the repo, then the rest from this folder.
+
 ```
-npm install
 npm run dev        # this computer only
-npm run dev:lan    # also prints an address to open on a phone on the same Wi-Fi
+npm run phone      # also prints an address to open on a phone on the same Wi-Fi
 ```
 
 ## Building
@@ -19,7 +20,7 @@ npm run build      # type-checks, then writes dist/
 npm run preview    # serves dist/ locally
 ```
 
-`dist/` is static and uses relative paths, so it can go on any web host, in any folder.
+`dist/` is static and expects to be served at `/silt/`. The build at the top of the repo puts the whole site together.
 
 ## Testing
 

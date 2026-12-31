@@ -14,13 +14,12 @@ Part of **Sod This**, an open-source collection of playable versions of games th
 
 ## Running
 
-Needs Node 22.12 or later.
+Needs Node 22.12 or later. Run `npm install` at the top of the repo, then the rest from this folder.
 
 ```
-npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173/hose-job/
 npm run phone      # the same, reachable from a phone on your Wi-Fi: open the "Network" address it prints
-npm run build      # type check, then a static site in dist/ that works from any folder
+npm run build      # type check, then this game in dist/, to be served at /hose-job/
 npm test           # everything, including a replay of every saved solution
 npm run bench      # times a tick with 200 balls and flowing water
 npm run levels     # replays the saved solutions and says how forgiving each is
