@@ -1,0 +1,61 @@
+# Bulldosh: plan
+
+Working title. Drive a bulldozer, push gems into a pit, spend the money on a better dozer or the next area.
+Part of "Not In-Game Footage". Three.js is the only runtime dependency.
+
+## What the screenshot shows
+
+- Loose gems lie in heaps on open ground, far smaller than the dozer: its blade is about a dozen gems wide.
+- One pit marked for selling. Money is a single number.
+- Prices are painted on the ground: a gate and a dozer at the same price, and a dearer one beside the pit.
+- A locked gate holds back more gems. Richer gems are visible beyond it before you can reach them.
+- Pushed gems leave trails at both ends of the blade.
+
+The name, art, characters, palette and layout are not reused.
+
+## Rules I had to guess (tell me if any are wrong)
+
+1. **The pit has a grille over it.** Gems fall through; the dozer drives straight across and cannot fall in.
+2. **Pulling the stick backwards reverses** while the dozer swings round. The blade lifts in reverse, so it never drags
+   gems back. This also means you can always get out.
+3. **Capacity is blade height.** Gems stacked above it slide along the blade and off the ends.
+4. **Too heavy for the engine** means the dozer slows to a crawl and also holds a lower heap, so it sheds gems.
+5. **Reversing or turning into gems** shoves them aside, never along. Only the blade can carry.
+6. **Parked** means the middle of the dozer is on the pad and it has nearly stopped, for a fifth of a second.
+7. **Any pad takes about 1.3 seconds** to fill if you can afford it, whatever the price.
+8. **Pads are bought once** and then disappear. Money never goes below zero.
+9. **Upgrades apply at once.** There is no choosing between owned blades.
+10. **All gems are there from the start.** Nothing respawns, which is what makes the game finite.
+11. **The ending** is a last purchase in area five, not clearing every gem.
+
+## Sim
+
+- 60 ticks a second. One unit is one cell, and a cell is one gem wide. Counts are integers per type, per cell.
+- Only `+ - * /` and `sqrt` are used, because browsers may disagree on `sin` and `cos`. Heading is a unit vector.
+  Stick input is a pair of small integers, so a recording is exact.
+- **Dozer against walls** is a circle around the hull and blade. Turning is therefore never blocked by a wall.
+- **Sweep**: each tick is cut into steps in which no part of the dozer moves more than half a cell. Every cell under the
+  blade is emptied to just ahead of it, then along it, then past its ends. If the gems do not fit, the step is undone
+  and the dozer stops.
+- **Piles**: a gem rolls to a neighbour at least two lower (three on a diagonal). Every move lowers the pile, so it
+  always comes to rest. Only cells near a change are visited; direction and tie-breaks alternate.
+- **Edges**: from the places the dozer can stand, work out which cells every blade size can clear. The ground outside
+  them rises one gem per cell, so gems roll back into reach. It is worked out again when a gate opens.
+- **Ledger**: on the ground + sold = start, for each type.
+- **State** is one snapshot, used for saves and the state hash.
+
+## Rendering
+
+- One instanced mesh per gem type, surface gems only. The sim lists each move it made, and the renderer slides gems along
+  those moves, so heaps flow rather than jump from cell to cell. Nothing goes back to the sim.
+
+## Layout
+
+`src/sim` rules, `src/content` JSON and loader, `src/render`, `src/input`, `src/audio` thin layers, `tools` bench and bots.
+There are no shared packages to reuse. The seeded PRNG and state hash are adapted from the sibling games, which each
+keep their own copy.
+
+## Stages
+
+1. This plan. 2. Sim, loader, tests, benchmark. 3. One playable area, then **stop for phone feedback**.
+4. Bots, five areas, polish. 5. README.
