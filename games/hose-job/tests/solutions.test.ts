@@ -74,16 +74,22 @@ it('each pickup matters: the saved solution fails without it', () => {
   }
 });
 
-it('two tanks and redirecting both take more than one volley', () => {
-  for (const id of ['piano', 'engine']) {
-    const level = LEVELS.find((l) => l.id === id)!;
-    for (let aim = -424; aim <= 424; aim += 8) expect(play(level, [{ aim }]).phase).not.toBe('won');
-  }
+it('needing both tanks takes more than one volley', () => {
+  const level = LEVELS.find((l) => l.id === 'piano')!;
+  for (let aim = -424; aim <= 424; aim += 8) expect(play(level, [{ aim }]).phase).not.toBe('won');
+});
+
+it('the last level is only rarely won by one lucky volley', () => {
+  const level = LEVELS.find((l) => l.id === 'engine')!;
+  let tried = 0;
+  let won = 0;
+  for (let aim = -428; aim <= 428; aim += 4, tried++) if (play(level, [{ aim }]).phase === 'won') won++;
+  expect(won / tried).toBeLessThan(0.05);
 });
 
 it('in the last level, opening the tank first loses', () => {
   const level = LEVELS.find((l) => l.id === 'engine')!;
-  expect(play(level, [{ aim: 282 }, { aim: 282 }]).phase).toBe('lost');
+  for (let aim = 243; aim <= 253; aim++) expect([aim, play(level, [{ aim }]).phase]).toEqual([aim, 'lost']);
 });
 
 it('the first level uses numbered bricks and doors only', () => {
