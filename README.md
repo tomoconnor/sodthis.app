@@ -11,6 +11,7 @@ Saw the ad. Installed the app. Wrong bloody game. Sod this.
 | [Hose Job](games/hose-job)               | Bounce balls to break the right door and let the water out onto the fire.   |
 | [Bulldosh](games/bulldosh)               | Push gems into a pit with a bulldozer, and spend the money on a bigger one. |
 | [Sting Operation](games/sting-operation) | Defend the last cake in a wrecked bakery from wasps.                        |
+| [Farminal](games/farminal)               | A relaxing farming game.                                                    |
 
 ## Running
 
@@ -18,7 +19,7 @@ Needs Node 22.12 or later (22, 24 or 26).
 
 ```
 npm install
-npm run dev silt        # one game; or hedge-fund, hose-job, bulldosh, sting-operation, or site for the homepage
+npm run dev silt        # one game; or hedge-fund, hose-job, bulldosh, sting-operation, farminal, or site for the homepage
 npm run phone silt      # the same, reachable from a phone on your Wi-Fi: open the "Network" address
 npm run build           # everything, into dist/
 npm run preview         # serves dist/ at http://localhost:4173
