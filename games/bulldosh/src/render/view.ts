@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { Sim } from '../sim';
+import { Burst } from './burst';
 import { DozerModel } from './dozer';
 import { GemView, type ViewRange } from './gems';
+import { Quality } from './quality';
 import { World } from './world';
 
 const SKY = 0x26343f;
@@ -24,6 +26,8 @@ export class View {
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 5, 260);
   private readonly sun = new THREE.DirectionalLight(0xfff0d4, 2.5);
   private readonly dozer = new DozerModel();
+  private readonly burst = new Burst();
+  private readonly quality = new Quality();
   private world!: World;
   private gems!: GemView;
   private sim!: Sim;
@@ -42,7 +46,13 @@ export class View {
     this.canvas = this.renderer.domElement;
     parent.append(this.canvas);
     this.scene.background = new THREE.Color(SKY);
-    this.scene.add(new THREE.HemisphereLight(0xdcecff, 0x8a6f5a, 1.7), this.sun, this.sun.target, this.dozer.group);
+    this.scene.add(
+      new THREE.HemisphereLight(0xdcecff, 0x8a6f5a, 1.7),
+      this.sun,
+      this.sun.target,
+      this.dozer.group,
+      this.burst.mesh,
+    );
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.bias = -0.002;
@@ -66,6 +76,7 @@ export class View {
     this.sim = sim;
     this.world = new World(sim);
     this.gems = new GemView(sim);
+    this.applyQuality();
     this.scene.add(this.world.group, this.gems.group);
     this.before = this.now = sim.pose();
     this.focus.set(sim.x, 0, sim.z);
@@ -74,7 +85,7 @@ export class View {
   resize(): void {
     const w = Math.max(1, this.parent.clientWidth);
     const h = Math.max(1, this.parent.clientHeight);
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    this.renderer.setPixelRatio(Math.min(this.quality.settings.pixelRatio, window.devicePixelRatio));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     const tall = Math.tan((this.camera.fov * Math.PI) / 360);
@@ -84,12 +95,30 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
 
+  private applyQuality(): void {
+    const { layers, loose, shadows } = this.quality.settings;
+    this.gems.layers = layers;
+    this.gems.loose = loose;
+    this.sun.castShadow = shadows;
+  }
+
+  /** Where a place on the ground is on screen, in pixels, and whether it can be seen there. */
+  locate(x: number, z: number): { x: number; y: number; seen: boolean } {
+    const p = new THREE.Vector3(x, 0, z).project(this.camera);
+    const { clientWidth: w, clientHeight: h } = this.parent;
+    return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, seen: Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.9 };
+  }
+
   /** Call after every sim step. */
-  stepped(): void {
+  stepped(still: boolean): void {
     this.before = this.now;
     this.now = this.sim.pose();
     this.gems.consume();
-    if (this.sim.bought.some((i) => this.sim.level.pads[i].buy.kind === 'gate')) this.world.shapeGround();
+    for (const i of this.sim.bought) {
+      const { kind } = this.sim.level.pads[i].buy;
+      if (kind === 'gate' || kind === 'pit') this.world.shapeGround();
+      if (!still) this.burst.fire(this.sim.x, this.sim.z);
+    }
   }
 
   /** `alpha` is how far between the last two sim steps to draw. */
@@ -117,7 +146,12 @@ export class View {
     this.sun.target.position.set(sx, 0, sz);
     this.sun.position.set(sx - 26, 62, sz + 14);
 
-    this.world.update(dt);
+    if (dt > 0 && this.quality.frame(dt)) {
+      this.applyQuality();
+      this.resize();
+    }
+    this.burst.update(dt);
+    this.world.update(dt, pose);
     this.gems.draw(dt, this.range(), pose);
     this.renderer.render(this.scene, camera);
   }
@@ -150,6 +184,6 @@ export class View {
 
   get stats(): string {
     const { render } = this.renderer.info;
-    return `${this.gems.drawn} gems, ${render.calls} calls, ${Math.round(render.triangles / 1000)}k tris, ${this.renderer.getPixelRatio()}x`;
+    return `${this.gems.drawn} gems, ${render.calls} calls, ${Math.round(render.triangles / 1000)}k tris, ${this.renderer.getPixelRatio()}x, quality ${this.quality.level}`;
   }
 }

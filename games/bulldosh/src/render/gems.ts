@@ -6,8 +6,24 @@ export const GEM_RISE = 0.62;
 /** Drawn height of the ground, which the sim measures in gems. Gentler than the real figure, so edges look like banks. */
 export const groundY = (g: number): number => Math.min(g, 24) * 0.2;
 
+/** A five-pointed star, thick enough to catch the light from any side. */
+function star(): THREE.BufferGeometry {
+  const outline = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5;
+    const r = i & 1 ? 0.4 : 0.9;
+    if (i === 0) outline.moveTo(0, r);
+    else outline.lineTo(Math.sin(a) * r, Math.cos(a) * r);
+  }
+  return new THREE.ExtrudeGeometry(outline, { depth: 0.42, bevelEnabled: false }).translate(0, 0, -0.21);
+}
+
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   nugget: () => new THREE.IcosahedronGeometry(0.66, 0).scale(1, 0.82, 0.9),
+  bar: () => new THREE.BoxGeometry(1.35, 0.52, 0.62),
+  disc: () => new THREE.CylinderGeometry(0.72, 0.72, 0.34, 9),
+  spike: () => new THREE.OctahedronGeometry(0.62, 0).scale(0.78, 1.55, 0.78),
+  star,
 };
 const shapeOf = (name: string): THREE.BufferGeometry => (SHAPES[name] ?? SHAPES.nugget)();
 
@@ -49,7 +65,6 @@ export interface ViewRange {
   readonly span: (z: number) => readonly [number, number];
 }
 
-const MAX_FALLING = 260;
 /** Furthest a gem is drawn from where the sim has it. */
 const MAX_SLIDE = 3.5;
 
@@ -66,6 +81,9 @@ export class GemView {
   private readonly isSliding: Uint8Array;
   private readonly falling: Falling[] = [];
   drawn = 0;
+  /** How deep into a pile to draw, and how many gems can tumble at once. Lowered on slow phones. */
+  layers = 4;
+  loose = 260;
 
   constructor(private readonly sim: Sim) {
     const n = sim.level.w * sim.level.h;
@@ -113,7 +131,7 @@ export class GemView {
       const pit = field.pit[to];
       if (pit || (data[at + 3] === MoveKind.Spill && i % 3 === 0)) {
         // Enough to look busy, spread over whatever moved.
-        if (this.falling.length < MAX_FALLING && drops < 14 && (!pit || i % 2 === 0)) {
+        if (this.falling.length < this.loose && drops < 14 && (!pit || i % 2 === 0)) {
           drops++;
           this.drop(from, to, data[at + 2], !!pit);
         }
@@ -218,7 +236,7 @@ export class GemView {
         // Only the surface, plus whatever shows on a steep side.
         const lowest = Math.min(total[c - 1], total[c + 1], total[c + w], total[c - w]);
         const high = 0.78 + 0.05 * Math.min(n, 9); // Taller parts of a heap catch more light.
-        const show = Math.min(n, Math.max(2, Math.min(4, n - lowest)));
+        const show = Math.min(n, Math.max(2, Math.min(this.layers, n - lowest)));
         for (let j = n - show; j < n; j++) {
           const k = (Math.imul(c, 73) + Math.imul(j, 1511)) & (N - 1);
           let type = 0;

@@ -1,13 +1,22 @@
 import * as THREE from 'three';
 import { BLADE_REACH, faceAt, wingReach, WING_THICK, type DozerStats } from '../sim';
 import { GEM_RISE } from './gems';
+import { merged } from './merge';
 
 const paint = new THREE.MeshLambertMaterial({ color: 0xf2643d });
 const dark = new THREE.MeshLambertMaterial({ color: 0x2b2f38 });
 const cream = new THREE.MeshLambertMaterial({ color: 0xfff0d8 });
 const glass = new THREE.MeshLambertMaterial({ color: 0x7fc4d6 });
 const steel = new THREE.MeshLambertMaterial({ color: 0xc9d3d8 });
-const lamp = new THREE.MeshBasicMaterial({ color: 0xffe08a });
+const lamp = new THREE.MeshLambertMaterial({ color: 0xffe08a });
+const magnet = new THREE.MeshLambertMaterial({ color: 0xd8344f });
+/** Glows through whatever hides the dozer. Drawn after the scenery but before the dozer itself. */
+const ghost = new THREE.MeshBasicMaterial({
+  color: 0x8a3c22,
+  blending: THREE.AdditiveBlending,
+  depthFunc: THREE.GreaterDepth,
+  depthWrite: false,
+});
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -26,6 +35,8 @@ export class DozerModel {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly blade = new THREE.Group();
+  private readonly outline = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ghost);
+  private readonly turbo: THREE.Mesh;
   private readonly cleats: THREE.InstancedMesh;
   private readonly roll = [0, 0];
   private built: DozerStats | null = null;
@@ -33,18 +44,20 @@ export class DozerModel {
   private pitch = 0;
 
   constructor() {
+    const tracks: THREE.Mesh[] = [];
     for (const side of [-1, 1]) {
       const track = box(1.5, TRACK_RADIUS * 2, TRACK_LENGTH, side * 2.6, TRACK_RADIUS + 0.1, -0.4, dark);
-      this.group.add(track);
+      tracks.push(track);
       for (const end of [-1, 1]) {
         const wheel = new THREE.Mesh(
           new THREE.CylinderGeometry(TRACK_RADIUS, TRACK_RADIUS, 1.5, 10).rotateZ(Math.PI / 2),
           dark,
         );
         wheel.position.set(side * 2.6, TRACK_RADIUS + 0.1, -0.4 + (end * TRACK_LENGTH) / 2);
-        this.group.add(wheel);
+        tracks.push(wheel);
       }
     }
+    this.group.add(merged(tracks));
     this.cleats = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1.62, 0.16, 0.42),
       new THREE.MeshLambertMaterial({ color: 0x545b66 }),
@@ -53,7 +66,7 @@ export class DozerModel {
     this.cleats.frustumCulled = false;
     this.group.add(this.cleats);
 
-    this.body.add(
+    const hull = [
       box(3.5, 1.3, 6.4, 0, 1.6, -0.5, paint),
       box(2.7, 1.2, 2.7, 0, 2.7, 1.2, paint),
       box(2.1, 0.12, 2, 0, 3.36, 1.2, dark),
@@ -64,15 +77,30 @@ export class DozerModel {
       box(3.4, 1, 0.6, 0, 1.9, -3.9, dark),
       box(0.6, 0.35, 0.12, 0.9, 2.95, 2.58, lamp),
       box(0.6, 0.35, 0.12, -0.9, 2.95, 2.58, lamp),
-    );
-    this.group.add(this.body, this.blade);
+    ];
+    // Fitted with the bigger engines.
+    this.turbo = merged([
+      box(0.42, 1.8, 0.42, -0.8, 4.05, 1.6, dark),
+      box(0.62, 0.2, 0.62, -0.8, 4.95, 1.6, steel),
+      box(0.62, 0.2, 0.62, 0.8, 4.65, 1.6, steel),
+      box(4.1, 0.7, 1.5, 0, 2.2, 1.2, steel),
+    ]);
+    this.body.add(merged(hull), this.turbo);
+    const shade = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3.6, 6.4).translate(0, 2.6, -0.5), ghost);
+    this.group.add(this.body, this.blade, shade, this.outline);
+    this.group.traverse((o) => {
+      o.renderOrder = 2;
+    });
+    shade.renderOrder = this.outline.renderOrder = 1;
   }
 
   private buildBlade(stats: DozerStats): void {
     for (const c of [...this.blade.children]) {
       (c as THREE.Mesh).geometry.dispose();
+      ((c as THREE.Mesh).material as THREE.Material).dispose();
       this.blade.remove(c);
     }
+    const made: THREE.Mesh[] = [];
     const tall = stats.height * GEM_RISE + 0.5;
     const parts = 8;
     const w = stats.width / parts;
@@ -83,11 +111,11 @@ export class DozerModel {
       const plate = box(w * 1.06, tall, 0.4, u, tall / 2 + 0.1, z, steel);
       const lip = box(w * 1.06, 0.4, 0.4, u, tall + 0.1, z + 0.22, paint);
       plate.rotation.y = lip.rotation.y = -slope;
-      this.blade.add(plate, lip);
+      made.push(plate, lip);
     }
     const long = wingReach(stats) - BLADE_REACH + 0.9;
     for (const side of [-1, 1]) {
-      this.blade.add(
+      made.push(
         box(
           WING_THICK * 0.45,
           tall * 0.92,
@@ -98,8 +126,20 @@ export class DozerModel {
           paint,
         ),
       );
-      this.blade.add(box(0.4, 0.45, 3.6, side * 2.6, 1.1, BLADE_REACH - 2.2, dark));
+      made.push(box(0.4, 0.45, 3.6, side * 2.6, 1.1, BLADE_REACH - 2.2, dark));
+      if (stats.magnet === 0) continue;
+      const end = side * (stats.width / 2 + 0.3);
+      made.push(
+        box(1, 1.5, 1.3, end, tall + 0.7, BLADE_REACH + 0.2, magnet),
+        box(1.04, 0.5, 1.34, end, tall + 1.6, BLADE_REACH + 0.2, steel),
+      );
     }
+    const mesh = merged(made);
+    mesh.renderOrder = 2;
+    this.blade.add(mesh);
+    this.outline.scale.set(stats.width, tall, 1);
+    this.outline.position.set(0, tall / 2, BLADE_REACH);
+    this.turbo.visible = stats.speed > 25;
     this.built = stats;
   }
 

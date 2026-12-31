@@ -21,7 +21,7 @@ import {
 } from './constants';
 import { Field } from './field';
 import { Rng } from './rng';
-import { bladeWidths, dozerRadius, groundHeights, solidCells } from './terrain';
+import { bladeWidths, dozerRadius, flood, groundHeights, solidCells } from './terrain';
 import { inRect, type DozerStats, type Input, type Level } from './types';
 
 export const SNAPSHOT_VERSION = 2;
@@ -57,6 +57,8 @@ export class Sim {
   /** The tick each pad was bought on, or 0. */
   readonly boughtAt: number[];
   readonly gateOpen: boolean[];
+  private reachKey = '-';
+  private reach: Uint8Array = new Uint8Array(0);
   stats: DozerStats;
   /** How many of each type the level began with. */
   readonly started: readonly number[];
@@ -120,6 +122,17 @@ export class Sim {
   /** True once the last thing on the list has been bought. Play can carry on. */
   get finished(): boolean {
     return this.level.pads.some((p, i) => p.buy.kind === 'finish' && this.owned[i]);
+  }
+
+  /** Whether every gate between the start and a place has been opened. For the display only. */
+  reachable(r: { readonly x: number; readonly z: number }): boolean {
+    const { w } = this.level;
+    if (this.reachKey !== this.gateOpen.join()) {
+      this.reachKey = this.gateOpen.join();
+      const free = this.field.solid.map((v) => 1 - v);
+      this.reach = flood(free, w, Math.floor(this.level.start.z) * w + Math.floor(this.level.start.x));
+    }
+    return this.reach[r.z * w + r.x] === 1;
   }
 
   private openPit(i: number): void {

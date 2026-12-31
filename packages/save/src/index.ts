@@ -7,10 +7,10 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export class SaveSlot {
   readonly key: string;
 
-  /** `oldKey` is where the game saved before it joined Sod This. */
+  /** `oldKey` is where the game saved before it joined Sod This, or null if it never did. */
   constructor(
     slug: string,
-    private readonly oldKey: string,
+    private readonly oldKey: string | null,
     private readonly store: () => Store,
   ) {
     this.key = `sodthis:${slug}:save`;
@@ -38,7 +38,7 @@ export class SaveSlot {
   private text(): string | null {
     const store = this.store();
     const saved = store.getItem(this.key);
-    if (saved !== null) return saved;
+    if (saved !== null || this.oldKey === null) return saved;
     const old = store.getItem(this.oldKey);
     if (old !== null) {
       try {

@@ -26,6 +26,14 @@ describe('SaveSlot', () => {
     expect(slot(store).read()).toEqual({ won: ['old'] });
   });
 
+  it('works for a game with no old save', () => {
+    const store = memory();
+    const fresh = new SaveSlot('game', null, () => store);
+    expect(fresh.read()).toEqual({});
+    fresh.write({ won: ['a'] });
+    expect(fresh.read()).toEqual({ won: ['a'] });
+  });
+
   it('never overwrites newer data with an old save', () => {
     const store = memory({ 'game-v1': '{"won":["old"]}', 'sodthis:game:save': '{"won":["new"]}' });
     expect(slot(store).read()).toEqual({ won: ['new'] });

@@ -1,36 +1,36 @@
 import './style.css';
-import { siteLinks } from '@sodthis/links';
+import { Sounds } from './audio/sounds';
+import { vibrate } from './audio/vibrate';
 import { LEVEL } from './content';
 import { Stick } from './input/stick';
+import { element, Panel } from './panel';
+import { Pointer } from './pointer';
 import { View } from './render/view';
-import { DT, Sim } from './sim';
+import { Saves } from './save';
+import { DT, MoveLog, Sim } from './sim';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('Missing #app');
 
 /** On a phone that cannot keep up, slow the game down rather than fall further behind. */
 const MAX_STEPS_PER_FRAME = 4;
-
-const element = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  name: string,
-  parent: HTMLElement,
-): HTMLElementTagNameMap[K] => {
-  const e = document.createElement(tag);
-  e.className = name;
-  parent.append(e);
-  return e;
-};
+const SAVE_EVERY_MS = 5000;
 
 function start(root: HTMLElement): void {
-  let sim = new Sim(LEVEL);
+  const saves = new Saves(LEVEL);
+  const loaded = saves.load();
+  let { sim, muted } = loaded;
+  let paused = true;
+  const sounds = new Sounds(muted);
   const view = new View(root, sim);
   const hud = element('div', 'hud', root);
   const money = element('div', 'money', hud);
-  const restart = element('button', 'restart', hud);
-  restart.textContent = 'Restart';
-  hud.append(siteLinks());
-  const hint = element('div', 'hint', hud);
+  const menu = element('button', 'menu', hud);
+  menu.setAttribute('aria-label', 'Pause');
+  const hint = element('div', 'hint off', hud);
+  hint.setAttribute('role', 'status');
+  const pitArrow = new Pointer(hud, 'pit', 'PIT');
+  const padArrow = new Pointer(hud, 'pad', 'BUY');
   const debug = new URLSearchParams(location.search).has('debug') ? element('div', 'debug', hud) : null;
   // For poking at the game from the console, with ?debug only.
   if (debug) Object.defineProperty(window, 'sim', { get: () => sim });
@@ -39,23 +39,130 @@ function start(root: HTMLElement): void {
 
   let owed = 0;
   let last = performance.now();
-  let hintUntil = Infinity;
+  let hintUntil = 0;
   const say = (text: string, seconds = Infinity): void => {
     hint.textContent = text;
     hint.classList.remove('off');
     hintUntil = performance.now() + seconds * 1000;
   };
-  const welcome = (): void => say('Drag anywhere to drive. Push gems into the striped pit.');
-  welcome();
+  /** First steps, shown until each has been done once. */
+  let lesson = loaded.sim.money > 0 || loaded.sim.owned.some(Boolean) ? 2 : 0;
 
-  restart.addEventListener('click', () => {
-    sim = new Sim(LEVEL);
-    view.load(sim);
+  let savedTick = -1;
+  let nextSave = 0;
+  const save = (): void => {
+    if (savedTick === sim.tick) return;
+    savedTick = sim.tick;
+    nextSave = performance.now() + SAVE_EVERY_MS;
+    saves.write(sim, muted);
+  };
+  const setPaused = (on: boolean): void => {
+    paused = on;
     owed = 0;
-    welcome();
+    stick.release();
+    menu.hidden = on;
+    if (on) {
+      sounds.drive(null);
+      save();
+    } else panel.close();
+  };
+  const toggleMute = (): boolean => {
+    muted = !muted;
+    sounds.setMuted(muted);
+    saves.write(sim, muted);
+    return muted;
+  };
+  const panel = new Panel(root, {
+    play: () => {
+      sounds.unlock();
+      setPaused(false);
+      if (lesson === 0) say('Push the gems into the striped pit.');
+    },
+    restart: () => {
+      sounds.unlock();
+      sim = new Sim(LEVEL);
+      view.load(sim);
+      savedTick = -1;
+      lesson = 0;
+      setPaused(false);
+      save();
+      say('Push the gems into the striped pit.');
+    },
+    mute: toggleMute,
+  });
+  panel.setMuted(muted);
+  menu.hidden = true;
+  panel.welcome(loaded.resumed, loaded.lost);
+
+  const pause = (): void => {
+    if (paused) return;
+    setPaused(true);
+    panel.pause(sim);
+  };
+  menu.addEventListener('click', pause);
+  window.addEventListener('pointerdown', () => sounds.unlock());
+  window.addEventListener('keydown', (e) => {
+    sounds.unlock();
+    if (e.repeat) return;
+    if (e.code === 'KeyM') panel.setMuted(toggleMute());
+    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    if (paused) setPaused(false);
+    else pause();
   });
   new ResizeObserver(() => view.resize()).observe(root);
-  document.addEventListener('visibilitychange', () => stick.release());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+  });
+  window.addEventListener('pagehide', save);
+
+  const bought = (pad: number): void => {
+    const { buy, label } = sim.level.pads[pad];
+    lesson = 2;
+    vibrate(buy.kind === 'dozer' ? 30 : [30, 40, 60]);
+    if (buy.kind === 'finish') {
+      sounds.finish();
+      setPaused(true);
+      panel.results(sim);
+      return;
+    }
+    if (buy.kind === 'gate') {
+      sounds.gate();
+      say(`${sim.level.gates[buy.gate].opens} is open!`, 4);
+    } else {
+      sounds.purchase();
+      say(buy.kind === 'pit' ? 'New pit open!' : `${label} fitted!`, 3);
+    }
+    save();
+  };
+
+  let rattle = 0;
+  /** What the last tick moved, for the sounds. */
+  const listen = (): void => {
+    const { log, pit } = sim.field;
+    let pushed = 0;
+    for (let i = 0; i < log.count; i++) {
+      const at = i * MoveLog.STRIDE;
+      if (pit[log.data[at + 1]]) sounds.coin(log.data[at + 2]);
+      else pushed++;
+    }
+    rattle += (Math.min(1, pushed / 60) - rattle) * 0.2;
+  };
+
+  /** Points at the nearest open pit when there is a load to sell, and the cheapest thing there is money for. */
+  const point = (): void => {
+    const { level, field } = sim;
+    const near = (r: { x: number; z: number; w: number; d: number }) =>
+      (r.x + r.w / 2 - sim.x) ** 2 + (r.z + r.d / 2 - sim.z) ** 2;
+    const pits = level.pits.filter((p) => field.pit[p.z * level.w + p.x] && sim.reachable(p));
+    const pit = sim.load > 40 ? pits.sort((a, b) => near(a) - near(b))[0] : undefined;
+    const pads = level.pads.filter((p, i) => !sim.owned[i] && p.price - sim.paid[i] <= sim.money && sim.reachable(p));
+    const pad = pads.sort((a, b) => near(a) - near(b))[0];
+    for (const [arrow, r] of [
+      [pitArrow, paused ? undefined : pit],
+      [padArrow, paused ? undefined : pad],
+    ] as const)
+      arrow.show(r ? view.locate(r.x + r.w / 2, r.z + r.d / 2) : null, root.clientWidth, root.clientHeight);
+  };
 
   let shown = -1;
   let frames = 0;
@@ -67,25 +174,34 @@ function start(root: HTMLElement): void {
     requestAnimationFrame(frame);
     const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
-    owed = Math.min(owed + elapsed, DT * MAX_STEPS_PER_FRAME);
+    if (!paused) owed = Math.min(owed + elapsed, DT * MAX_STEPS_PER_FRAME);
     const input = stick.read();
-    if (hintUntil === Infinity && sim.money > 0) say('Park on a painted pad to spend your money.', 6);
-    while (owed >= DT) {
+    while (!paused && owed >= DT) {
       owed -= DT;
       const t = performance.now();
       sim.step(input);
       simMs += performance.now() - t;
       steps++;
-      view.stepped();
-      for (const i of sim.bought) {
-        if (sim.level.pads[i].buy.kind === 'gate')
-          say('Gate open. That is all there is in this test build: keep pushing, or restart.', 9);
-        else say(`${sim.level.pads[i].label} fitted.`, 3);
+      view.stepped(still.matches);
+      listen();
+      for (const i of sim.bought) bought(i);
+    }
+    if (!paused) {
+      if (lesson === 0 && sim.money > 0) {
+        lesson = 1;
+        say('Stop on a painted pad to buy what it says.', 8);
       }
+      sounds.drive({
+        speed: Math.min(1, Math.abs(sim.speed) / 36),
+        strain: Math.min(1, sim.load / sim.stats.power),
+        rattle,
+      });
+      if (now > nextSave) save();
     }
     if (now > hintUntil) hint.classList.add('off');
-    if (sim.money !== shown) money.textContent = String((shown = sim.money));
+    if (sim.money !== shown) money.textContent = (shown = sim.money).toLocaleString();
     view.draw(owed / DT, elapsed, still.matches);
+    point();
 
     frames++;
     if (debug && now - since > 500) {

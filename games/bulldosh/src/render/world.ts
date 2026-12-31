@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import type { Level, Pad, Sim } from '../sim';
+import { inRect, type Level, type Pad, type Sim } from '../sim';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundY } from './gems';
+import { merged } from './merge';
 
 const hash = (a: number, b: number): number => {
   let t = Math.imul(a + 811, 374761393) ^ Math.imul(b + 577, 668265263);
@@ -8,20 +10,53 @@ const hash = (a: number, b: number): number => {
   return ((t ^ (t >>> 16)) >>> 0) / 0x100000000;
 };
 
-const SAND = [0xc7a986, 0xbf9f7b, 0xcdb08e].map((c) => new THREE.Color(c));
-const BANK = new THREE.Color(0x8f7763);
+/** Shades of the ground, so that large floors are not flat. */
+const SHADES = [1, 0.95, 1.05];
+/** The scenery is drawn in square blocks this many cells across, so that those off screen cost nothing. */
+const BLOCK = 48;
+
+/** Colours of the ground and rock at any place. */
+class Palette {
+  private readonly areas: { rect: Level['areas'][number]; sand: THREE.Color; rock: THREE.Color }[];
+  constructor(level: Level) {
+    this.areas = level.areas.map((rect) => ({
+      rect,
+      sand: new THREE.Color(rect.sand),
+      rock: new THREE.Color(rect.rock),
+    }));
+  }
+  at(x: number, z: number): { sand: THREE.Color; rock: THREE.Color } {
+    return (
+      this.areas.find((a) => inRect(a.rect, x, z)) ?? {
+        sand: new THREE.Color(0xc7a986),
+        rock: new THREE.Color(0x4c6472),
+      }
+    );
+  }
+}
 
 /** Ground, rock columns, pits, gates and pads. */
 export class World {
   readonly group = new THREE.Group();
-  private ground: THREE.Mesh | null = null;
-  private readonly gates: { group: THREE.Group; down: number }[] = [];
+  private readonly ground = new THREE.Group();
+  private readonly floor = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly palette: Palette;
+  private readonly rocks: Rocks;
+  private readonly pits: { cover: THREE.Mesh; model: THREE.Mesh }[];
+  private readonly gates: { group: THREE.Mesh; down: number }[] = [];
   private readonly pads: PadView[];
 
   constructor(private readonly sim: Sim) {
+    this.palette = new Palette(sim.level);
+    this.rocks = new Rocks(sim.level, this.palette);
+    this.group.add(this.ground, this.rocks.group);
+    this.pits = sim.level.pits.map((p) => {
+      const model = pitModel(p);
+      const cover = coverModel(p);
+      this.group.add(model, cover);
+      return { model, cover };
+    });
     this.shapeGround();
-    this.group.add(columns(sim.level));
-    for (const p of sim.level.pits) this.group.add(pitModel(p));
     for (const g of sim.level.gates) {
       const group = gateModel(g);
       this.gates.push({ group, down: 0 });
@@ -43,13 +78,17 @@ export class World {
     });
   }
 
-  /** The banks round the edges follow the sim's ground, which changes when a gate opens. */
+  /** The banks round the edges follow the sim's ground, which changes when a gate or pit opens. */
   shapeGround(): void {
     const { level, field } = this.sim;
     const { w, h } = level;
     const at = new Float32Array((w + 1) * (h + 1) * 3);
     const colour = new Float32Array(at.length);
-    const index: number[] = [];
+    this.sim.level.pits.forEach((p, i) => {
+      const open = field.pit[p.z * w + p.x] === 1;
+      this.pits[i].model.visible = open;
+      this.pits[i].cover.visible = !open;
+    });
     const tint = new THREE.Color();
     for (let z = 0; z <= h; z++) {
       for (let x = 0; x <= w; x++) {
@@ -70,35 +109,48 @@ export class World {
         const i = (z * (w + 1) + x) * 3;
         const y = n ? sum / n : 0;
         at.set([x, y, z], i);
-        tint.copy(SAND[Math.floor(hash(x >> 2, z >> 2) * 3)]).lerp(BANK, Math.min(1, y * 0.6 + hash(x, z) * 0.12));
+        const { sand, rock } = this.palette.at(Math.min(x, w - 1), Math.min(z, h - 1));
+        tint
+          .copy(sand)
+          .multiplyScalar(SHADES[Math.floor(hash(x >> 2, z >> 2) * 3)])
+          .lerp(rock, Math.min(0.75, y * 0.45 + hash(x, z) * 0.1));
         colour.set([tint.r, tint.g, tint.b], i);
       }
     }
-    for (let z = 0; z < h; z++) {
-      for (let x = 0; x < w; x++) {
-        const c = z * w + x;
-        if (field.solid[c] || field.pit[c]) continue;
-        const a = z * (w + 1) + x;
-        index.push(a, a + w + 1, a + 1, a + 1, a + w + 1, a + w + 2);
+    for (const m of [...this.ground.children]) {
+      (m as THREE.Mesh).geometry.dispose();
+      this.ground.remove(m);
+    }
+    const position = new THREE.BufferAttribute(at, 3);
+    const colours = new THREE.BufferAttribute(colour, 3);
+    for (let bz = 0; bz < h; bz += BLOCK) {
+      for (let bx = 0; bx < w; bx += BLOCK) {
+        const index: number[] = [];
+        for (let z = bz; z < Math.min(h, bz + BLOCK); z++) {
+          for (let x = bx; x < Math.min(w, bx + BLOCK); x++) {
+            const c = z * w + x;
+            if (field.solid[c] || field.pit[c]) continue;
+            const a = z * (w + 1) + x;
+            index.push(a, a + w + 1, a + 1, a + 1, a + w + 1, a + w + 2);
+          }
+        }
+        if (index.length === 0) continue;
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', position);
+        geometry.setAttribute('color', colours);
+        geometry.setIndex(index);
+        const middle = new THREE.Vector3(bx + BLOCK / 2, 0, bz + BLOCK / 2);
+        geometry.boundingSphere = new THREE.Sphere(middle, BLOCK * 0.75);
+        const mesh = new THREE.Mesh(geometry, this.floor);
+        mesh.receiveShadow = true;
+        this.ground.add(mesh);
       }
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(at, 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-    geometry.setIndex(index);
-    geometry.computeVertexNormals();
-    if (this.ground) {
-      this.ground.geometry.dispose();
-      this.ground.geometry = geometry;
-      return;
-    }
-    this.ground = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-    this.ground.receiveShadow = true;
-    this.group.add(this.ground);
   }
 
-  update(dt: number): void {
+  update(dt: number, dozer: { x: number; z: number }): void {
     const { sim } = this;
+    this.rocks.update(dt, dozer);
     this.gates.forEach((g, i) => {
       if (!sim.gateOpen[i] || g.down >= 1) return;
       g.down = Math.min(1, g.down + dt * 1.4);
@@ -109,10 +161,19 @@ export class World {
   }
 }
 
-/** Six-sided rock columns wherever there is wall near open ground. */
-function columns(level: Level): THREE.InstancedMesh {
+interface Column {
+  readonly x: number;
+  readonly z: number;
+  readonly tall: number;
+  readonly mesh: THREE.InstancedMesh;
+  readonly index: number;
+  /** 1 at full height, less while ducking out of the way. */
+  size: number;
+}
+
+/** How far each cell is from open ground, with a margin of `pad` cells all round. */
+function distances(level: Level, pad: number): { away: Int16Array; W: number; H: number } {
   const { w, h, walls } = level;
-  const pad = 14;
   const W = w + pad * 2;
   const H = h + pad * 2;
   const away = new Int16Array(W * H).fill(-1);
@@ -136,42 +197,77 @@ function columns(level: Level): THREE.InstancedMesh {
     }
     edge = next;
   }
-  const spots: { x: number; z: number; tall: number; shade: number }[] = [];
-  const step = 2.5;
-  for (let row = 0; row * step * 0.87 < H; row++) {
-    for (let col = 0; col * step < W; col++) {
-      const x = col * step + (row & 1 ? step / 2 : 0);
-      const z = row * step * 0.87;
-      const cx = Math.floor(x);
-      const cz = Math.floor(z);
-      if (cx >= W || cz >= H) continue;
-      const d = away[cz * W + cx];
-      if (d < 1 || d > 13) continue;
-      const r = hash(row, col);
-      spots.push({
-        x: x - pad,
-        z: z - pad,
-        tall: 2.6 + Math.min(d, 8) * 0.42 + r * 1.9,
-        shade: 0.8 + hash(col, row) * 0.35,
+  return { away, W, H };
+}
+
+/** Six-sided rock columns wherever there is wall near open ground. Any that would hide the dozer sink. */
+class Rocks {
+  readonly group = new THREE.Group();
+  private readonly columns: Column[] = [];
+
+  constructor(level: Level, palette: Palette) {
+    const pad = 14;
+    const { away, W, H } = distances(level, pad);
+    const blocks = new Map<string, { x: number; z: number; tall: number; tint: THREE.Color }[]>();
+    const step = 2.5;
+    for (let row = 0; row * step * 0.87 < H; row++) {
+      for (let col = 0; col * step < W; col++) {
+        const px = col * step + (row & 1 ? step / 2 : 0);
+        const pz = row * step * 0.87;
+        if (Math.floor(px) >= W || Math.floor(pz) >= H) continue;
+        const d = away[Math.floor(pz) * W + Math.floor(px)];
+        if (d < 1 || d > 13) continue;
+        const x = px - pad;
+        const z = pz - pad;
+        const inside = (v: number, most: number) => Math.min(most - 1, Math.max(0, v));
+        const { rock } = palette.at(inside(x, level.w), inside(z, level.h));
+        const key = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
+        const list = blocks.get(key) ?? [];
+        blocks.set(key, list);
+        list.push({
+          x,
+          z,
+          tall: 2.6 + Math.min(d, 8) * 0.42 + hash(row, col) * 1.9,
+          tint: rock.clone().multiplyScalar(0.8 + hash(col, row) * 0.35),
+        });
+      }
+    }
+    const material = new THREE.MeshLambertMaterial({ flatShading: true });
+    for (const list of blocks.values()) {
+      const shape = new THREE.CylinderGeometry(1.36, 1.5, 1, 6, 1, true).translate(0, 0.5, 0);
+      const top = new THREE.CircleGeometry(1.36, 6)
+        .rotateX(-Math.PI / 2)
+        .rotateY(Math.PI / 2)
+        .translate(0, 1, 0);
+      const mesh = new THREE.InstancedMesh(mergeGeometries([shape, top]), material, list.length);
+      const m = new THREE.Matrix4();
+      list.forEach((s, index) => {
+        mesh.setMatrixAt(index, m.makeScale(1, s.tall, 1).setPosition(s.x, 0, s.z));
+        mesh.setColorAt(index, s.tint);
+        this.columns.push({ x: s.x, z: s.z, tall: s.tall, mesh, index, size: 1 });
       });
+      mesh.computeBoundingSphere();
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
     }
   }
-  const mesh = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(1.36, 1.5, 1, 6).translate(0, 0.5, 0),
-    new THREE.MeshLambertMaterial({ flatShading: true }),
-    spots.length,
-  );
-  const m = new THREE.Matrix4();
-  const c = new THREE.Color();
-  spots.forEach((s, i) => {
-    m.makeScale(1, s.tall, 1).setPosition(s.x, 0, s.z);
-    mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, c.set(0x4c6472).multiplyScalar(s.shade));
-  });
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  return mesh;
+
+  update(dt: number, dozer: { x: number; z: number }): void {
+    const m = new THREE.Matrix4();
+    const ease = 1 - Math.exp(-dt * 9);
+    for (const c of this.columns) {
+      // The camera looks from the bottom of the screen, so only columns below the dozer can hide it.
+      const dz = c.z - dozer.z;
+      const hides = dz > 0 && dz < 6 + c.tall * 0.7 && Math.abs(c.x - dozer.x) < 11;
+      const aim = hides ? Math.min(1, 1.1 / c.tall) : 1;
+      if (Math.abs(aim - c.size) < 0.004) continue;
+      c.size += (aim - c.size) * ease;
+      if (Math.abs(aim - c.size) < 0.01) c.size = aim;
+      c.mesh.setMatrixAt(c.index, m.makeScale(1, c.tall * c.size, 1).setPosition(c.x, 0, c.z));
+      c.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
 }
 
 interface Area {
@@ -187,24 +283,23 @@ function block(w: number, h: number, d: number, x: number, y: number, z: number,
   return mesh;
 }
 
-function pitModel(p: Area): THREE.Group {
-  const g = new THREE.Group();
-  g.position.set(p.x + p.w / 2, 0, p.z + p.d / 2);
+function pitModel(p: Area): THREE.Mesh {
+  const parts: THREE.Mesh[] = [];
   const deep = 4;
   const inside = 0x1c2229;
-  g.add(
+  parts.push(
     block(p.w, 0.2, p.d, 0, -deep, 0, 0x11161b),
     block(0.2, deep, p.d, -p.w / 2, -deep / 2 - 0.02, 0, inside),
     block(0.2, deep, p.d, p.w / 2, -deep / 2 - 0.02, 0, inside),
     block(p.w, deep, 0.2, 0, -deep / 2 - 0.02, -p.d / 2, 0x2a333c),
   );
-  for (let x = -p.w / 2 + 1.5; x < p.w / 2 - 0.5; x += 1.5) g.add(block(0.22, 0.2, p.d, x, -0.12, 0, 0x7d8a93));
+  for (let x = -p.w / 2 + 1.5; x < p.w / 2 - 0.5; x += 1.5) parts.push(block(0.22, 0.2, p.d, x, -0.12, 0, 0x7d8a93));
   // Hazard blocks round the rim, low enough to drive over.
   const rim = (along: number, x: number, z: number, side: boolean): void => {
     const n = Math.round(along);
     for (let i = 0; i < n; i++) {
       const at = -along / 2 + ((i + 0.5) * along) / n;
-      g.add(
+      parts.push(
         block(
           side ? 0.5 : along / n,
           0.12,
@@ -221,24 +316,46 @@ function pitModel(p: Area): THREE.Group {
   rim(p.w, 0, p.d / 2, false);
   rim(p.d, -p.w / 2, 0, true);
   rim(p.d, p.w / 2, 0, true);
-  return g;
+  return placed(parts, p, false);
 }
 
-function gateModel(gate: Area): THREE.Group {
-  const g = new THREE.Group();
-  g.position.set(gate.x + gate.w / 2, 0, gate.z + gate.d / 2);
-  for (let i = 0; i < 5; i++) {
-    const slat = block(gate.w, 0.62, 0.7, 0, 0.5 + i * 0.85, 0, i & 1 ? 0xe9e2d2 : 0xd4574a);
-    slat.castShadow = true;
-    g.add(slat);
-  }
-  for (let x = -gate.w / 2 + 1; x <= gate.w / 2 - 1; x += (gate.w - 2) / 4) {
-    const post = block(1, 5.2, 1.3, x, 2.6, 0, 0x39434d);
-    post.castShadow = true;
-    g.add(post);
-  }
-  return g;
+/** Planks over a pit that is still for sale. */
+function coverModel(p: Area): THREE.Mesh {
+  const parts: THREE.Mesh[] = [];
+  const n = Math.round(p.w / 1.5);
+  for (let i = 0; i < n; i++)
+    parts.push(
+      block(p.w / n - 0.12, 0.12, p.d, -p.w / 2 + ((i + 0.5) * p.w) / n, 0.04, 0, i & 1 ? 0x8a6a48 : 0x7b5c3d),
+    );
+  parts.push(block(p.w, 0.12, 0.5, 0, 0.1, -p.d / 4, 0x5d452e), block(p.w, 0.12, 0.5, 0, 0.1, p.d / 4, 0x5d452e));
+  return placed(parts, p, false);
 }
+
+function placed(parts: THREE.Mesh[], at: Area, shadows: boolean): THREE.Mesh {
+  const mesh = merged(parts, shadows);
+  mesh.receiveShadow = true;
+  mesh.position.set(at.x + at.w / 2, 0, at.z + at.d / 2);
+  return mesh;
+}
+
+function gateModel(gate: Area): THREE.Mesh {
+  const parts: THREE.Mesh[] = [];
+  const long = Math.max(gate.w, gate.d);
+  for (let i = 0; i < 5; i++) {
+    const slat = block(long, 0.62, 0.7, 0, 0.5 + i * 0.85, 0, i & 1 ? 0xe9e2d2 : 0xd4574a);
+    parts.push(slat);
+  }
+  for (let x = -long / 2 + 1; x <= long / 2 - 1; x += (long - 2) / 4) {
+    const post = block(1, 5.2, 1.3, x, 2.6, 0, 0x39434d);
+    parts.push(post);
+  }
+  const mesh = placed(parts, gate, true);
+  if (gate.d > gate.w) mesh.rotation.y = Math.PI / 2;
+  return mesh;
+}
+
+const PAINT = { dozer: '#e08a2e', gate: '#c9503f', pit: '#3a83b8', finish: '#c79a1e' } as const;
+const short = (n: number): string => (n >= 10000 ? `${Math.ceil(n / 100) / 10}k` : String(n));
 
 /** A painted rectangle that fills up as it is paid for. */
 class PadView {
@@ -287,7 +404,7 @@ class PadView {
     ctx.fill();
     ctx.save();
     ctx.clip();
-    ctx.fillStyle = '#e08a2e';
+    ctx.fillStyle = PAINT[pad.buy.kind];
     ctx.fillRect(0, h * (1 - paid / pad.price), w, h);
     ctx.restore();
     ctx.lineWidth = 9;
@@ -301,7 +418,7 @@ class PadView {
     ctx.font = font(40);
     ctx.fillText(pad.label, w / 2, h * 0.3, w - 40);
     ctx.font = font(84);
-    ctx.fillText(owned ? 'DONE' : String(pad.price - paid), w / 2, h * 0.66, w - 40);
+    ctx.fillText(owned ? 'DONE' : short(pad.price - paid), w / 2, h * 0.66, w - 40);
     this.texture.needsUpdate = true;
   }
 }
