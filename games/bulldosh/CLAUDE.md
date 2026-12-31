@@ -4,7 +4,7 @@ Mobile-first browser game: drive a bulldozer, push gems into a pit, buy upgrades
 
 ## Status
 
-One playable area exists. The owner is judging how pushing feels on a phone. **Do not start the bots, the other four areas, sound, saving to storage or the README until they approve it.**
+One playable area exists, and the owner has approved how pushing feels. Next is stage 4: bots, five areas and polish. NEXT.md has the handover note and what is left of the brief.
 
 ## Commands
 
