@@ -213,9 +213,4 @@ function start(root: HTMLElement): void {
   requestAnimationFrame(frame);
 }
 
-try {
-  start(app);
-} catch (e) {
-  element('div', 'fatal', app).textContent = `Bulldosh could not start: ${e instanceof Error ? e.message : String(e)}`;
-  throw e;
-}
+start(app);

@@ -6,9 +6,74 @@
     <meta name="theme-color" content="#26343f" />
     <link rel="icon" href="data:," />
     <title>Bulldosh | Sod This</title>
+    <!-- Inline, so that it shows before anything else has downloaded. -->
+    <style>
+      html {
+        background: #26343f;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        padding: 30px;
+        background: #26343f;
+        color: #fff6e6;
+        font: 700 16px / 1.3 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+        text-align: center;
+      }
+      #loading b {
+        font-size: 40px;
+      }
+      #loading i {
+        width: 180px;
+        height: 14px;
+        border-radius: 7px;
+        overflow: hidden;
+        background: #1b262f;
+      }
+      /* Moves by transform alone, so that it keeps going while the quarry is being built. */
+      #loading i::before {
+        content: "";
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 7px;
+        background: #ffc94d;
+        animation: push 1.1s ease-in-out infinite alternate;
+      }
+      #loading.failed i {
+        display: none;
+      }
+      @keyframes push {
+        to {
+          transform: translateX(150%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loading i::before {
+          width: 100%;
+          animation: fade 1.4s ease-in-out infinite alternate;
+        }
+      }
+      @keyframes fade {
+        to {
+          opacity: 0.4;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="loading" role="status">
+      <b>Bulldosh</b>
+      <i></i>
+      <span>Filling the quarry…</span>
+      <noscript>This game needs JavaScript.</noscript>
+    </div>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>
