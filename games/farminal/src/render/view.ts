@@ -1,6 +1,6 @@
 import { CROPS, type Farm, T, type Weather, WIDE } from '../sim';
 import { type Area, dice, farmGround, MARGIN, stageOf, wild } from './ground';
-import { BOX, type Sprite, Sprites, SWAYS } from './sprites';
+import { BOX, boxOf, type Sprite, Sprites, SWAYS } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -58,6 +58,10 @@ export class View {
   ghost: Ghost | null = null;
   /** Shade everywhere too far from a road. */
   showReach = false;
+  /** Tint everything that wells and pipes water. */
+  showWater = false;
+  /** Tint everything a hedge shelters. */
+  showShelter = false;
   selected: number | null = null;
   still = false;
   /** 0 at dawn, 1 at dusk. */
@@ -287,6 +291,16 @@ export class View {
         }
       }
     }
+    for (const [on, map, colour] of [
+      [this.showWater, () => farm.piped(), '#3fb8e85c'],
+      [this.showShelter, () => farm.sheltered(), '#fff6e64d'],
+    ] as const) {
+      if (!on) continue;
+      const near = map();
+      c.fillStyle = colour;
+      for (let i = 0; i < farm.size; i++)
+        if (near[i]) c.fillRect((i % WIDE) + 0.04, Math.floor(i / WIDE) + 0.04, 0.92, 0.92);
+    }
     if (this.selected !== null) {
       const x = this.selected % WIDE;
       const y = Math.floor(this.selected / WIDE);
@@ -302,7 +316,8 @@ export class View {
   private put(name: Sprite, x: number, y: number, frame = 0): void {
     const want = this.zoom * this.dpr;
     const size = SIZES.find((s) => s >= want * 0.95) ?? SIZES[SIZES.length - 1];
-    this.c.drawImage(this.sprites.get(name, frame, size), x - BOX.left, y - BOX.top, BOX.width, BOX.height);
+    const b = boxOf(name);
+    this.c.drawImage(this.sprites.get(name, frame, size), x - b.left, y - b.top, b.width, b.height);
   }
 
   private drawStanding(): void {
@@ -323,6 +338,8 @@ export class View {
           this.put(`${CROPS[farm.crop[at]]}${stageOf(farm, at)}`, x, y, ((sway % SWAYS) + SWAYS) % SWAYS);
         } else if (t === T.well) this.put('well', x, y);
         else if (t === T.silo) this.put(farm.byRoad(at) ? 'silo' : 'silo-off', x, y);
+        else if (t === T.hedge) this.put('hedge', x, y);
+        else if (at === farm.houseAt + WIDE) this.put(`house${farm.house}`, x, y - 1);
       }
       for (const w of this.walkers)
         if (Math.floor(w.y + 0.5) === y) this.put('hand', w.x, w.y, Math.floor(w.gait) % SWAYS);
@@ -352,7 +369,7 @@ export class View {
   private drawGhost(): void {
     const { c, ghost } = this;
     if (!ghost) return;
-    c.fillStyle = ghost.sprite === 'road' || ghost.sprite === 'silo' ? '#fff6e659' : '#5fd0e880';
+    c.fillStyle = ghost.sprite !== 'well' && ghost.sprite !== 'pipe' ? '#fff6e659' : '#5fd0e880';
     for (const at of ghost.gain) c.fillRect((at % WIDE) + 0.08, Math.floor(at / WIDE) + 0.08, 0.84, 0.84);
     for (const at of ghost.cells) {
       const x = at % WIDE;
@@ -504,7 +521,9 @@ export class View {
             ? 'well'
             : t === T.silo
               ? 'silo'
-              : null;
+              : t === T.hedge
+                ? 'hedge'
+                : null;
       if (name)
         c.drawImage(
           this.sprites.get(name, 0, size),
@@ -514,6 +533,15 @@ export class View {
           BOX.height,
         );
     }
+    const h = this.farm.houseAt;
+    const b = boxOf('house0');
+    c.drawImage(
+      this.sprites.get(`house${this.farm.house}`, 0, size),
+      (h % WIDE) - b.left,
+      Math.floor(h / WIDE) - b.top,
+      b.width,
+      b.height,
+    );
     // Browsers put off the real work until a picture is first used, which would make the journey stutter.
     for (const ready of [world.canvas, near.canvas, canvas]) {
       this.c.drawImage(ready, 0, 0, 64, 64);

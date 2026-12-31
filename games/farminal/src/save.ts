@@ -1,8 +1,8 @@
 import { SaveSlot, type Store } from '@sodthis/save';
-import { Farm } from './sim';
+import { Farm, LESSONS, type Snapshot, START_TALL, T, WIDE } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 1;
+const VERSION = 2;
 
 export interface Settings {
   muted: boolean;
@@ -28,6 +28,7 @@ export class Saves {
     if (typeof s.still === 'boolean') this.settings.still = s.still;
     if (Array.isArray(s.told)) this.settings.told = s.told.filter((v): v is string => typeof v === 'string');
     if (r.version === VERSION) this.farm = r.farm;
+    else if (r.version === 1) this.farm = fromFirst(r.farm);
     else if (r.farm) this.lost = true;
   }
 
@@ -48,5 +49,36 @@ export class Saves {
   /** Settings only. */
   flush(): void {
     this.slot.write({ version: VERSION, settings: this.settings, farm: this.farm });
+  }
+}
+
+/** Version 1 had no farmhouse. Finds somewhere to put one, and gives back what the changed upgrades cost. */
+function fromFirst(old: unknown): unknown {
+  try {
+    const s = structuredClone(old) as Omit<Snapshot, 'house'> & { house?: number };
+    const clear = (at: number): boolean => [T.grass, T.soil, T.crop].some((t) => t === s.tile[at]);
+    const square = (at: number): number[] => [at, at + 1, at + WIDE, at + WIDE + 1];
+    const mid = (START_TALL >> 1) * WIDE + (WIDE >> 1);
+    const far = (at: number): number =>
+      Math.abs((at % WIDE) - (mid % WIDE)) + Math.abs(Math.floor(at / WIDE) - Math.floor(mid / WIDE));
+    const spots = s.tile
+      .map((_, at) => at)
+      .filter((at) => at % WIDE < WIDE - 1 && at < WIDE * (s.tall - 1))
+      .sort((a, b) => far(a) - far(b));
+    s.houseAt = spots.find((at) => square(at).every(clear)) ?? 0;
+    for (const at of square(s.houseAt)) {
+      s.tile[at] = T.house;
+      s.crop[at] = s.age[at] = s.dry[at] = s.can[at] = s.memory[at] = 0;
+    }
+    s.house = 0;
+    const [early] = s.level.splice(6, 1);
+    s.ideas += [0, 45, 155, 385][early] + (s.phase > 1 ? 1500 : 0);
+    s.phase = 1;
+    s.jobs = Math.min(s.jobs, 48);
+    s.lesson = LESSONS.findIndex((l) => 'have' in l.count && l.count.have === 'house');
+    s.lessonDone = 0;
+    return s;
+  } catch {
+    return { broken: true };
   }
 }

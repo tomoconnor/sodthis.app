@@ -1,4 +1,4 @@
-import { CROP, CROPS, type Command, type Crop, Farm, T, type Upgrade, WIDE } from '../src/sim';
+import { type Build, CROP, CROPS, type Command, type Crop, Farm, HOUSES, T, type Upgrade, WIDE } from '../src/sim';
 
 /** Seconds a person is assumed to need. Guesses: these are not playtests. */
 export const PACE = { job: 0.4, tool: 1.5, build: 4, menu: 6, day: 3 };
@@ -11,32 +11,22 @@ export interface Style {
   readonly wasteful?: boolean;
   /** Builds a well once it has this much. Infinity never does. */
   readonly well: number;
+  /** Plants a few hedges. */
+  readonly hedges?: boolean;
 }
 export const STYLES: readonly Style[] = [
   {
     name: 'cautious',
-    wants: [
-      'corn',
-      'early',
-      'berries',
-      'hand',
-      'silos',
-      'boots',
-      'hand',
-      'apples',
-      'early',
-      'compost',
-      'silos',
-      'hand',
-    ],
+    wants: ['corn', 'berries', 'hand', 'silos', 'boots', 'hand', 'apples', 'compost', 'silos', 'hand'],
     well: 400,
+    hedges: true,
   },
   {
     name: 'automation',
     wants: ['corn', 'hand', 'hand', 'berries', 'silos', 'boots', 'hand', 'silos', 'hand', 'compost', 'boots'],
     well: 600,
   },
-  { name: 'wheat only', wants: ['early', 'silos', 'hand', 'early', 'silos', 'boots', 'hand', 'boots'], well: 300 },
+  { name: 'wheat only', wants: ['silos', 'hand', 'silos', 'boots', 'hand', 'boots'], well: 300 },
   {
     name: 'wasteful',
     wants: ['almanac', 'corn', 'almanac', 'boots', 'almanac', 'boots', 'boots', 'berries', 'hand', 'silos'],
@@ -66,12 +56,21 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Da
   while (farm.phase === 1 && farm.day < limit) {
     let seconds = PACE.day;
     const bought: string[] = [];
-    if (run({ do: 'step' })) break;
+    // Keep a little back for seeds.
+    const next = HOUSES[farm.house + 1];
+    if (next && farm.money >= next.price + 80 && run({ do: 'house' })) {
+      bought.push(next.name);
+      seconds += PACE.menu;
+      if (farm.phase > 1) {
+        days.push({ day: farm.day, seconds, money: farm.money, ideas: farm.ideas, jobs: 0, bought });
+        break;
+      }
+    }
     while (wants.length > 0 && run({ do: 'learn', what: wants[0] })) {
       bought.push(wants.shift()!);
       seconds += PACE.menu;
     }
-    const build = (kind: 'road' | 'silo' | 'well' | 'pipe', at: number[]): boolean => {
+    const build = (kind: Build, at: number[]): boolean => {
       if (!run({ do: 'build', build: kind, at })) return false;
       bought.push(kind);
       seconds += PACE.build;
@@ -116,6 +115,11 @@ export function play(farm: Farm, style: Style, limit = 400, log?: Command[]): Da
       const y = (farm.tall >> 1) + 3;
       if (build('well', [farm.cell(WIDE >> 1, y)]))
         build('pipe', [1, 2, 3, 4, 5, 6].map((d) => farm.cell((WIDE >> 1) + d, y)).filter(free));
+    }
+    if (style.hedges && farm.day >= 8 && farm.money > 300) {
+      const lee = farm.sheltered();
+      const spot = near.find((i) => farm.tile[i] !== T.grass && free(i) && !lee[i]);
+      if (spot !== undefined) build('hedge', [spot]);
     }
     if (style.wasteful && farm.money > 60) {
       const spot = near.find(free);

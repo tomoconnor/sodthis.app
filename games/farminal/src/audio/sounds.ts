@@ -150,6 +150,9 @@ export class Sounds {
       case 'gran':
         [440, 554, 659, 554].forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.18, i * 0.14));
         break;
+      case 'lesson':
+        [659, 880].forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.2, 0.1 + i * 0.1));
+        break;
       case 'moved':
         [392, 523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.5, 0.22, i * 0.12));
         break;

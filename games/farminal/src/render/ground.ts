@@ -136,7 +136,7 @@ export function farmGround(c: Ctx, farm: Farm, a: Area): void {
     for (let x = x0; x < x1; x++) {
       const i = y * WIDE + x;
       const t = farm.tile[i];
-      if (t === T.grass || t === T.silo || t === T.well) {
+      if (t === T.grass || t === T.silo || t === T.well || t === T.hedge || t === T.house) {
         const k = dice(x, y, 20);
         if (t === T.grass && k < 0.05) flower(c, x + 0.3, y + 0.3, dice(x, y, 21));
         if (k > 0.72) {

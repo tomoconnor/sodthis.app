@@ -3,10 +3,14 @@ import type { Crop } from '../sim';
 type Ctx = CanvasRenderingContext2D;
 
 /** Things that stand up from the ground. Drawn in tile units, with 0,0 at the top left of the tile. */
-export type Sprite = `${Crop}${0 | 1 | 2 | 3}` | 'well' | 'silo' | 'silo-off' | 'hand' | 'cloud';
+export type Sprite =
+  `${Crop}${0 | 1 | 2 | 3}` | `house${number}` | 'hedge' | 'well' | 'silo' | 'silo-off' | 'hand' | 'cloud';
 
 /** Room round the tile, so that tall things and swaying are not cut off. */
 export const BOX = { left: 0.5, top: 1.5, width: 2, height: 2.6 } as const;
+/** The same for things that cover more than one tile. */
+export const BIG = { left: 0.5, top: 2.2, width: 4, height: 5 } as const;
+export const boxOf = (name: Sprite): typeof BOX | typeof BIG => (name.startsWith('house') ? BIG : BOX);
 export const SWAYS = 6;
 
 const SHADOW = '#2434203d';
@@ -213,6 +217,98 @@ function hand(c: Ctx, step: number): void {
   box(c, 0.32, 0 + y, 0.36, 0.05, 0.02, '#c9452f');
 }
 
+function hedge(c: Ctx): void {
+  disc(c, 0.58, 0.84, 0.52, SHADOW, 0.17);
+  box(c, 0.02, 0.02, 0.96, 0.86, 0.26, '#2c5f3a');
+  box(c, 0.02, -0.08, 0.96, 0.74, 0.26, '#3f7f48');
+  for (const [x, y, r] of [
+    [0.24, 0.1, 0.17],
+    [0.6, 0.04, 0.2],
+    [0.82, 0.24, 0.14],
+    [0.36, 0.36, 0.15],
+  ])
+    disc(c, x, y, r, '#58a052', r * 0.8);
+}
+
+/** A gable end: a wall, its shaded side, and a pitched roof. */
+function gable(c: Ctx, x: number, y: number, w: number, h: number, wall: string, side: string, roof = '#f2643d'): void {
+  const dark = roof === '#f2643d' ? '#c9452f' : '#5f6b72';
+  box(c, x, y - h, w, h, 0.05, side);
+  box(c, x, y - h, w * 0.76, h, 0.05, wall);
+  const top = y - h;
+  const rise = w * 0.34;
+  c.fillStyle = dark;
+  c.beginPath();
+  c.moveTo(x - 0.14, top + 0.12);
+  c.lineTo(x + w / 2, top - rise);
+  c.lineTo(x + w + 0.14, top + 0.12);
+  c.closePath();
+  c.fill();
+  c.fillStyle = roof;
+  c.beginPath();
+  c.moveTo(x - 0.14, top + 0.04);
+  c.lineTo(x + w / 2, top - rise - 0.06);
+  c.lineTo(x + w * 0.68, top + 0.04);
+  c.closePath();
+  c.fill();
+}
+function pane(c: Ctx, x: number, y: number, s = 0.3): void {
+  box(c, x - 0.04, y - 0.04, s + 0.08, s + 0.08, 0.05, '#ffffff');
+  box(c, x, y, s, s, 0.03, '#4d7f9c');
+  box(c, x, y, s, s * 0.45, 0.03, '#8fd0e8');
+}
+/** Two tiles by two, with 0,0 at the top left. Each is plainly bigger than the last. */
+function house(c: Ctx, level: number): void {
+  disc(c, 1.15, 1.8, 1.05, SHADOW, 0.26);
+  if (level === 0) {
+    // A shack that has seen better days.
+    box(c, 0.45, 0.72, 1.15, 1.06, 0.03, '#8a6140');
+    box(c, 0.45, 0.72, 0.85, 1.06, 0.03, '#b58a5e');
+    for (const x of [0.66, 0.88, 1.1]) box(c, x, 0.76, 0.035, 1, 0.01, '#8a6140');
+    c.save();
+    c.translate(1, 0.68);
+    c.rotate(-0.07);
+    box(c, -0.72, -0.16, 1.46, 0.28, 0.06, '#6f7d84');
+    box(c, -0.72, -0.2, 1.46, 0.2, 0.06, '#9fb0b8');
+    c.restore();
+    box(c, 0.98, 1.16, 0.3, 0.62, 0.03, '#5f4028');
+    box(c, 0.58, 1.05, 0.26, 0.24, 0.02, '#4d7f9c');
+    rod(c, 0.56, 1.02, 0.86, 1.3, 0.05, '#d9b983');
+    return;
+  }
+  const chimney = (x: number, y: number): void => {
+    box(c, x, y, 0.22, 0.6, 0.03, '#a93622');
+    box(c, x - 0.03, y - 0.05, 0.28, 0.11, 0.03, '#7d2a1b');
+  };
+  if (level === 1) {
+    chimney(1.3, 0.05);
+    gable(c, 0.28, 1.8, 1.44, 0.98, '#fff0d8', '#dcbf98');
+    box(c, 0.84, 1.2, 0.34, 0.6, 0.04, '#7b5233');
+    pane(c, 0.42, 1.12, 0.26);
+    return;
+  }
+  if (level === 2) {
+    chimney(1.5, -0.35);
+    gable(c, 0.12, 1.8, 1.76, 1.35, '#fff0d8', '#dcbf98');
+    box(c, 0.84, 1.18, 0.36, 0.62, 0.04, '#7b5233');
+    pane(c, 0.3, 1.2);
+    for (const x of [0.4, 0.98]) pane(c, x, 0.6, 0.26);
+    return;
+  }
+  const wide = level >= 4 ? 1.36 : 1.2;
+  chimney(0.25, -0.5);
+  if (level >= 4) chimney(1.62, -0.7);
+  gable(c, 0.02, 1.8, 1.96, 1.5, '#fff0d8', '#dcbf98');
+  gable(c, 1.98 - wide, 1.86, wide, level >= 4 ? 1.9 : 1.2, '#fffaf0', '#e4cda8');
+  box(c, 1.2, 1.26, 0.36, 0.6, 0.04, '#2f6f8f');
+  disc(c, 1.48, 1.58, 0.03, '#ffcf4a');
+  pane(c, 0.18, 1.2);
+  pane(c, 0.18, 0.62, 0.26);
+  pane(c, 1.02, 0.8, 0.24);
+  pane(c, 1.42, 0.8, 0.24);
+  if (level >= 4) pane(c, 1.2, 0.3, 0.26);
+}
+
 function cloud(c: Ctx): void {
   for (const [fill, dy] of [
     ['#c4d8e2', 0.05],
@@ -233,6 +329,8 @@ function paint(c: Ctx, name: Sprite, frame: number): void {
   else if (name === 'silo-off') silo(c, true);
   else if (name === 'hand') hand(c, frame / SWAYS);
   else if (name === 'cloud') cloud(c);
+  else if (name === 'hedge') hedge(c);
+  else if (name.startsWith('house')) house(c, Number(name.slice(5)));
   else CROPS[name.slice(0, -1) as Crop](c, Number(name.slice(-1)), Math.sin((frame / SWAYS) * Math.PI * 2) * 0.1);
 }
 
@@ -246,11 +344,12 @@ export class Sprites {
     let canvas = this.made.get(key);
     if (!canvas) {
       canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(BOX.width * size);
-      canvas.height = Math.ceil(BOX.height * size);
+      const room = boxOf(name);
+      canvas.width = Math.ceil(room.width * size);
+      canvas.height = Math.ceil(room.height * size);
       const c = canvas.getContext('2d')!;
       c.scale(size, size);
-      c.translate(BOX.left, BOX.top);
+      c.translate(room.left, room.top);
       paint(c, name, frame);
       this.made.set(key, canvas);
     }
@@ -318,5 +417,11 @@ function draw(scale: number, x: number, y: number, how: (c: Ctx) => void): strin
 }
 /** Pictures for buttons. */
 export const cropPicture = (crop: Crop): string => draw(96, 0, 0, PRODUCE[crop]);
-export const picture = (name: 'well' | 'silo' | 'hand'): string =>
-  name === 'hand' ? draw(84, 0.07, 0.17, (c) => hand(c, 0)) : draw(56, 0.36, 0.78, (c) => paint(c, name, 0));
+export const picture = (name: 'well' | 'silo' | 'hand' | 'hedge' | `house${number}`): string =>
+  name.startsWith('house')
+    ? draw(36, 0.3, 0.7, (c) => paint(c, name, 0))
+    : name === 'hedge'
+      ? draw(76, 0.13, 0.25, hedge)
+      : name === 'hand'
+        ? draw(84, 0.07, 0.17, (c) => hand(c, 0))
+        : draw(56, 0.36, 0.78, (c) => paint(c, name, 0));

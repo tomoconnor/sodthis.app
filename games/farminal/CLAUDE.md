@@ -4,7 +4,7 @@ A farming game, drawn on a 2D canvas. **Spoilers: this file and PLAN.md describe
 
 ## Status
 
-Phase 1 (farming) is playable, with a rough version of the phase 4 zoom out. Waiting for the owner's feedback before phase 2.
+Phase 1 (farming) is playable, with a rough version of the phase 4 zoom out. The owner found it too easy and wanted a farmhouse to upgrade and a more guided start; both are in. Phase 2 is next.
 
 ## Commands
 
@@ -31,4 +31,5 @@ npm run pace       # bots play phase 1 at a guessed human speed; not a playtest,
 - With a tool held, one finger works and two move the farm. With none, one finger moves it. A second finger must never do work.
 - The zoom out must start from the player's real farm, with no cut. `View.prepare` draws its pictures a slice at a time and makes the browser finish them first; without that it stutters.
 - `View` draws at about 30 frames a second when nothing is happening, to keep phones cool.
-- Hints are one short line, shown once, when they first matter.
+- `src/sim/lessons.ts` is the guided start: one small job at a time, with the button to press pulsing. New systems need a lesson. Other hints are one short line, shown once.
+- The farmhouse (`HOUSES`) is the way through the game. Money buys it; ideas buy upgrades. Birdsong was tried and annoyed the owner.

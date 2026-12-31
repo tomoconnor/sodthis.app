@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Saves } from '../src/save';
-import { type Command, Farm } from '../src/sim';
+import { type Command, Farm, T } from '../src/sim';
 import { fresh, play, STYLES } from '../tools/bot';
 
 const memory = (start: Record<string, string> = {}) => {
@@ -42,8 +42,8 @@ describe('the same seed and commands', () => {
   it('give a farm that is known. If this changes, old saves play differently: do it on purpose', () => {
     expect([log.length, first.hash()]).toMatchInlineSnapshot(`
       [
-        1384,
-        "1f04ac41",
+        1406,
+        "907fb508",
       ]
     `);
   });
@@ -64,7 +64,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 1, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 2, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),
@@ -85,6 +85,23 @@ describe('saving', () => {
     }
     for (const text of ['{', 'null', '7', '[]', '{"settings":3}'])
       expect(new Saves(() => memory({ [KEY]: text })).load()).toBe(null);
+  });
+
+  it('brings a farm from before the farmhouse along', () => {
+    const now = fresh(3);
+    play(now, STYLES[0], 12);
+    const { house, houseAt, lesson, lessonDone, ...old } = now.snapshot();
+    for (const at of now.homeTiles) old.tile[at] = 0;
+    // Early start was the seventh upgrade.
+    old.level.splice(6, 0, 2);
+    old.phase = 2;
+    const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 1, settings: {}, farm: old }) }));
+    const farm = saves.load();
+    expect(saves.lost).toBe(false);
+    expect([farm?.phase, farm?.house, farm?.ideas]).toEqual([1, 0, old.ideas + 155 + 1500]);
+    expect([farm?.day, farm?.money, farm?.stock]).toEqual([old.day, old.money, old.stock]);
+    expect(farm?.hands.length).toBe(now.hands.length);
+    expect(farm?.tile.filter((t) => t === T.road).length).toBe(now.tile.filter((t) => t === T.road).length);
   });
 
   it('carries on without storage', () => {

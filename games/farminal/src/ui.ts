@@ -8,7 +8,7 @@ import {
   CROPS,
   type Crop,
   type Farm,
-  NEXT_STEP,
+  HOUSES,
   UPGRADE,
   UPGRADES,
   type Upgrade,
@@ -64,6 +64,9 @@ export const ICON = {
   idea: svg(
     `<path fill="#ffc94d" d="M12 2a7 7 0 0 0-4 12.700V17h8v-2.300A7 7 0 0 0 12 2z"/><path fill="#fff6e6" d="M8.500 18.200h7v1.600h-7zM10 21h4v1.400h-4z"/>`,
   ),
+  centre: svg(
+    `<circle cx="12" cy="12" r="6.5" ${line} stroke="#fff6e6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" fill="#fff6e6"/><path ${line} stroke="#fff6e6" stroke-width="2.2" d="M12 2.5v3M12 18.500v3M2.500 12h3M18.500 12h3"/>`,
+  ),
   house: svg(
     `<path fill="#f2643d" d="M12 3 2.500 11.500h19z"/><path fill="#fff0d8" d="M5 11h14v9.500H5z"/><path fill="#7b5233" d="M10 14.500h4v6h-4z"/>`,
   ),
@@ -98,6 +101,9 @@ const cash = (n: number): string => `$${n.toLocaleString('en-GB')}`;
 /** Short enough for the top bar. */
 const brief = (n: number): string => (n < 100_000 ? cash(n) : `$${Math.floor(n / 1000).toLocaleString('en-GB')}k`);
 
+/** What to press next, for the lesson being learnt. */
+export type Press = string | null;
+
 export interface Actions {
   tool(tool: Tool): void;
   crop(crop: Crop): void;
@@ -112,7 +118,7 @@ export interface Actions {
   sell(crop: Crop): void;
   hold(crop: Crop, on: boolean): void;
   learn(what: Upgrade): void;
-  step(): void;
+  house(): void;
   menu(): void;
 }
 
@@ -132,6 +138,7 @@ export interface State {
   row: Row;
   playing: boolean;
   speed: number;
+  press: Press;
 }
 
 /** Everything that is not the farm itself. It shows the state it is given, and reports taps. */
@@ -139,6 +146,9 @@ export class Ui {
   private readonly money: HTMLElement;
   private readonly ideas: HTMLElement;
   private readonly goal: HTMLElement;
+  private readonly lesson: HTMLButtonElement;
+  private readonly houseButton: HTMLButtonElement;
+  private folded = false;
   private readonly date: HTMLElement;
   private readonly sun: HTMLElement;
   private readonly sky: HTMLElement;
@@ -169,15 +179,16 @@ export class Ui {
       berries: cropPicture('berries'),
       apples: cropPicture('apples'),
     };
-    this.builds = { road: '', silo: picture('silo'), well: picture('well'), pipe: '' };
+    this.builds = { road: '', silo: picture('silo'), well: picture('well'), pipe: '', hedge: picture('hedge') };
     this.top = element('div', 'top', root);
     const bar = element('div', 'bar', this.top);
-    this.money = element('div', 'money', bar);
+    const money = element('div', 'money', bar);
+    this.money = element('span', '', money);
+    this.goal = element('i', '', element('span', 'goal', money));
     const ideas = button('ideas', bar, () => this.openIdeas());
     ideas.innerHTML = ICON.idea;
     ideas.setAttribute('aria-label', 'Ideas');
     this.ideas = element('b', '', ideas);
-    this.goal = element('i', '', element('span', 'goal', ideas));
     const today = button('today', bar, () => this.openAlmanac());
     today.setAttribute('aria-label', 'Weather');
     this.sun = element('span', 'sun', today);
@@ -187,15 +198,22 @@ export class Ui {
     const menu = button('menu', bar, () => act.menu());
     menu.setAttribute('aria-label', 'Menu');
     this.market = element('div', 'market', this.top);
+    this.lesson = button('lesson', this.top, () => {
+      this.folded = !this.folded;
+      this.lesson.classList.toggle('folded', this.folded);
+    });
 
-    const side = element('div', 'side', root);
+    this.dock = element('div', 'dock', root);
+    const side = element('div', 'side', this.dock);
+    this.said = element('p', 'said', this.dock);
+    this.houseButton = button('round', side, () => this.openHouse());
+    this.houseButton.innerHTML = ICON.house;
+    this.houseButton.setAttribute('aria-label', 'Farmhouse');
     const home = button('round', side, () => act.home());
-    home.innerHTML = ICON.house;
+    home.innerHTML = ICON.centre;
     home.setAttribute('aria-label', 'Back to the farm');
     this.undo = button('round undo', side, () => act.undo(), 'Undo');
 
-    this.dock = element('div', 'dock', root);
-    this.said = element('p', 'said', this.dock);
     this.said.setAttribute('role', 'status');
     this.row = element('div', 'row', this.dock);
     const strip = element('div', 'tools', this.dock);
@@ -208,6 +226,7 @@ export class Ui {
       ['build', 'Build'],
     ] as const) {
       const b = button('tool', strip, () => act.tool(tool));
+      b.dataset.press = tool;
       b.innerHTML = tool === 'plant' ? '' : ICON[tool];
       element('span', '', b, name);
       this.tools.set(tool, b);
@@ -216,6 +235,9 @@ export class Ui {
     this.playing = button('play', days, () => act.play());
     this.speed = button('speed', days, () => act.speed());
     this.day = button('main next', days, () => act.day(), 'Next day');
+    this.day.dataset.press = 'day';
+    ideas.dataset.press = 'ideas';
+    this.houseButton.dataset.press = 'house';
   }
 
   /** Changes the page only where something is different. */
@@ -230,11 +252,17 @@ export class Ui {
     this.put('money', cash(farm.money), () => {
       this.money.textContent = brief(farm.money);
     });
+    const next = HOUSES[farm.house + 1];
+    const saved = next ? Math.min(1, farm.money / next.price) : 0;
+    this.put('goal', saved.toFixed(2), () => {
+      this.goal.style.width = `${saved * 100}%`;
+    });
+    this.put('house', String(saved >= 1), () => this.houseButton.classList.toggle('ready', saved >= 1));
+    this.showLesson(farm, s.press);
     this.put('ideas', String(farm.ideas), () => {
       this.ideas.textContent = farm.ideas.toLocaleString('en-GB');
-      this.goal.style.width = `${Math.min(100, (farm.ideas / NEXT_STEP) * 100)}%`;
     });
-    const can = UPGRADES.some((u) => farm.refusal({ do: 'learn', what: u }) === null) || !farm.refusal({ do: 'step' });
+    const can = UPGRADES.some((u) => farm.refusal({ do: 'learn', what: u }) === null);
     this.put('can', String(can), () => this.ideas.parentElement?.classList.toggle('ready', can));
     this.put('day', String(farm.day), () => {
       this.date.textContent = String(farm.day);
@@ -273,6 +301,41 @@ export class Ui {
     });
     this.showRow(s);
     if (this.quietAt > 0 && performance.now() > this.quietAt) this.quiet();
+  }
+
+  /** The job in hand, how to do it, and a pulse on the button to press. */
+  private showLesson(farm: Farm, press: Press): void {
+    const l = farm.lessonNow;
+    let have = farm.lessonCount;
+    let goal = l?.goal ?? 0;
+    let unit = '';
+    const wants = l && 'have' in l.count ? l.count.have : '';
+    // For things to be bought, how much is saved says more than none out of one.
+    if (wants === 'corn' || (wants === 'hands' && farm.home.beds > 0)) {
+      goal = farm.priceNext(wants === 'corn' ? 'corn' : 'hand') ?? 0;
+      have = Math.min(goal, farm.ideas);
+      unit = ' ideas';
+    } else if (wants === 'house') {
+      goal = HOUSES[farm.house + 1]?.price ?? 0;
+      have = Math.min(goal, farm.money);
+      unit = '$';
+    }
+    const done = unit === '$' ? `${brief(have)} of ${brief(goal)}` : `${have} of ${goal}${unit}`;
+    this.put('lesson', `${farm.lesson} ${done}`, () => {
+      this.lesson.hidden = !l;
+      if (!l) return;
+      this.lesson.replaceChildren();
+      const head = element('span', 'head', this.lesson);
+      element('b', '', head, l.job);
+      element('span', 'count', head, done);
+      element('span', 'how', this.lesson, l.how);
+      element('i', 'done', this.lesson).style.width = `${goal > 0 ? (have / goal) * 100 : 0}%`;
+    });
+    const row = [...this.row.children].map((b) => b.getAttribute('data-press')).join();
+    this.put('press', `${press} ${row} ${this.shown.known}`, () => {
+      for (const b of this.root.querySelectorAll('.pulse')) b.classList.remove('pulse');
+      if (press) this.root.querySelector(`[data-press="${press}"]`)?.classList.add('pulse');
+    });
   }
 
   private showMarket(farm: Farm): void {
@@ -320,6 +383,7 @@ export class Ui {
         for (const c of CROPS) {
           if (!farm.knows(c)) continue;
           const b = button('choice', r, () => this.act.crop(c));
+          b.dataset.press = c;
           b.setAttribute('aria-pressed', String(c === crop));
           b.append(image(this.crops[c]));
           element('b', '', b, CROP[c].name);
@@ -330,6 +394,7 @@ export class Ui {
       if (row.show === 'builds') {
         for (const k of BUILDS) {
           const b = button('choice', r, () => this.act.build(k));
+          b.dataset.press = k;
           b.setAttribute('aria-pressed', String(k === build));
           if (this.builds[k]) b.append(image(this.builds[k]));
           else element('i', `swatch ${k}`, b);
@@ -348,6 +413,7 @@ export class Ui {
         button('', r, () => this.act.cancel(), 'Cancel');
         const ok = button('main', r, () => this.act.confirm(), 'Build');
         ok.disabled = !row.ok;
+        ok.dataset.press = 'confirm';
       }
       if (row.show === 'tile') {
         const words = element('div', 'words', r);
@@ -421,29 +487,50 @@ export class Ui {
     for (const u of known) {
       const price = farm.priceNext(u)!;
       const item = button('item', card, () => this.act.learn(u));
-      item.disabled = farm.ideas < price;
+      const full = u === 'hand' && farm.hands.length >= farm.home.beds;
+      item.disabled = farm.ideas < price || full;
       if (u === 'corn' || u === 'berries' || u === 'apples') item.append(image(this.crops[u]));
       else if (u === 'silos') item.append(image(this.builds.silo));
       else if (u === 'hand') item.append(image(picture('hand')));
-      else
-        item.insertAdjacentHTML(
-          'beforeend',
-          { almanac: ICON.rain, boots: ICON.boots, early: ICON.clear_sky, compost: ICON.till }[u],
-        );
+      else item.insertAdjacentHTML('beforeend', { almanac: ICON.rain, boots: ICON.boots, compost: ICON.till }[u]);
       const words = element('div', 'words', item);
       element('b', '', words, UPGRADE[u].name + (farm.has(u) > 0 ? ` ${farm.has(u) + 1}` : ''));
-      element('span', '', words, UPGRADE[u].about);
+      element('span', '', words, full ? 'Needs a bed. Build a bigger house first.' : UPGRADE[u].about);
       element('strong', '', item, String(price));
     }
-    if (farm.phase === 1) {
-      const step = button('item big', card, () => this.act.step());
-      step.disabled = farm.ideas < NEXT_STEP;
-      step.insertAdjacentHTML('beforeend', ICON.house);
-      const words = element('div', 'words', step);
-      element('b', '', words, 'A bigger farm');
-      element('span', '', words, 'Save up for this one.');
-      element('strong', '', step, NEXT_STEP.toLocaleString('en-GB'));
+  }
+
+  openHouse(): void {
+    const { farm } = this;
+    if (!farm) return;
+    const card = this.card(farm.home.name, 'house-card');
+    this.refresh = () => this.openHouse();
+    const next = HOUSES[farm.house + 1];
+    const row = element('div', 'houses', card);
+    row.append(image(picture(`house${farm.house}`)));
+    if (next) {
+      element('span', '', row, '→');
+      row.append(image(picture(`house${farm.house + 1}`)));
     }
+    element(
+      'p',
+      'quiet',
+      card,
+      `Now: ${farm.home.jobs} jobs a day, ${farm.home.beds} ${farm.home.beds === 1 ? 'bed' : 'beds'} for farmhands.`,
+    );
+    if (!next) {
+      element('p', '', card, 'There is nothing bigger to build yet.');
+      return;
+    }
+    element('p', '', card, `${next.name}: ${next.about}`);
+    const short = next.price - farm.money;
+    const b = button(
+      'main',
+      card,
+      () => this.act.house(),
+      short > 0 ? `${cash(short)} more needed` : `Build it for ${cash(next.price)}`,
+    );
+    b.disabled = short > 0;
   }
 
   openMarket(c: Crop): void {
