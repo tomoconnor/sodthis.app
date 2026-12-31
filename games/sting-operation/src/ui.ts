@@ -224,14 +224,12 @@ export class Ui {
       const building = sim.phase === 'build';
       const did = `${it.kills} ${it.kind === 'jar' ? 'caught' : it.kills === 1 ? 'kill' : 'kills'}`;
       if (isGun(it.kind)) {
-        const group = element('div', 'aims', this.strip);
-        group.setAttribute('role', 'group');
-        group.setAttribute('aria-label', 'Shoot first');
-        for (const [aim, name] of AIMS) {
-          const b = element('button', it.aim === aim ? 'on' : '', group, name);
-          b.setAttribute('aria-pressed', String(it.aim === aim));
-          b.addEventListener('click', () => act.aim(aim));
-        }
+        const now = AIMS.findIndex(([aim]) => aim === it.aim);
+        const [next] = AIMS[(now + 1) % AIMS.length];
+        const b = this.button('', () => act.aim(next), 'aim');
+        element('span', '', b, 'Shoot first');
+        element('b', '', b, AIMS[now][1]);
+        b.setAttribute('aria-label', `Shoot first: ${AIMS[now][1]}. Tap to change.`);
       } else
         this.words(
           ITEMS[it.kind].name,
