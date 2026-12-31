@@ -27,7 +27,12 @@ describe.each(LEVELS.map((l) => [l.id, l] as const))('level %s', (id, level) => 
 
   it('does not need a pixel-perfect shot', () => {
     for (let d = -5; d <= 5; d++) {
-      expect(play(level, shots.map((s) => ({ ...s, aim: s.aim + d }))).phase).toBe('won');
+      expect(
+        play(
+          level,
+          shots.map((s) => ({ ...s, aim: s.aim + d })),
+        ).phase,
+      ).toBe('won');
     }
   });
 });
@@ -58,7 +63,17 @@ it('introduces at most one new kind of brick or pickup per level', () => {
     expect([l.id, fresh.size <= 1]).toEqual([l.id, true]);
     fresh.forEach((k) => seen.add(k));
   }
-  expect([...seen].sort()).toEqual(['bomb', 'brick', 'deflector', 'door', 'double', 'oneway', 'pierce', 'split', 'steel']);
+  expect([...seen].sort()).toEqual([
+    'bomb',
+    'brick',
+    'deflector',
+    'door',
+    'double',
+    'oneway',
+    'pierce',
+    'split',
+    'steel',
+  ]);
 });
 
 it('has art for everything that is on fire, and never the same thing twice', () => {

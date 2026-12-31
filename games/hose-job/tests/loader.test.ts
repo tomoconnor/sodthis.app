@@ -3,7 +3,11 @@ import { loadLevel, LevelError } from '../src/levels/loader';
 import { WATER_PER_BRICK } from '../src/sim';
 
 const good = () => ({
-  id: 'ok', name: 'Ok', seed: 1, balls: 10, volleys: 3,
+  id: 'ok',
+  name: 'Ok',
+  seed: 1,
+  balls: 10,
+  volleys: 3,
   launcher: { x: 3 } as Record<string, unknown>,
   map: ['......', '#....#', '#AA###', '......', '......', '......'],
   legend: { '#': { kind: 'steel' }, A: { kind: 'door', hp: 50 } } as Record<string, Record<string, unknown>>,

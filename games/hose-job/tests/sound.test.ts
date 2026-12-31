@@ -11,7 +11,10 @@ function fakeAudio() {
   const source = () => {
     let ended = () => {};
     const s = {
-      ...node(), loop: false, stop() {}, end: () => ended(),
+      ...node(),
+      loop: false,
+      stop() {},
+      end: () => ended(),
       addEventListener: (_: string, f: () => void) => void (ended = f),
       start: () => void (s.loop || playing.push(s)),
     };
@@ -19,10 +22,18 @@ function fakeAudio() {
   };
   const made = { count: 0 };
   class AudioContext {
-    state = 'running'; sampleRate = 10; currentTime = 0; destination = {};
-    constructor() { made.count++; }
-    createDynamicsCompressor = node; createGain = node; createBiquadFilter = node;
-    createBufferSource = source; createOscillator = source;
+    state = 'running';
+    sampleRate = 10;
+    currentTime = 0;
+    destination = {};
+    constructor() {
+      made.count++;
+    }
+    createDynamicsCompressor = node;
+    createGain = node;
+    createBiquadFilter = node;
+    createBufferSource = source;
+    createOscillator = source;
     createBuffer = () => ({ getChannelData: () => new Float32Array(10) });
   }
   const window = new EventTarget();

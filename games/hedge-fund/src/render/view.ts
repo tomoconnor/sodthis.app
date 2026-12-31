@@ -1,14 +1,41 @@
 import {
-  AmbientLight, BoxGeometry, BufferGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group,
-  InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Plane, PlaneGeometry, Raycaster,
-  Scene, Vector2, Vector3, WebGLRenderer, type Material,
+  AmbientLight,
+  BoxGeometry,
+  type BufferGeometry,
+  Color,
+  DirectionalLight,
+  DoubleSide,
+  DynamicDrawUsage,
+  Fog,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  PerspectiveCamera,
+  Plane,
+  PlaneGeometry,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  type Material,
 } from 'three';
 import { CELL, LINE_Y } from '../sim/constants';
 import type { Crowd } from '../sim/crowd';
 import { EventType } from '../sim/events';
 import type { Sim } from '../sim/sim';
 import { HEDGE } from '../sim/terrain';
-import { bankerGeometry, cannonModel, flat, gnomeGeometry, railGeometry, tuftGeometry, type CannonModel } from './models';
+import {
+  bankerGeometry,
+  cannonModel,
+  flat,
+  gnomeGeometry,
+  railGeometry,
+  tuftGeometry,
+  type CannonModel,
+} from './models';
 import { BLUE, LEAF, Particles, PUFF, RED } from './particles';
 import { Quality } from './quality';
 import { gateColor, gateTexture, pavingTexture } from './textures';
@@ -42,7 +69,10 @@ export class View {
   private time = 0;
   private sim: Sim;
 
-  constructor(private readonly host: HTMLElement, sim: Sim) {
+  constructor(
+    private readonly host: HTMLElement,
+    sim: Sim,
+  ) {
     this.sim = sim;
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.applyQuality();
@@ -105,7 +135,10 @@ export class View {
     const floor = new Mesh(new PlaneGeometry(width, length + 10), new MeshLambertMaterial({ map: paving }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, 0, -(length - 10) / 2);
-    const line = new Mesh(new PlaneGeometry(width, 0.14), new MeshBasicMaterial({ color: '#2f6bff', transparent: true, opacity: 0.6 }));
+    const line = new Mesh(
+      new PlaneGeometry(width, 0.14),
+      new MeshBasicMaterial({ color: '#2f6bff', transparent: true, opacity: 0.6 }),
+    );
     line.rotation.x = -Math.PI / 2;
     line.position.set(0, 0.02, -LINE_Y);
     this.level.add(lawn, floor, line);
@@ -131,7 +164,10 @@ export class View {
       m.position.set(g.x + g.w / 2 - width / 2, 1.35, -g.y);
       m.rotation.x = -0.45;
       for (const s of [-1, 1]) {
-        const post = new Mesh(new BoxGeometry(0.16, 2.1, 0.16), new MeshLambertMaterial({ color: gateColor(g.multiplier) }));
+        const post = new Mesh(
+          new BoxGeometry(0.16, 2.1, 0.16),
+          new MeshLambertMaterial({ color: gateColor(g.multiplier) }),
+        );
         post.position.set(m.position.x + s * (g.w / 2 - 0.12), 1.05, -g.y);
         this.level.add(post);
       }

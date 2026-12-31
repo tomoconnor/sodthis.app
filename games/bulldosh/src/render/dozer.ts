@@ -37,12 +37,19 @@ export class DozerModel {
       const track = box(1.5, TRACK_RADIUS * 2, TRACK_LENGTH, side * 2.6, TRACK_RADIUS + 0.1, -0.4, dark);
       this.group.add(track);
       for (const end of [-1, 1]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(TRACK_RADIUS, TRACK_RADIUS, 1.5, 10).rotateZ(Math.PI / 2), dark);
+        const wheel = new THREE.Mesh(
+          new THREE.CylinderGeometry(TRACK_RADIUS, TRACK_RADIUS, 1.5, 10).rotateZ(Math.PI / 2),
+          dark,
+        );
         wheel.position.set(side * 2.6, TRACK_RADIUS + 0.1, -0.4 + (end * TRACK_LENGTH) / 2);
         this.group.add(wheel);
       }
     }
-    this.cleats = new THREE.InstancedMesh(new THREE.BoxGeometry(1.62, 0.16, 0.42), new THREE.MeshLambertMaterial({ color: 0x545b66 }), CLEATS * 2);
+    this.cleats = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.62, 0.16, 0.42),
+      new THREE.MeshLambertMaterial({ color: 0x545b66 }),
+      CLEATS * 2,
+    );
     this.cleats.frustumCulled = false;
     this.group.add(this.cleats);
 
@@ -80,13 +87,31 @@ export class DozerModel {
     }
     const long = wingReach(stats) - BLADE_REACH + 0.9;
     for (const side of [-1, 1]) {
-      this.blade.add(box(WING_THICK * 0.45, tall * 0.92, long, side * (stats.width / 2 + 0.3), tall * 0.46 + 0.1, BLADE_REACH - 0.9 + long / 2, paint));
+      this.blade.add(
+        box(
+          WING_THICK * 0.45,
+          tall * 0.92,
+          long,
+          side * (stats.width / 2 + 0.3),
+          tall * 0.46 + 0.1,
+          BLADE_REACH - 0.9 + long / 2,
+          paint,
+        ),
+      );
       this.blade.add(box(0.4, 0.45, 3.6, side * 2.6, 1.1, BLADE_REACH - 2.2, dark));
     }
     this.built = stats;
   }
 
-  update(dt: number, stats: DozerStats, speed: number, spin: number, strain: number, lifted: boolean, still: boolean): void {
+  update(
+    dt: number,
+    stats: DozerStats,
+    speed: number,
+    spin: number,
+    strain: number,
+    lifted: boolean,
+    still: boolean,
+  ): void {
     if (this.built !== stats) this.buildBlade(stats);
     const ease = 1 - Math.exp(-dt * 12);
     this.lift += ((lifted ? 1.3 : 0) - this.lift) * ease;

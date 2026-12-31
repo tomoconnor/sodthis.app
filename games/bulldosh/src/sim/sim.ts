@@ -1,7 +1,21 @@
 import { Sweeper, sweepRadius, type Pose } from './blade';
 import {
-  BRAKE_ACCEL, DRIVE_ACCEL, DT, LOAD_DRAG, LOAD_TURN_DRAG, PARK_SPEED, PARK_TICKS, PAY_TICKS, REVERSE_SPEED,
-  STICK_MAX, SUBSTEP, TOPPLE_PASSES, TURN_ACCEL, TURN_DRIVE, TURN_GAIN, TURN_RATE,
+  BRAKE_ACCEL,
+  DRIVE_ACCEL,
+  DT,
+  LOAD_DRAG,
+  LOAD_TURN_DRAG,
+  PARK_SPEED,
+  PARK_TICKS,
+  PAY_TICKS,
+  REVERSE_SPEED,
+  STICK_MAX,
+  SUBSTEP,
+  TOPPLE_PASSES,
+  TURN_ACCEL,
+  TURN_DRIVE,
+  TURN_GAIN,
+  TURN_RATE,
 } from './constants';
 import { Field } from './field';
 import { StateHash } from './hash';
@@ -72,8 +86,16 @@ export class Sim {
     this.x = level.start.x;
     this.z = level.start.z;
     const solid = solidCells(level, this.gateOpen);
-    this.field = new Field(level.w, level.h, level.gems, solid, groundHeights(solid, level.w, level.h, this.widths), this.rng);
-    for (const p of level.pits) for (let z = p.z; z < p.z + p.d; z++) this.field.pit.fill(1, z * level.w + p.x, z * level.w + p.x + p.w);
+    this.field = new Field(
+      level.w,
+      level.h,
+      level.gems,
+      solid,
+      groundHeights(solid, level.w, level.h, this.widths),
+      this.rng,
+    );
+    for (const p of level.pits)
+      for (let z = p.z; z < p.z + p.d; z++) this.field.pit.fill(1, z * level.w + p.x, z * level.w + p.x + p.w);
     this.sweeper = new Sweeper(this.field, this.rng);
     this.layHeaps();
     this.started = this.field.remaining().map((n, t) => n + this.field.sold[t]);
@@ -160,7 +182,8 @@ export class Sim {
     this.load = sweeper.load(this.pose(), stats);
     const strain = Math.min(1, this.load / stats.power);
     // Past what the engine can manage, the blade cannot hold as high a heap.
-    const hold = this.load <= stats.power ? stats.height : Math.max(1, Math.floor((stats.height * stats.power) / this.load));
+    const hold =
+      this.load <= stats.power ? stats.height : Math.max(1, Math.floor((stats.height * stats.power) / this.load));
 
     let sx = clamp(input.x, -STICK_MAX, STICK_MAX) / STICK_MAX;
     let sz = clamp(input.z, -STICK_MAX, STICK_MAX) / STICK_MAX;
@@ -182,8 +205,7 @@ export class Sim {
       if (this.speed < 0 && along < -0.2) {
         speedTo = -top * REVERSE_SPEED;
         spinTo *= 0.25;
-      }
-      else speedTo = top * Math.max(0, TURN_DRIVE + (1 - TURN_DRIVE) * along) * (1 - LOAD_DRAG * strain);
+      } else speedTo = top * Math.max(0, TURN_DRIVE + (1 - TURN_DRIVE) * along) * (1 - LOAD_DRAG * strain);
     }
     const slowing = Math.abs(speedTo) < Math.abs(this.speed) || speedTo * this.speed < 0;
     this.speed = approach(this.speed, speedTo, (slowing ? BRAKE_ACCEL : DRIVE_ACCEL / (1 + strain)) * DT);
@@ -199,8 +221,9 @@ export class Sim {
     let jammed = false;
     for (let i = 0; i < steps; i++) {
       const from = this.pose();
-      const moved = this.nudge(from, move, turn, hold)
-        || (turn !== 0 && move !== 0 && (this.nudge(from, move, 0, hold) || this.nudge(from, 0, turn, hold)));
+      const moved =
+        this.nudge(from, move, turn, hold) ||
+        (turn !== 0 && move !== 0 && (this.nudge(from, move, 0, hold) || this.nudge(from, 0, turn, hold)));
       if (!moved) {
         this.blocked = true;
         jammed = true;
@@ -285,10 +308,20 @@ export class Sim {
       sold: [...field.sold],
       paid: [...this.paid],
       parked: { pad: this.parkedPad, ticks: this.parkedTicks },
-      dozer: { x: this.x, z: this.z, hx: this.hx, hz: this.hz, speed: this.speed, spin: this.spin, lifted: this.lifted },
+      dozer: {
+        x: this.x,
+        z: this.z,
+        hx: this.hx,
+        hz: this.hz,
+        speed: this.speed,
+        spin: this.spin,
+        lifted: this.lifted,
+      },
       gems: field.counts.map((a) => {
         const out: number[] = [];
-        a.forEach((n, c) => { if (n > 0) out.push(c, n); });
+        a.forEach((n, c) => {
+          if (n > 0) out.push(c, n);
+        });
         return out;
       }),
       active: field.activeCells(),
@@ -338,7 +371,10 @@ export class Sim {
 
     const d = s.dozer;
     check([d.x, d.z, d.hx, d.hz, d.speed, d.spin].every(Number.isFinite), 'dozer');
-    check(d.x > 0 && d.x < level.w && d.z > 0 && d.z < level.h && !field.solid[Math.floor(d.z) * level.w + Math.floor(d.x)], 'dozer');
+    check(
+      d.x > 0 && d.x < level.w && d.z > 0 && d.z < level.h && !field.solid[Math.floor(d.z) * level.w + Math.floor(d.x)],
+      'dozer',
+    );
     check(Math.abs(d.hx * d.hx + d.hz * d.hz - 1) < 1e-6, 'heading');
     sim.x = d.x;
     sim.z = d.z;

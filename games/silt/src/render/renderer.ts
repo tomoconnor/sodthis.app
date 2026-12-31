@@ -293,8 +293,14 @@ export class Renderer {
       const scale = G / c;
       ctx.drawImage(
         this.textures[color - 1].canvas,
-        0, 0, Math.min(TEXTURE * G, iw * scale), Math.min(TEXTURE * G, sh * scale),
-        ix, y + ih - sh, iw, sh,
+        0,
+        0,
+        Math.min(TEXTURE * G, iw * scale),
+        Math.min(TEXTURE * G, sh * scale),
+        ix,
+        y + ih - sh,
+        iw,
+        sh,
       );
     }
 

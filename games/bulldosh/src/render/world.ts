@@ -55,7 +55,12 @@ export class World {
       for (let x = 0; x <= w; x++) {
         let sum = 0;
         let n = 0;
-        for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+        for (const [dx, dz] of [
+          [0, 0],
+          [-1, 0],
+          [0, -1],
+          [-1, -1],
+        ]) {
           const cx = x + dx;
           const cz = z + dz;
           if (cx < 0 || cz < 0 || cx >= w || cz >= h || field.solid[cz * w + cx]) continue;
@@ -143,7 +148,12 @@ function columns(level: Level): THREE.InstancedMesh {
       const d = away[cz * W + cx];
       if (d < 1 || d > 13) continue;
       const r = hash(row, col);
-      spots.push({ x: x - pad, z: z - pad, tall: 2.6 + Math.min(d, 8) * 0.42 + r * 1.9, shade: 0.8 + hash(col, row) * 0.35 });
+      spots.push({
+        x: x - pad,
+        z: z - pad,
+        tall: 2.6 + Math.min(d, 8) * 0.42 + r * 1.9,
+        shade: 0.8 + hash(col, row) * 0.35,
+      });
     }
   }
   const mesh = new THREE.InstancedMesh(
@@ -164,7 +174,12 @@ function columns(level: Level): THREE.InstancedMesh {
   return mesh;
 }
 
-interface Area { x: number; z: number; w: number; d: number }
+interface Area {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+}
 
 function block(w: number, h: number, d: number, x: number, y: number, z: number, colour: number): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colour }));
@@ -189,7 +204,17 @@ function pitModel(p: Area): THREE.Group {
     const n = Math.round(along);
     for (let i = 0; i < n; i++) {
       const at = -along / 2 + ((i + 0.5) * along) / n;
-      g.add(block(side ? 0.5 : along / n, 0.12, side ? along / n : 0.5, side ? x : at, 0.05, side ? at : z, i & 1 ? 0x2b2f38 : 0xffc94d));
+      g.add(
+        block(
+          side ? 0.5 : along / n,
+          0.12,
+          side ? along / n : 0.5,
+          side ? x : at,
+          0.05,
+          side ? at : z,
+          i & 1 ? 0x2b2f38 : 0xffc94d,
+        ),
+      );
     }
   };
   rim(p.w, 0, -p.d / 2, false);
@@ -233,7 +258,13 @@ class PadView {
     this.texture.anisotropy = 4;
     this.mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(pad.w, pad.d).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      new THREE.MeshBasicMaterial({
+        map: this.texture,
+        transparent: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
     );
     this.mesh.position.set(pad.x + pad.w / 2, 0.05, pad.z + pad.d / 2);
   }

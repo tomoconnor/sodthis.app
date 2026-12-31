@@ -15,9 +15,26 @@ const GATE_BUDGET = 2.4e12;
 const RICHEST = 99 * 99 * 99 * 99 * 99;
 
 const NAMES = [
-  'Offshore Account', 'Margin Call', 'Dead Cat Bounce', 'Golden Handshake', 'Bull Run', 'Bear Trap', 'Junk Bonds',
-  'Petty Cash', 'Rights Issue', 'Rounding Error', 'Soft Landing', 'Hard Landing', 'Growth Stock', 'Toxic Assets',
-  'Topiary Futures', 'Trimmed Margins', 'Green Shoots', 'Stock Taking', 'Shrubprime', 'Liquid Assets',
+  'Offshore Account',
+  'Margin Call',
+  'Dead Cat Bounce',
+  'Golden Handshake',
+  'Bull Run',
+  'Bear Trap',
+  'Junk Bonds',
+  'Petty Cash',
+  'Rights Issue',
+  'Rounding Error',
+  'Soft Landing',
+  'Hard Landing',
+  'Growth Stock',
+  'Toxic Assets',
+  'Topiary Futures',
+  'Trimmed Margins',
+  'Green Shoots',
+  'Stock Taking',
+  'Shrubprime',
+  'Liquid Assets',
 ];
 
 type Kind = 'plain' | 'four' | 'leverage' | 'double' | 'ladder' | 'shut' | 'slim';
@@ -93,7 +110,8 @@ export function endlessRound(seed: number, round: number): Level {
   lanes.forEach((stack, lane) => {
     const w = widths[lane];
     const last = lane === lanes.length - 1;
-    const hedge = (y: number, h: number, health: number) => hedges.push({ x, y, w, h, health: Math.round(health * cut) });
+    const hedge = (y: number, h: number, health: number) =>
+      hedges.push({ x, y, w, h, health: Math.round(health * cut) });
     const gate = (y: number, multiplier: number) => gates.push({ x, y, w, multiplier });
     if (lane === 1) {
       if (kind === 'shut') hedge(LANE_Y, 1, 8);

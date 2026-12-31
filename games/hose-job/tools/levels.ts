@@ -13,7 +13,7 @@ LEVELS.forEach((level, i) => {
   const verdict = !shots ? 'NO SOLUTION SAVED' : !won ? 'SOLUTION FAILS' : ok ? 'ok' : 'TOO FUSSY';
   console.log(
     `${String(i + 1).padStart(2)} ${level.name.padEnd(20)} ${verdict.padEnd(18)} aim ${(shots ?? []).map((s) => s.aim).join(', ')}` +
-    `  winning aims in a row: ${around.join(', ')}`,
+      `  winning aims in a row: ${around.join(', ')}`,
   );
 });
 console.log(bad === 0 ? 'Every level is fine.' : `${bad} need attention.`);

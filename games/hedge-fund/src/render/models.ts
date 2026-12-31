@@ -1,6 +1,16 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry,
-  Mesh, MeshLambertMaterial, SphereGeometry, type ColorRepresentation,
+  BoxGeometry,
+  BufferAttribute,
+  type BufferGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  Group,
+  IcosahedronGeometry,
+  Mesh,
+  MeshLambertMaterial,
+  SphereGeometry,
+  type ColorRepresentation,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -64,9 +74,12 @@ export function cannonModel(): CannonModel {
     g.rotateZ(Math.PI / 2);
     return part(g, '#8a5a2b', x, 0.5, 0.15);
   };
-  root.add(new Mesh(build([
-    wheel(-0.62), wheel(0.62), part(new BoxGeometry(0.9, 0.3, 1.5), '#a9713a', 0, 0.5, 0.35),
-  ]), material));
+  root.add(
+    new Mesh(
+      build([wheel(-0.62), wheel(0.62), part(new BoxGeometry(0.9, 0.3, 1.5), '#a9713a', 0, 0.5, 0.35)]),
+      material,
+    ),
+  );
   const tube = new CylinderGeometry(0.34, 0.46, 1.9, 10);
   const band = new CylinderGeometry(0.42, 0.42, 0.2, 10);
   band.translate(0, 0.85, 0);

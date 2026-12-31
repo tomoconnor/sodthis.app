@@ -9,7 +9,12 @@ describe('merged edges', () => {
     const top = g.edges.filter((e) => e.ny === -1);
     expect(top).toHaveLength(1);
     expect(top[0]).toMatchObject({ x0: 1, x1: 5, y0: 2 });
-    expect(g.points.map((p) => [p.x, p.y])).toEqual([[1, 2], [5, 2], [1, 3], [5, 3]]);
+    expect(g.points.map((p) => [p.x, p.y])).toEqual([
+      [1, 2],
+      [5, 2],
+      [1, 3],
+      [5, 3],
+    ]);
   });
 
   it('has no faces between bricks that touch', () => {
@@ -21,25 +26,38 @@ describe('merged edges', () => {
 
   it('puts no point on an inside corner, nor where bricks meet a side wall', () => {
     const g = outline(['....', '#...', '##..', '....']);
-    expect(g.points.map((p) => [p.x, p.y])).toEqual([[1, 1], [2, 2], [2, 3]]);
+    expect(g.points.map((p) => [p.x, p.y])).toEqual([
+      [1, 1],
+      [2, 2],
+      [2, 3],
+    ]);
   });
 
   it('puts no point where deflectors line up with each other or with a brick', () => {
     const g = outline(['.....', '.L...', '.#L..', '.....', '.....'], { L: 'sw' });
-    expect(g.points.map((p) => [p.x, p.y])).toEqual([[1, 1], [1, 3], [3, 3]]);
+    expect(g.points.map((p) => [p.x, p.y])).toEqual([
+      [1, 1],
+      [1, 3],
+      [3, 3],
+    ]);
   });
 
   it('agrees with a brute force check of the outline over many random boards', () => {
     let s = 7;
     const rand = () => (s = (Math.imul(s, 48271) >>> 0) % 2147483647) / 2147483647;
     for (let n = 0; n < 200; n++) {
-      const map = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => (rand() < 0.35 ? '#' : '.')).join(''));
+      const map = Array.from({ length: 6 }, () =>
+        Array.from({ length: 6 }, () => (rand() < 0.35 ? '#' : '.')).join(''),
+      );
       const g = outline(map);
       const gap = (x: number, y: number) => {
         let d = Math.min(x, 6 - x, y);
-        map.forEach((row, by) => [...row].forEach((c, bx) => {
-          if (c === '#') d = Math.min(d, Math.hypot(Math.max(bx - x, 0, x - bx - 1), Math.max(by - y, 0, y - by - 1)));
-        }));
+        map.forEach((row, by) =>
+          [...row].forEach((c, bx) => {
+            if (c === '#')
+              d = Math.min(d, Math.hypot(Math.max(bx - x, 0, x - bx - 1), Math.max(by - y, 0, y - by - 1)));
+          }),
+        );
         return d;
       };
       const [x, y] = [rand() * 6, rand() * 6];
@@ -62,7 +80,12 @@ describe('contacts', () => {
     const g = outline(['.....', '.....', '.....', '..#..', '.....']);
     g.sweep(1, 1, -1, -1, R, 5);
     expect(g.contacts).toHaveLength(2);
-    expect(g.contacts.map((c) => [c.nx, c.ny])).toEqual(expect.arrayContaining([[1, 0], [0, 1]]));
+    expect(g.contacts.map((c) => [c.nx, c.ny])).toEqual(
+      expect.arrayContaining([
+        [1, 0],
+        [0, 1],
+      ]),
+    );
   });
 
   it('hits a corner dead on and sends the normal straight back', () => {

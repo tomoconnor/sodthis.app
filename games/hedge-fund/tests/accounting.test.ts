@@ -17,10 +17,14 @@ describe('strength accounting', () => {
   });
 
   it('charges the player exactly the strength that crosses the line', () => {
-    const sim = new Sim(makeLevel({
-      cannon: { fireRate: 0.1, startX: 1 }, player: { health: 1000 },
-      horde: { size: 205, speed: 3, frontY: 8 },
-    }), { agentCap: 20 });
+    const sim = new Sim(
+      makeLevel({
+        cannon: { fireRate: 0.1, startX: 1 },
+        player: { health: 1000 },
+        horde: { size: 205, speed: 3, frontY: 8 },
+      }),
+      { agentCap: 20 },
+    );
     while (sim.status === 'playing') {
       sim.step();
       expectBalanced(sim);
@@ -32,9 +36,13 @@ describe('strength accounting', () => {
   });
 
   it('loses, with health at zero, when more get through than the player can take', () => {
-    const sim = new Sim(makeLevel({
-      cannon: { fireRate: 0.1, startX: 1 }, player: { health: 30 }, horde: { size: 200, speed: 3, frontY: 8 },
-    }));
+    const sim = new Sim(
+      makeLevel({
+        cannon: { fireRate: 0.1, startX: 1 },
+        player: { health: 30 },
+        horde: { size: 200, speed: 3, frontY: 8 },
+      }),
+    );
     while (sim.status === 'playing') sim.step();
     expect(sim.status).toBe('lost');
     expect(sim.health).toBe(0);
@@ -42,7 +50,10 @@ describe('strength accounting', () => {
   });
 
   it('cancels unequal agents one for one', () => {
-    const sim = new Sim(makeLevel({ cannon: { fireRate: 0.1, startX: 1 }, horde: { size: 7, speed: 0.1, frontY: 30 } }), { agentCap: 1 });
+    const sim = new Sim(
+      makeLevel({ cannon: { fireRate: 0.1, startX: 1 }, horde: { size: 7, speed: 0.1, frontY: 30 } }),
+      { agentCap: 1 },
+    );
     expect(sim.red.strength[0]).toBe(7);
     sim.blue.spawn(sim.red.x[0], sim.red.y[0] - 0.3, 3);
     sim.ledger.fired += 3;
@@ -54,9 +65,13 @@ describe('strength accounting', () => {
   });
 
   it('brings on the whole horde when it does not fit on the field', () => {
-    const sim = new Sim(makeLevel({
-      cannon: { fireRate: 0.1, startX: 1 }, player: { health: 1e6 }, horde: { size: 1500, speed: 2, frontY: 36 },
-    }));
+    const sim = new Sim(
+      makeLevel({
+        cannon: { fireRate: 0.1, startX: 1 },
+        player: { health: 1e6 },
+        horde: { size: 1500, speed: 2, frontY: 36 },
+      }),
+    );
     expect(sim.reserve).toBeGreaterThan(0);
     expect(sim.redTotal).toBe(1500);
     while (sim.status === 'playing') {

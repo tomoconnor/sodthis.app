@@ -9,7 +9,12 @@ const SKY = 0x26343f;
 const ACROSS = 42;
 const PITCH = 0.98; // radians below the horizon
 
-interface Pose { x: number; z: number; hx: number; hz: number }
+interface Pose {
+  x: number;
+  z: number;
+  hx: number;
+  hz: number;
+}
 
 /** Draws the sim. Only ever reads it. */
 export class View {
@@ -27,7 +32,10 @@ export class View {
   private readonly focus = new THREE.Vector3();
   private distance = 100;
 
-  constructor(private readonly parent: HTMLElement, sim: Sim) {
+  constructor(
+    private readonly parent: HTMLElement,
+    sim: Sim,
+  ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -120,7 +128,10 @@ export class View {
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hit = (x: number, y: number): THREE.Vector3 => {
       ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
-      return ray.ray.intersectPlane(floor, new THREE.Vector3()) ?? new THREE.Vector3(this.focus.x + x * 80, 0, this.focus.z - 150);
+      return (
+        ray.ray.intersectPlane(floor, new THREE.Vector3()) ??
+        new THREE.Vector3(this.focus.x + x * 80, 0, this.focus.z - 150)
+      );
     };
     const near = hit(1, -1);
     const far = hit(1, 1);

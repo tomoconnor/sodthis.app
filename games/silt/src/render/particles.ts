@@ -27,7 +27,16 @@ export class Particles {
     this.list = [];
   }
 
-  private add(x: number, y: number, vx: number, vy: number, floor: number, color: number, life = 0.8, gravity = GRAVITY): void {
+  private add(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    floor: number,
+    color: number,
+    life = 0.8,
+    gravity = GRAVITY,
+  ): void {
     if (this.list.length >= MAX) return;
     const style = css(color, shade(Math.floor(Math.random() * SHADES)) * 1.05);
     this.list.push({ x, y, vx, vy, floor, life, gravity, style });

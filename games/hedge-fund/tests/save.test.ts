@@ -3,7 +3,12 @@ import { SaveFile } from '../src/save';
 
 function memory(initial?: string) {
   let v = initial ?? null;
-  return { getItem: () => v, setItem: (_: string, s: string) => { v = s; } };
+  return {
+    getItem: () => v,
+    setItem: (_: string, s: string) => {
+      v = s;
+    },
+  };
 }
 
 it('remembers wins and settings, once each', () => {
@@ -13,11 +18,19 @@ it('remembers wins and settings, once each', () => {
   a.win('x');
   a.data.muted = true;
   a.write();
-  expect(new SaveFile(() => store).data).toEqual({ won: ['x'], muted: true, reducedMotion: null, bestRounds: 0, run: null });
+  expect(new SaveFile(() => store).data).toEqual({
+    won: ['x'],
+    muted: true,
+    reducedMotion: null,
+    bestRounds: 0,
+    run: null,
+  });
 });
 
 it('plays on when storage is blocked', () => {
-  const s = new SaveFile(() => { throw new Error('SecurityError'); });
+  const s = new SaveFile(() => {
+    throw new Error('SecurityError');
+  });
   expect(() => s.win('x')).not.toThrow();
   expect(s.data.won).toEqual(['x']);
 });
@@ -39,6 +52,9 @@ it('keeps an endless run between visits, and drops one that makes no sense', () 
   a.write();
   expect(new SaveFile(() => store).data).toMatchObject({ bestRounds: 11, run });
   for (const bad of [{ ...run, round: 0 }, { ...run, health: 2 }, { ...run, health: null }, { ...run, seed: 'x' }, 7]) {
-    expect(new SaveFile(() => memory(JSON.stringify({ run: bad, bestRounds: -3 }))).data).toMatchObject({ bestRounds: 0, run: null });
+    expect(new SaveFile(() => memory(JSON.stringify({ run: bad, bestRounds: -3 }))).data).toMatchObject({
+      bestRounds: 0,
+      run: null,
+    });
   }
 });

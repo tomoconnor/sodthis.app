@@ -2,7 +2,11 @@ import { CELL_CAP, PIT_DEPTH, TOPPLE_MAX } from './constants';
 import type { Rng } from './rng';
 import type { GemType } from './types';
 
-export const enum MoveKind { Topple, Push, Spill }
+export const enum MoveKind {
+  Topple,
+  Push,
+  Spill,
+}
 
 /**
  * What moved in the last tick, for the renderer only. The sim never reads it back.

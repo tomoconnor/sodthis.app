@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AIM_MAX, aimTowards, aimVelocity, BALL_RADIUS as R, BALL_SPEED, MAX_BALL_AGE, MIN_SLOPE, Sim, type Ball,
+  AIM_MAX,
+  aimTowards,
+  aimVelocity,
+  BALL_RADIUS as R,
+  BALL_SPEED,
+  MAX_BALL_AGE,
+  MIN_SLOPE,
+  Sim,
+  type Ball,
 } from '../src/sim';
 import { board, clearance, drop, dry, steps, table } from './helpers';
 
@@ -152,7 +160,16 @@ describe('seams', () => {
 
 describe('high speed', () => {
   it('never tunnels or overlaps a brick, even crossing many cells per tick', () => {
-    const map = ['..........', '.##..#..#.', '..........', '#..##..#..', '......#...', '.#..#....#', '..#....#..', '##########'];
+    const map = [
+      '..........',
+      '.##..#..#.',
+      '..........',
+      '#..##..#..',
+      '......#...',
+      '.#..#....#',
+      '..#....#..',
+      '##########',
+    ];
     const sim = table(map);
     let s = 3;
     const rand = () => (s = (Math.imul(s, 48271) >>> 0) % 2147483647) / 2147483647;
@@ -195,7 +212,9 @@ describe('hit counts', () => {
   });
 
   it('matches the number of bounces reported, over a whole volley', () => {
-    const sim = dry(board(['......', '.9..9.', '..99..', '......', '......', '......'], { 9: { hp: 500 } }, { balls: 60 }));
+    const sim = dry(
+      board(['......', '.9..9.', '..99..', '......', '......', '......'], { 9: { hp: 500 } }, { balls: 60 }),
+    );
     let hits = 0;
     sim.listener = { hit: () => hits++ };
     sim.fire(150);

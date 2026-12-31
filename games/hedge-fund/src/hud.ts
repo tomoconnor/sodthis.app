@@ -14,7 +14,12 @@ export interface HudActions {
   toggleMotion(): void;
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  parent: HTMLElement,
+  text = '',
+): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   e.className = className;
   e.textContent = text;
@@ -33,7 +38,10 @@ export class Hud {
   private readonly hint: HTMLElement;
   private readonly panel: HTMLElement;
 
-  constructor(host: HTMLElement, private readonly actions: HudActions) {
+  constructor(
+    host: HTMLElement,
+    private readonly actions: HudActions,
+  ) {
     this.root = el('div', 'hud', host);
     const head = el('div', 'stack', this.root);
     const top = el('div', 'top', head);
@@ -98,7 +106,16 @@ export class Hud {
   /** Totals are always shown in full, so the longest ones need smaller type. */
   private total(node: Text, n: number): void {
     node.data = count(n);
-    const size = node.length > 19 ? 'minute' : node.length > 16 ? 'tiny' : node.length > 13 ? 'small' : node.length > 11 ? 'medium' : '';
+    const size =
+      node.length > 19
+        ? 'minute'
+        : node.length > 16
+          ? 'tiny'
+          : node.length > 13
+            ? 'small'
+            : node.length > 11
+              ? 'medium'
+              : '';
     if (node.parentElement!.dataset.size !== size) node.parentElement!.dataset.size = size;
   }
 

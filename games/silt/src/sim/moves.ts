@@ -21,7 +21,12 @@ function explore(sim: Sim, block: number): Map<number, number> {
   for (let i = 0; i < queue.length; i++) {
     const x = queue[i] % cols;
     const y = Math.floor(queue[i] / cols);
-    for (const [nx, ny] of [[x, y - 1], [x - 1, y], [x + 1, y], [x, y + 1]]) {
+    for (const [nx, ny] of [
+      [x, y - 1],
+      [x - 1, y],
+      [x + 1, y],
+      [x, y + 1],
+    ]) {
       const key = ny * cols + nx;
       if (cameFrom.has(key) || !sim.isFree(nx, ny, w, h, block)) continue;
       cameFrom.set(key, queue[i]);
@@ -35,9 +40,7 @@ function explore(sim: Sim, block: number): Map<number, number> {
 export function reachable(sim: Sim, block: number): Move[] {
   if (!sim.alive[block]) return [];
   const { cols } = sim.level;
-  return [...explore(sim, block).keys()]
-    .slice(1)
-    .map((key) => ({ block, x: key % cols, y: Math.floor(key / cols) }));
+  return [...explore(sim, block).keys()].slice(1).map((key) => ({ block, x: key % cols, y: Math.floor(key / cols) }));
 }
 
 /** Performs a move through the same grab, drag and release calls a player makes. */

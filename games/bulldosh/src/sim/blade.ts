@@ -1,5 +1,13 @@
 import {
-  BLADE_CURL, BLADE_REACH, BLADE_THICK, CELL_CAP, HULL_BACK, HULL_HALF, TURN_GRIP, WING_BASE, WING_THICK,
+  BLADE_CURL,
+  BLADE_REACH,
+  BLADE_THICK,
+  CELL_CAP,
+  HULL_BACK,
+  HULL_HALF,
+  TURN_GRIP,
+  WING_BASE,
+  WING_THICK,
 } from './constants';
 import { MoveKind, type Field } from './field';
 import type { Rng } from './rng';
@@ -13,7 +21,11 @@ export interface Pose {
   readonly hz: number;
 }
 
-const enum Part { Hull, Blade, Wing }
+const enum Part {
+  Hull,
+  Blade,
+  Wing,
+}
 
 /** How far ahead of the hull's middle the blade's face is, `u` cells along it. */
 export const faceAt = (u: number, width: number): number => {
@@ -50,7 +62,10 @@ export class Sweeper {
   /** Cells currently marked as occupied in the field. */
   private held: number[] = [];
 
-  constructor(private readonly field: Field, private readonly rng: Rng) {
+  constructor(
+    private readonly field: Field,
+    private readonly rng: Rng,
+  ) {
     this.stamp = new Uint32Array(field.w * field.h);
   }
 
@@ -226,7 +241,11 @@ export class Sweeper {
       let best = -1;
       let lowest = Infinity;
       for (let j = 0; j < 12; j++) {
-        const to = this.at(p, side * (stats.width / 2 + WING_THICK + 0.7 + (j % 3)), wingReach(stats) + 2 - (j >> 2) * 1.3);
+        const to = this.at(
+          p,
+          side * (stats.width / 2 + WING_THICK + 0.7 + (j % 3)),
+          wingReach(stats) + 2 - (j >> 2) * 1.3,
+        );
         if (to < 0 || field.room(to, CELL_CAP) === 0) continue;
         const height = field.pit[to] ? -1 : field.total[to] + field.ground[to];
         if (height >= lowest) continue;

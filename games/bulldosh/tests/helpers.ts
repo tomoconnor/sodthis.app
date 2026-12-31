@@ -1,5 +1,5 @@
 import { loadLevel } from '../src/content/loader';
-import { dozerRadius, Sim, type Input, type Level } from '../src/sim';
+import { dozerRadius, type Sim, type Input, type Level } from '../src/sim';
 
 export const GEMS = [
   { id: 'a', name: 'A', value: 1, weight: 1, shape: 'nugget', colour: '#44ddaa' },
@@ -11,10 +11,23 @@ export const DOZER = { width: 9, height: 4, power: 1000, speed: 16, plates: 0 };
 
 /** An open room of w by h cells inside a one-cell wall, as JSON. The pit is in the bottom right corner. */
 export function room(w: number, h: number, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  const map = Array.from({ length: h + 2 }, (_, z) => (z === 0 || z === h + 1 ? '#'.repeat(w + 2) : `#${'.'.repeat(w)}#`));
+  const map = Array.from({ length: h + 2 }, (_, z) =>
+    z === 0 || z === h + 1 ? '#'.repeat(w + 2) : `#${'.'.repeat(w)}#`,
+  );
   return {
-    id: 'room', name: 'Room', seed: 7, tile: 1, map, start: { x: w / 2 + 1, z: h - 10 }, dozer: DOZER, gems: GEMS,
-    heaps: [], pits: [{ id: 'pit', x: w - 14, z: h - 14, w: 6, d: 6 }], gates: [], pads: [], ...extra,
+    id: 'room',
+    name: 'Room',
+    seed: 7,
+    tile: 1,
+    map,
+    start: { x: w / 2 + 1, z: h - 10 },
+    dozer: DOZER,
+    gems: GEMS,
+    heaps: [],
+    pits: [{ id: 'pit', x: w - 14, z: h - 14, w: 6, d: 6 }],
+    gates: [],
+    pads: [],
+    ...extra,
   };
 }
 
@@ -45,7 +58,9 @@ export function totalsAgree(sim: Sim): boolean {
 /** Gems inside a wall, or resting in the pit. */
 export function misplaced(sim: Sim): number {
   let n = 0;
-  sim.field.total.forEach((v, c) => { if (sim.field.solid[c] || sim.field.pit[c]) n += v; });
+  sim.field.total.forEach((v, c) => {
+    if (sim.field.solid[c] || sim.field.pit[c]) n += v;
+  });
   return n;
 }
 

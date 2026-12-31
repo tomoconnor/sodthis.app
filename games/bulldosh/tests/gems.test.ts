@@ -10,7 +10,13 @@ const heaps = [
 
 /** A room with a bed of gems four deep ahead of the dozer, and bare ground beyond it. */
 function bed(stats: Partial<DozerStats> = {}, gem = 0): Sim {
-  const sim = new Sim(level(60, 110, { start: { x: 31, z: 95 }, dozer: { ...DOZER, ...stats }, pits: [{ id: 'pit', x: 8, z: 98, w: 4, d: 4 }] }));
+  const sim = new Sim(
+    level(60, 110, {
+      start: { x: 31, z: 95 },
+      dozer: { ...DOZER, ...stats },
+      pits: [{ id: 'pit', x: 8, z: 98, w: 4, d: 4 }],
+    }),
+  );
   for (let z = 65; z < 85; z++) for (let x = 14; x < 48; x++) sim.field.put(cell(sim, x, z), gem, 4);
   return sim;
 }
@@ -47,7 +53,8 @@ describe('blade sweep', () => {
     for (let z = 40; z < 80; z += 3) for (let x = 31 - half; x < 31 + half; x++) sim.field.put(cell(sim, x, z), 0, 1);
     for (let i = 0; i < 2000 && sim.z > 30; i++) sim.step(UP);
     let behind = 0;
-    for (let z = Math.ceil(sim.z); z < 80; z++) for (let x = 31 - half; x < 31 + half; x++) behind += sim.field.total[cell(sim, x, z)];
+    for (let z = Math.ceil(sim.z); z < 80; z++)
+      for (let x = 31 - half; x < 31 + half; x++) behind += sim.field.total[cell(sim, x, z)];
     expect(behind).toBe(0);
   });
 
@@ -106,7 +113,8 @@ describe('spilling', () => {
     run(sim, UP, 260, () => {
       const { data, count } = sim.field.log;
       for (let i = 0; i < count; i++) {
-        if (data[i * MoveLog.STRIDE + 3] === MoveKind.Spill) spilt[data[i * MoveLog.STRIDE + 1] % sim.level.w < 31 ? 0 : 1]++;
+        if (data[i * MoveLog.STRIDE + 3] === MoveKind.Spill)
+          spilt[data[i * MoveLog.STRIDE + 1] % sim.level.w < 31 ? 0 : 1]++;
       }
       if (sim.z < 55) most = Math.max(most, sim.load);
     });
@@ -125,7 +133,9 @@ describe('spilling', () => {
 
   /** Load just after leaving a bed of gems at a given heading, and again 45 cells later. */
   const slanted = (x: number, z: number): [number, number] => {
-    const sim = new Sim(level(200, 200, { start: { x: 100, z: 100 }, pits: [{ id: 'pit', x: 10, z: 180, w: 4, d: 4 }] }));
+    const sim = new Sim(
+      level(200, 200, { start: { x: 100, z: 100 }, pits: [{ id: 'pit', x: 10, z: 180, w: 4, d: 4 }] }),
+    );
     const len = Math.sqrt(x * x + z * z);
     sim.hx = x / len;
     sim.hz = z / len;
@@ -134,7 +144,8 @@ describe('spilling', () => {
     for (let cz = 0; cz < 200; cz++) {
       for (let cx = 0; cx < 200; cx++) {
         const v = along(cx, cz);
-        if (v > 10 && v < 28 && Math.abs((cz - 100) * hx - (cx - 100) * hz) < 18) sim.field.put(cell(sim, cx, cz), 0, 4);
+        if (v > 10 && v < 28 && Math.abs((cz - 100) * hx - (cx - 100) * hz) < 18)
+          sim.field.put(cell(sim, cx, cz), 0, 4);
       }
     }
     while (along(sim.x, sim.z) < 30) sim.step({ x, z });
@@ -145,7 +156,16 @@ describe('spilling', () => {
 
   it('carries a load across open ground in every direction, not just along the grid', () => {
     const [, straight] = slanted(0, -64);
-    for (const [x, z] of [[17, -62], [32, -55], [45, -45], [55, -32], [64, 0], [45, 45], [-22, 60], [-55, -32]]) {
+    for (const [x, z] of [
+      [17, -62],
+      [32, -55],
+      [45, -45],
+      [55, -32],
+      [64, 0],
+      [45, 45],
+      [-22, 60],
+      [-55, -32],
+    ]) {
       const [first, last] = slanted(x, z);
       expect(last).toBeGreaterThan(first * 0.75);
       expect(last).toBeGreaterThan(straight * 0.6);
@@ -164,7 +184,13 @@ describe('spilling', () => {
 
   it('comes out of a heap much taller than the blade with a full load', () => {
     const deep = (rows: number): number => {
-      const sim = new Sim(level(60, 110, { start: { x: 31, z: 95 }, dozer: { ...DOZER, power: 200 }, pits: [{ id: 'pit', x: 8, z: 98, w: 4, d: 4 }] }));
+      const sim = new Sim(
+        level(60, 110, {
+          start: { x: 31, z: 95 },
+          dozer: { ...DOZER, power: 200 },
+          pits: [{ id: 'pit', x: 8, z: 98, w: 4, d: 4 }],
+        }),
+      );
       for (let z = 65; z < 80; z++) for (let x = 8; x < 54; x++) sim.field.put(cell(sim, x, z), 0, rows);
       for (let i = 0; i < 3000 && sim.z > 38; i++) sim.step(UP);
       expect(sim.z).toBeLessThan(39);
@@ -225,7 +251,11 @@ describe('walls and full spaces', () => {
     const sim = new Sim(level(40, 50, { start: { x: 21, z: 38 }, pits: [{ id: 'pit', x: 20, z: 41, w: 3, d: 2 }] }));
     const { field } = sim;
     for (let z = 1; z < 30; z++) for (let x = 1; x < 41; x++) field.put(cell(sim, x, z), 0, CELL_CAP);
-    for (let z = 30; z < 50; z++) for (const x of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]) if (!field.pit[cell(sim, x, z)]) field.put(cell(sim, x, z), 0, CELL_CAP);
+    for (let z = 30; z < 50; z++)
+      for (const x of [
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+      ])
+        if (!field.pit[cell(sim, x, z)]) field.put(cell(sim, x, z), 0, CELL_CAP);
     const all = field.remaining()[0];
     let blocked = 0;
     run(sim, UP, 400, () => {

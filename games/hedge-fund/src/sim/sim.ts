@@ -1,6 +1,20 @@
 import {
-  BLUE_SPEED, BODY, CANNON_MARGIN, CANNON_SPEED, CELL, CONTACT, DEFAULT_AGENT_CAP, DT, HACK_RATE,
-  HUNT_REFRESH, LINE_Y, MAX_NEIGHBOURS, MAX_TICKS, MUZZLE_Y, SEPARATION, TICK_RATE,
+  BLUE_SPEED,
+  BODY,
+  CANNON_MARGIN,
+  CANNON_SPEED,
+  CELL,
+  CONTACT,
+  DEFAULT_AGENT_CAP,
+  DT,
+  HACK_RATE,
+  HUNT_REFRESH,
+  LINE_Y,
+  MAX_NEIGHBOURS,
+  MAX_TICKS,
+  MUZZLE_Y,
+  SEPARATION,
+  TICK_RATE,
 } from './constants';
 import { Crowd, HUNTING, LAUNCHED } from './crowd';
 import { EventBuffer, EventType } from './events';
@@ -66,7 +80,10 @@ export class Sim {
   private flowVersion = -1;
   private huntAge = 0;
 
-  constructor(readonly level: Level, config: SimConfig = {}) {
+  constructor(
+    readonly level: Level,
+    config: SimConfig = {},
+  ) {
     const cap = config.agentCap ?? DEFAULT_AGENT_CAP;
     if (!Number.isInteger(cap) || cap < 1) throw new Error('agentCap must be a positive integer');
     this.terrain = new Terrain(level);
@@ -146,8 +163,18 @@ export class Sim {
   hash(): string {
     const h = new StateHash();
     h.array([
-      this.tick, this.health, this.cannonX, this.targetX, this.reserve, this.reload, this.huntAge,
-      this.rng.state, this.ledger.fired, this.ledger.gained, this.ledger.cancelled, this.ledger.breached,
+      this.tick,
+      this.health,
+      this.cannonX,
+      this.targetX,
+      this.reserve,
+      this.reload,
+      this.huntAge,
+      this.rng.state,
+      this.ledger.fired,
+      this.ledger.gained,
+      this.ledger.cancelled,
+      this.ledger.breached,
     ]);
     for (const c of [this.blue, this.red]) {
       h.number(c.count);
@@ -212,7 +239,9 @@ export class Sim {
       this.redFlow.begin();
       for (let c = 0; c < cols; c++) this.redFlow.addGoal(c);
       this.redFlow.solve({
-        hedge: hedgeCost(this.level.horde.speed, HACK_RATE * this.redAgentStrength), strictBelowRow: 0, down: 1,
+        hedge: hedgeCost(this.level.horde.speed, HACK_RATE * this.redAgentStrength),
+        strictBelowRow: 0,
+        down: 1,
       });
     }
 
@@ -295,9 +324,8 @@ export class Sim {
       const c = cellOf[i];
       const cx = c % cols;
       const cy = (c - cx) / cols;
-      const flow = crowd === this.red ? this.redFlow
-        : crowd.phase[i] === LAUNCHED ? this.launchFlow : this.huntFlow;
-      let fx = flow.dirX[c];
+      const flow = crowd === this.red ? this.redFlow : crowd.phase[i] === LAUNCHED ? this.launchFlow : this.huntFlow;
+      const fx = flow.dirX[c];
       let fy = flow.dirY[c];
       if (fx === 0 && fy === 0) fy = crowd === this.red ? -1 : 1;
 
@@ -394,9 +422,7 @@ export class Sim {
       crowd.y[i] = ny;
       if (isBlue && ny > y) this.crossGates(i, y, ny);
     }
-    return Math.abs(dy) >= Math.abs(dx)
-      ? (blockedY >= 0 ? blockedY : blockedX)
-      : (blockedX >= 0 ? blockedX : blockedY);
+    return Math.abs(dy) >= Math.abs(dx) ? (blockedY >= 0 ? blockedY : blockedX) : blockedX >= 0 ? blockedX : blockedY;
   }
 
   /** The vertical part of a move from y0 up to y1, at the agent's current x. */

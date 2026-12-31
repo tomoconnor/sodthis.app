@@ -40,7 +40,8 @@ function fetch(sim: Sim): boolean {
       for (let i = 0; i < 16; i++) {
         const a = ((i * 7 + tries) * Math.PI) / 8;
         const [x, z] = [Math.cos(a) * 10, Math.sin(a) * 10];
-        const free = (px2: number, pz2: number) => px2 > 0 && pz2 > 0 && px2 < w && pz2 < h && !!stand[cell(sim, px2, pz2)];
+        const free = (px2: number, pz2: number) =>
+          px2 > 0 && pz2 > 0 && px2 < w && pz2 < h && !!stand[cell(sim, px2, pz2)];
         if (!free(g.x - x, g.z - z) || !free(g.x + x, g.z + z)) continue;
         driveTo(sim, g.x - x, g.z - z, 1, 500);
         driveTo(sim, g.x + x, g.z + z, 1, 500);
@@ -79,14 +80,18 @@ describe('gems stay within reach', () => {
   it('rolls gems off every edge and out of every corner', () => {
     const sim = new Sim(bare(LEVEL));
     const { solid, ground, total } = sim.field;
-    solid.forEach((s, c) => { if (!s && ground[c] > 0) sim.field.put(c, 0, 1); });
+    solid.forEach((s, c) => {
+      if (!s && ground[c] > 0) sim.field.put(c, 0, 1);
+    });
     for (let i = 0; i < 2000 && sim.field.activeCount > 0; i++) sim.field.collapse(i);
     let unpropped = 0;
     let bareBelow = 0;
     const w = LEVEL.w;
     total.forEach((n, c) => {
       if (n === 0 || ground[c] === 0) return;
-      const below = [c - 1, c + 1, c - w, c + w].filter((d) => !solid[d] && !sim.field.occupied[d] && ground[d] < ground[c]);
+      const below = [c - 1, c + 1, c - w, c + w].filter(
+        (d) => !solid[d] && !sim.field.occupied[d] && ground[d] < ground[c],
+      );
       if (below.some((d) => total[d] <= n)) unpropped++;
       if (below.some((d) => total[d] === 0)) bareBelow++;
     });
@@ -100,21 +105,26 @@ describe('gems stay within reach', () => {
     const { ground, solid, pit } = new Sim(l).field;
     const foot: number[] = [];
     ground.forEach((g, c) => {
-      if (g === 0 && !solid[c] && !pit[c] && [c - 1, c + 1, c - l.w, c + l.w].some((n) => !solid[n] && ground[n] > 0)) foot.push(c);
+      if (g === 0 && !solid[c] && !pit[c] && [c - 1, c + 1, c - l.w, c + l.w].some((n) => !solid[n] && ground[n] > 0))
+        foot.push(c);
     });
     return foot.filter((c) => Math.floor(c / l.w) > 44 || l.id === 'room');
   };
 
-  it.each(['slice', 'room'])('one gem left at the foot of any edge can still be sold (%s)', (name) => {
-    const l = name === 'slice' ? bare(LEVEL) : level(50, 50);
-    const foot = corners(l);
-    const stuck: string[] = [];
-    for (let i = 0; i < 24; i++) {
-      const c = foot[Math.floor((i * foot.length) / 24)];
-      const sim = new Sim(l);
-      sim.field.put(c, 0, 1);
-      if (!fetch(sim)) stuck.push(`${c % l.w}, ${Math.floor(c / l.w)}`);
-    }
-    expect(stuck).toEqual([]);
-  }, 60000);
+  it.each(['slice', 'room'])(
+    'one gem left at the foot of any edge can still be sold (%s)',
+    (name) => {
+      const l = name === 'slice' ? bare(LEVEL) : level(50, 50);
+      const foot = corners(l);
+      const stuck: string[] = [];
+      for (let i = 0; i < 24; i++) {
+        const c = foot[Math.floor((i * foot.length) / 24)];
+        const sim = new Sim(l);
+        sim.field.put(c, 0, 1);
+        if (!fetch(sim)) stuck.push(`${c % l.w}, ${Math.floor(c / l.w)}`);
+      }
+      expect(stuck).toEqual([]);
+    },
+    60000,
+  );
 });

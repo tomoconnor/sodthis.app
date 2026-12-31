@@ -11,7 +11,10 @@ export type Solutions = Partial<Record<Mode, Move[]>>;
 
 const read = (url: URL | string): unknown => JSON.parse(readFileSync(url, 'utf8'));
 
-export const levelFiles = (): string[] => readdirSync(LEVELS).filter((f) => f.endsWith('.json')).sort();
+export const levelFiles = (): string[] =>
+  readdirSync(LEVELS)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
 
 /** Loads a shipped level by file name, or any level by path. */
 export function loadLevel(file: string): LevelDef {

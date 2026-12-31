@@ -11,6 +11,6 @@ import piano from './09-piano.json';
 import engine from './10-engine.json';
 import { loadLevel } from './loader';
 
-export const LEVELS: readonly LevelDef[] = [
-  hatchback, toaster, sofa, cake, printer, shed, van, bin, piano, engine,
-].map(loadLevel);
+export const LEVELS: readonly LevelDef[] = [hatchback, toaster, sofa, cake, printer, shed, van, bin, piano, engine].map(
+  loadLevel,
+);

@@ -10,7 +10,12 @@ it('the two-lane level is lost by only feeding the open lane', () => {
 });
 
 it('the two-lane level is lost by cutting through far too late', () => {
-  expect(replay(SLICE, [[1, EASY], [50 * 30, HEDGED]]).status).toBe('lost');
+  expect(
+    replay(SLICE, [
+      [1, EASY],
+      [50 * 30, HEDGED],
+    ]).status,
+  ).toBe('lost');
 });
 
 it('the two-lane level is won by an unsteady hand', () => {

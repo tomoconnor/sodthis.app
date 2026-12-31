@@ -13,7 +13,12 @@ describe('saved progress', () => {
     a.win('toaster');
     a.win('toaster');
     a.set({ muted: true, last: 'sofa', reducedMotion: false });
-    expect(new SaveFile(() => store).data).toEqual({ won: ['toaster'], last: 'sofa', muted: true, reducedMotion: false });
+    expect(new SaveFile(() => store).data).toEqual({
+      won: ['toaster'],
+      last: 'sofa',
+      muted: true,
+      reducedMotion: false,
+    });
   });
 
   it('carries on in memory when storage is blocked', () => {
@@ -25,14 +30,24 @@ describe('saved progress', () => {
   });
 
   it('carries on when storage is full', () => {
-    const save = new SaveFile(() => ({ getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } }));
+    const save = new SaveFile(() => ({
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    }));
     save.win('cake');
     expect(save.data.won).toEqual(['cake']);
   });
 
   it('ignores rubbish', () => {
     for (const text of ['{', 'null', '7', '{"won":3,"muted":"yes","last":4}', '[]']) {
-      expect(new SaveFile(() => memory({ 'hose-job-v1': text })).data).toEqual({ won: [], last: '', muted: false, reducedMotion: null });
+      expect(new SaveFile(() => memory({ 'hose-job-v1': text })).data).toEqual({
+        won: [],
+        last: '',
+        muted: false,
+        reducedMotion: null,
+      });
     }
   });
 });

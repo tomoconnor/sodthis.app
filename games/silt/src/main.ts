@@ -55,7 +55,12 @@ function createGame(index: number) {
   return { index, level, sim, start: sim.snapshot(), history: new History(sim), renderer, listener };
 }
 
-let game = createGame(Math.max(0, LEVELS.findIndex((l) => l.id === saved.last)));
+let game = createGame(
+  Math.max(
+    0,
+    LEVELS.findIndex((l) => l.id === saved.last),
+  ),
+);
 
 function open(index: number): void {
   game = createGame(index);
@@ -68,9 +73,15 @@ function open(index: number): void {
 
 function showWon(): void {
   const next = LEVELS[game.index + 1];
-  element('won-text').textContent = !next ? 'That was the last one' : next.tier === game.level.tier ? 'All clear' : `${TIER_NAMES[game.level.tier]} finished`;
+  element('won-text').textContent = !next
+    ? 'That was the last one'
+    : next.tier === game.level.tier
+      ? 'All clear'
+      : `${TIER_NAMES[game.level.tier]} finished`;
   element('next').hidden = !next;
-  if (next) element('next').textContent = next.tier === game.level.tier ? `Next: ${next.name}` : `On to ${TIER_NAMES[next.tier]}: ${next.name}`;
+  if (next)
+    element('next').textContent =
+      next.tier === game.level.tier ? `Next: ${next.name}` : `On to ${TIER_NAMES[next.tier]}: ${next.name}`;
   won.hidden = false;
   if (!saved.done.includes(game.level.id)) {
     saved.done.push(game.level.id);
@@ -144,7 +155,11 @@ function showMuted(): void {
   element('mute').setAttribute('aria-pressed', String(saved.muted));
 }
 
-attachDrag(canvas, () => game, () => (dirty = true));
+attachDrag(
+  canvas,
+  () => game,
+  () => (dirty = true),
+);
 
 element('restart').addEventListener('click', restart);
 element('again').addEventListener('click', restart);

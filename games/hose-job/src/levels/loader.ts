@@ -1,6 +1,14 @@
 import {
-  DEFAULT_BLAST, WATER_PER_BRICK, type BrickDef, type BrickKind, type Corner, type LevelDef, type PassDir,
-  type PickupDef, type PickupKind, type Rect,
+  DEFAULT_BLAST,
+  WATER_PER_BRICK,
+  type BrickDef,
+  type BrickKind,
+  type Corner,
+  type LevelDef,
+  type PassDir,
+  type PickupDef,
+  type PickupKind,
+  type Rect,
 } from '../sim';
 
 export class LevelError extends Error {
@@ -44,7 +52,18 @@ export function loadLevel(raw: unknown): LevelDef {
   const root = object(raw, 'the file');
   id = text(root.id, 'id');
   only(root, 'the level', [
-    'id', 'name', 'hint', 'seed', 'balls', 'volleys', 'launcher', 'map', 'legend', 'tanks', 'fire', 'pickups',
+    'id',
+    'name',
+    'hint',
+    'seed',
+    'balls',
+    'volleys',
+    'launcher',
+    'map',
+    'legend',
+    'tanks',
+    'fire',
+    'pickups',
   ]);
 
   const map = list(root.map, 'map').map((r, y) => text(r, `map row ${y}`));
@@ -68,8 +87,11 @@ export function loadLevel(raw: unknown): LevelDef {
     const kind = oneOf(spec.kind, `${what} kind`, KINDS);
     const numbered = kind === 'brick' || kind === 'door' || kind === 'bomb';
     only(spec, what, [
-      'kind', ...(numbered ? ['hp'] : []), ...(kind === 'bomb' ? ['blast'] : []),
-      ...(kind === 'oneway' ? ['pass'] : []), ...(kind === 'deflector' ? ['corner'] : []),
+      'kind',
+      ...(numbered ? ['hp'] : []),
+      ...(kind === 'bomb' ? ['blast'] : []),
+      ...(kind === 'oneway' ? ['pass'] : []),
+      ...(kind === 'deflector' ? ['corner'] : []),
     ]);
     const common = {
       kind,
@@ -93,9 +115,11 @@ export function loadLevel(raw: unknown): LevelDef {
     if (w * h !== cells.length) fail(`${what} must cover one solid rectangle; give each door its own letter`);
     place({ x, y, w, h, ...common });
   }
-  map.forEach((r, y) => [...r].forEach((c, x) => {
-    if (c !== '.' && !(c in legend)) fail(`map uses "${c}" at column ${x}, row ${y}, which is not in the legend`);
-  }));
+  map.forEach((r, y) =>
+    [...r].forEach((c, x) => {
+      if (c !== '.' && !(c in legend)) fail(`map uses "${c}" at column ${x}, row ${y}, which is not in the legend`);
+    }),
+  );
 
   const area = (v: unknown, what: string): Rect => {
     const o = object(v, what);
@@ -104,7 +128,8 @@ export function loadLevel(raw: unknown): LevelDef {
     const w = whole(o.w, `${what} w`, 1, cols - x);
     const h = whole(o.h, `${what} h`, 1, rows - y);
     for (let cy = y; cy < y + h; cy++) {
-      for (let cx = x; cx < x + w; cx++) if (kindAt[cy * cols + cx]) fail(`${what} overlaps a brick at column ${cx}, row ${cy}`);
+      for (let cx = x; cx < x + w; cx++)
+        if (kindAt[cy * cols + cx]) fail(`${what} overlaps a brick at column ${cx}, row ${cy}`);
     }
     return { x, y, w, h };
   };
@@ -125,7 +150,8 @@ export function loadLevel(raw: unknown): LevelDef {
   };
   tanks.forEach((t, i) => {
     if (tanks.slice(0, i).some((o) => overlap(o, t))) fail(`tank ${i} overlaps another tank`);
-    for (let x = t.x; x < t.x + t.w; x++) if (!holds(x, t.y + t.h, 'n')) fail(`tank ${i} leaks at column ${x}, row ${t.y + t.h}`);
+    for (let x = t.x; x < t.x + t.w; x++)
+      if (!holds(x, t.y + t.h, 'n')) fail(`tank ${i} leaks at column ${x}, row ${t.y + t.h}`);
     for (let y = t.y; y < t.y + t.h; y++) {
       if (!holds(t.x - 1, y, 'e')) fail(`tank ${i} leaks at column ${t.x - 1}, row ${y}`);
       if (!holds(t.x + t.w, y, 'w')) fail(`tank ${i} leaks at column ${t.x + t.w}, row ${y}`);
@@ -148,7 +174,10 @@ export function loadLevel(raw: unknown): LevelDef {
       }
     }
   };
-  const launcher = { x: number(l.x, 'launcher x', 0.5, cols - 0.5), y: number(l.y ?? rows - 0.5, 'launcher y', 0.5, rows) };
+  const launcher = {
+    x: number(l.x, 'launcher x', 0.5, cols - 0.5),
+    y: number(l.y ?? rows - 0.5, 'launcher y', 0.5, rows),
+  };
   clear(launcher.x, launcher.y, 0.25, 'the launcher');
 
   const pickups: PickupDef[] = list(root.pickups ?? [], 'pickups').map((v, i) => {
@@ -167,10 +196,13 @@ export function loadLevel(raw: unknown): LevelDef {
     name: text(root.name, 'name'),
     hint: root.hint === undefined ? '' : text(root.hint, 'hint'),
     seed: whole(root.seed, 'seed', 0, 0xffffffff),
-    cols, rows,
+    cols,
+    rows,
     balls: whole(root.balls, 'balls', 1, 200),
     volleys: whole(root.volleys, 'volleys', 1, 99),
-    launcher, bricks, tanks,
+    launcher,
+    bricks,
+    tanks,
     fire: { ...fireArea, need, look: text(f.look, 'fire look') },
     pickups,
   };

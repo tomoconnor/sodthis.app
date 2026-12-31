@@ -76,7 +76,14 @@ export class Sounds {
   }
 
   private tone(
-    name: string, gap: number, type: OscillatorType, from: number, to: number, length: number, volume: number, delay = 0,
+    name: string,
+    gap: number,
+    type: OscillatorType,
+    from: number,
+    to: number,
+    length: number,
+    volume: number,
+    delay = 0,
   ): void {
     if (!this.ready(name, gap)) return;
     const { gain, at } = this.envelope(length, volume, delay);

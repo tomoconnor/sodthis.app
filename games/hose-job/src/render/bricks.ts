@@ -80,7 +80,12 @@ function steel(g: G, s: number): void {
   g.lineTo(0, s);
   g.fill();
   g.fillStyle = '#8b98bb';
-  for (const [x, y] of [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) {
+  for (const [x, y] of [
+    [0.2, 0.2],
+    [0.8, 0.2],
+    [0.2, 0.8],
+    [0.8, 0.8],
+  ]) {
     g.beginPath();
     g.arc(x * s, y * s, s * 0.06, 0, Math.PI * 2);
     g.fill();

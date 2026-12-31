@@ -6,9 +6,17 @@ import { cell, DOWN, driveTo, ledger, level, misplaced, run, STILL, UP, wander }
 const heap = { gem: 'a', x: 31, z: 18, radius: 14, height: 10 };
 /** A room split by a locked gate, with a full heap behind it and one pad of each kind. */
 const split = () => {
-  const map = Array.from({ length: 92 }, (_, z) => (z === 0 || z === 91 ? '#'.repeat(62) : z >= 38 && z < 41 ? `#${'#'.repeat(17)}${'.'.repeat(26)}${'#'.repeat(17)}#` : `#${'.'.repeat(60)}#`));
+  const map = Array.from({ length: 92 }, (_, z) =>
+    z === 0 || z === 91
+      ? '#'.repeat(62)
+      : z >= 38 && z < 41
+        ? `#${'#'.repeat(17)}${'.'.repeat(26)}${'#'.repeat(17)}#`
+        : `#${'.'.repeat(60)}#`,
+  );
   return level(60, 90, {
-    map, start: { x: 31, z: 75 }, pits: [{ id: 'pit', x: 46, z: 76, w: 6, d: 6 }],
+    map,
+    start: { x: 31, z: 75 },
+    pits: [{ id: 'pit', x: 46, z: 76, w: 6, d: 6 }],
     heaps: [heap, { gem: 'b', x: 14, z: 62, radius: 10, height: 6 }, { gem: 'a', x: 31, z: 44, radius: 7, height: 5 }],
     gates: [{ id: 'g', opens: 'North', x: 18, z: 38, w: 26, d: 3 }],
     pads: [
@@ -171,19 +179,53 @@ describe('save and load', () => {
 
   it('refuses a snapshot that is damaged, from another version or for another level', () => {
     const good = played(200).snapshot();
-    const bad = (change: (s: { -readonly [K in keyof Snapshot]: Snapshot[K] }) => void): (() => Sim) => () => {
-      const s = copy(good);
-      change(s);
-      return Sim.restore(split(), s);
-    };
+    const bad =
+      (change: (s: { -readonly [K in keyof Snapshot]: Snapshot[K] }) => void): (() => Sim) =>
+      () => {
+        const s = copy(good);
+        change(s);
+        return Sim.restore(split(), s);
+      };
     expect(() => Sim.restore(LEVEL, good)).toThrow('level');
-    expect(bad((s) => { s.version = 99; })).toThrow('version');
-    expect(bad((s) => { s.gems[0][1] += 1; })).toThrow('gem count');
-    expect(bad((s) => { s.gems[0][0] = 0; })).toThrow('gems');
-    expect(bad((s) => { s.gems.pop(); })).toThrow('gem types');
-    expect(bad((s) => { s.money = -5; })).toThrow('numbers');
-    expect(bad((s) => { s.paid[0] = 1e9; })).toThrow('payments');
-    expect(bad((s) => { s.dozer.x = Number.NaN; })).toThrow('dozer');
-    expect(bad((s) => { s.dozer.hx = 3; })).toThrow('heading');
+    expect(
+      bad((s) => {
+        s.version = 99;
+      }),
+    ).toThrow('version');
+    expect(
+      bad((s) => {
+        s.gems[0][1] += 1;
+      }),
+    ).toThrow('gem count');
+    expect(
+      bad((s) => {
+        s.gems[0][0] = 0;
+      }),
+    ).toThrow('gems');
+    expect(
+      bad((s) => {
+        s.gems.pop();
+      }),
+    ).toThrow('gem types');
+    expect(
+      bad((s) => {
+        s.money = -5;
+      }),
+    ).toThrow('numbers');
+    expect(
+      bad((s) => {
+        s.paid[0] = 1e9;
+      }),
+    ).toThrow('payments');
+    expect(
+      bad((s) => {
+        s.dozer.x = Number.NaN;
+      }),
+    ).toThrow('dozer');
+    expect(
+      bad((s) => {
+        s.dozer.hx = 3;
+      }),
+    ).toThrow('heading');
   });
 });

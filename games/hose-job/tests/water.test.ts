@@ -7,9 +7,16 @@ const D = { D: { kind: 'door', hp: 1 } } as const;
 /** Breaks every door, then runs the water until it is still, checking the ledger on every tick. */
 function pour(map: string[], tanks: Rect[], fire?: Rect, need = 99, legend = {}): { sim: Sim; ticks: number } {
   const base = board(map);
-  const sim = new Sim(board(map, { ...D, ...legend }, {
-    tanks, fire: { ...(fire ?? base.fire), need: need * WATER_PER_BRICK, look: 'car' },
-  }));
+  const sim = new Sim(
+    board(
+      map,
+      { ...D, ...legend },
+      {
+        tanks,
+        fire: { ...(fire ?? base.fire), need: need * WATER_PER_BRICK, look: 'car' },
+      },
+    ),
+  );
   Object.defineProperty(sim, 'judge', { value: () => {} });
   sim.fire(0);
   sim.recall();
@@ -37,9 +44,15 @@ const inRect = (sim: Sim, r: Rect): number => {
 
 describe('water', () => {
   it('stays put, and costs nothing, until something breaks', () => {
-    const sim = new Sim(board(['......', '#....#', '#....#', '######', '......', '......'], {}, {
-      tanks: [{ x: 1, y: 1, w: 4, h: 2 }],
-    }));
+    const sim = new Sim(
+      board(
+        ['......', '#....#', '#....#', '######', '......', '......'],
+        {},
+        {
+          tanks: [{ x: 1, y: 1, w: 4, h: 2 }],
+        },
+      ),
+    );
     const before = sim.water.vol.slice();
     sim.water.wake();
     sim.water.step();
@@ -53,7 +66,9 @@ describe('water', () => {
   });
 
   it('opens cells on the very tick the brick breaks', () => {
-    const sim = new Sim(board(['...', '#.#', '#D#', '...', '...'], D, { tanks: [{ x: 1, y: 1, w: 1, h: 1 }], balls: 1 }));
+    const sim = new Sim(
+      board(['...', '#.#', '#D#', '...', '...'], D, { tanks: [{ x: 1, y: 1, w: 1, h: 1 }], balls: 1 }),
+    );
     sim.fire(0);
     while (sim.stands(3)) sim.step();
     expect(sim.water.vol.slice(2 * SUB * sim.water.w).some((v) => v > 0)).toBe(true);
@@ -93,34 +108,58 @@ describe('water', () => {
   });
 
   it('runs down a deflector instead of soaking through it', () => {
-    const { sim } = pour(['.....', '#.#..', '#D#..', '.L...', '###..', '.....', '.....'], [{ x: 1, y: 1, w: 1, h: 1 }], undefined, 99, {
-      L: { kind: 'deflector', corner: 'sw' },
-    });
+    const { sim } = pour(
+      ['.....', '#.#..', '#D#..', '.L...', '###..', '.....', '.....'],
+      [{ x: 1, y: 1, w: 1, h: 1 }],
+      undefined,
+      99,
+      {
+        L: { kind: 'deflector', corner: 'sw' },
+      },
+    );
     expect(inRect(sim, { x: 0, y: 3, w: 1, h: 1 })).toBeLessThan(0.02);
     expect(sim.water.drained).toBeGreaterThan(sim.totalWater * 0.9);
   });
 
   it('does not favour either side', () => {
-    const { sim } = pour(['.......', '..#.#..', '..#.#..', '..#D#..', '.......', '...#...', '.......', '.......'], [{ x: 3, y: 1, w: 1, h: 2 }]);
-    const { sim: left } = pour(['.......', '..#.#..', '..#.#..', '..#D#..', '.......', '...#...', '...#...', '...#...'], [{ x: 3, y: 1, w: 1, h: 2 }], { x: 0, y: 6, w: 3, h: 2 });
+    const { sim } = pour(
+      ['.......', '..#.#..', '..#.#..', '..#D#..', '.......', '...#...', '.......', '.......'],
+      [{ x: 3, y: 1, w: 1, h: 2 }],
+    );
+    const { sim: left } = pour(
+      ['.......', '..#.#..', '..#.#..', '..#D#..', '.......', '...#...', '...#...', '...#...'],
+      [{ x: 3, y: 1, w: 1, h: 2 }],
+      { x: 0, y: 6, w: 3, h: 2 },
+    );
     // It splits over the brick in the middle; the fire on the left catches that half.
     expect(left.water.used / left.totalWater).toBeCloseTo(0.5, 1);
     expect(sim.water.drained).toBeGreaterThan(sim.totalWater * 0.95);
   });
 
   it('is used by the fire up to exactly what it needs, and no more', () => {
-    const { sim } = pour(['.....', '#...#', '#DDD#', '#...#', '#...#', '#####'], [{ x: 1, y: 1, w: 3, h: 1 }], { x: 1, y: 3, w: 3, h: 2 }, 2);
+    const { sim } = pour(
+      ['.....', '#...#', '#DDD#', '#...#', '#...#', '#####'],
+      [{ x: 1, y: 1, w: 3, h: 1 }],
+      { x: 1, y: 3, w: 3, h: 2 },
+      2,
+    );
     expect(sim.water.used).toBe(2 * WATER_PER_BRICK);
     expect(sim.water.onBoard()).toBe(WATER_PER_BRICK);
   });
 
   it('pours down through the fire and is only used once it lands', () => {
-    const sim = new Sim(board(['...', '#.#', '#D#', '#.#', '#.#', '#.#', '###', '...'], D, {
-      tanks: [{ x: 1, y: 1, w: 1, h: 1 }], fire: { x: 1, y: 3, w: 1, h: 3, need: WATER_PER_BRICK, look: 'car' },
-    }));
+    const sim = new Sim(
+      board(['...', '#.#', '#D#', '#.#', '#.#', '#.#', '###', '...'], D, {
+        tanks: [{ x: 1, y: 1, w: 1, h: 1 }],
+        fire: { x: 1, y: 3, w: 1, h: 3, need: WATER_PER_BRICK, look: 'car' },
+      }),
+    );
     sim.fire(0);
     sim.recall();
-    (sim as unknown as { damage(i: number, n: number): void }).damage(sim.level.bricks.findIndex((b) => b.kind === 'door'), 1);
+    (sim as unknown as { damage(i: number, n: number): void }).damage(
+      sim.level.bricks.findIndex((b) => b.kind === 'door'),
+      1,
+    );
     while (sim.water.used === 0) sim.step();
     // It has reached the floor, three bricks below the top of the fire.
     expect(inRect(sim, { x: 1, y: 5, w: 1, h: 1 })).toBeGreaterThan(0);
@@ -133,7 +172,9 @@ describe('water', () => {
     const rand = () => (s = (Math.imul(s, 48271) >>> 0) % 2147483647) / 2147483647;
     let slowest = 0;
     for (let n = 0; n < 60; n++) {
-      const cave = Array.from({ length: 9 }, () => Array.from({ length: 10 }, () => (rand() < 0.3 ? '#' : '.')).join(''));
+      const cave = Array.from({ length: 9 }, () =>
+        Array.from({ length: 10 }, () => (rand() < 0.3 ? '#' : '.')).join(''),
+      );
       const map = ['..........', '#........#', '#........#', '#DDDDDDDD#', ...cave];
       slowest = Math.max(slowest, pour(map, [{ x: 1, y: 1, w: 8, h: 2 }]).ticks);
     }

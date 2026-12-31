@@ -19,8 +19,7 @@ export interface DozerStats {
 }
 
 export type Purchase =
-  | { readonly kind: 'gate'; readonly gate: number }
-  | { readonly kind: 'dozer'; readonly stats: Partial<DozerStats> };
+  { readonly kind: 'gate'; readonly gate: number } | { readonly kind: 'dozer'; readonly stats: Partial<DozerStats> };
 
 export interface GemType {
   readonly id: string;
@@ -78,4 +77,5 @@ export interface Input {
   readonly z: number;
 }
 
-export const inRect = (r: Rect, x: number, z: number): boolean => x >= r.x && x < r.x + r.w && z >= r.z && z < r.z + r.d;
+export const inRect = (r: Rect, x: number, z: number): boolean =>
+  x >= r.x && x < r.x + r.w && z >= r.z && z < r.z + r.d;

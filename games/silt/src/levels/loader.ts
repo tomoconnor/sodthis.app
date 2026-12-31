@@ -162,7 +162,10 @@ export function parseLevel(json: unknown): LevelDef {
     if (total > 0 && ids.length === 0) fail(colorName, 'has sand but no block');
     if (total === 0 && ids.length > 0) fail(colorName, 'has a block but no sand');
     if (ids.length === 0) return;
-    allocate(total, ids.map((i) => shapes[i].w * shapes[i].h)).forEach((capacity, n) => {
+    allocate(
+      total,
+      ids.map((i) => shapes[i].w * shapes[i].h),
+    ).forEach((capacity, n) => {
       if (capacity === 0) fail(`blocks[${ids[n]}]`, `there is too little ${colorName} sand to go round`);
       blocks[ids[n]] = { ...shapes[ids[n]], capacity };
     });

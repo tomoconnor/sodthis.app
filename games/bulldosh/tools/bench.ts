@@ -7,7 +7,9 @@ import { DOZER, level } from '../tests/helpers';
 
 const TARGET_MS = 5;
 const TICKS = 6000;
-const sim = new Sim(level(150, 150, { dozer: { ...DOZER, width: 15, height: 7, power: 2000, plates: 4 }, start: { x: 75, z: 75 } }));
+const sim = new Sim(
+  level(150, 150, { dozer: { ...DOZER, width: 15, height: 7, power: 2000, plates: 4 }, start: { x: 75, z: 75 } }),
+);
 // A bed over the whole floor, so the blade is never short of gems.
 const { field } = sim;
 let gems = 0;
@@ -29,7 +31,8 @@ for (let k = 0; k < TICKS; k++) {
   const t = performance.now();
   sim.step(input);
   const ms = performance.now() - t;
-  for (let i = field.sold.reduce((s, n) => s + n, 0) - sold; i > 0; i--) field.put(30 * sim.level.w + 30 + (i % 60), 0, 1);
+  for (let i = field.sold.reduce((s, n) => s + n, 0) - sold; i > 0; i--)
+    field.put(30 * sim.level.w + 30 + (i % 60), 0, 1);
   if (k < 500) continue; // JIT warm-up
   samples.push(ms);
   load += sim.load;
@@ -39,9 +42,13 @@ for (let k = 0; k < TICKS; k++) {
 samples.sort((a, b) => a - b);
 const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
 const at = (p: number): string => samples[Math.floor(samples.length * p)].toFixed(3);
-console.log(`${samples.length} ticks, ${field.remaining().reduce((a, b) => a + b, 0)} gems on ${sim.level.w} x ${sim.level.h} cells`);
-console.log(`average weight on the blade ${Math.round(load / samples.length)}, over 300 on ${Math.round((100 * full) / samples.length)}% of ticks, `
-  + `${Math.round(active / samples.length)} cells active`);
+console.log(
+  `${samples.length} ticks, ${field.remaining().reduce((a, b) => a + b, 0)} gems on ${sim.level.w} x ${sim.level.h} cells`,
+);
+console.log(
+  `average weight on the blade ${Math.round(load / samples.length)}, over 300 on ${Math.round((100 * full) / samples.length)}% of ticks, ` +
+    `${Math.round(active / samples.length)} cells active`,
+);
 console.log(`mean ${mean.toFixed(3)} ms, p50 ${at(0.5)}, p95 ${at(0.95)}, p99 ${at(0.99)}, max ${at(0.9999)}`);
 const pass = Number(at(0.99)) < TARGET_MS;
 console.log(pass ? `p99 is under the ${TARGET_MS} ms target.` : `MISSED the ${TARGET_MS} ms target.`);

@@ -7,10 +7,15 @@ const wide = (y: number, multiplier: number): GateDef => ({ x: 0, y, w: 10, mult
 
 /** Fire one soldier and run until every copy is past the gates; the horde is too far off to meet them. */
 function oneShot(gates: GateDef[], agentCap: number, ticks = 290): Sim {
-  const sim = new Sim(makeLevel({
-    gates, cannon: { fireRate: 0.1, startX: 5 },
-    field: { width: 10, length: 128 }, horde: { size: 50, speed: 0.05, frontY: 120 },
-  }), { agentCap });
+  const sim = new Sim(
+    makeLevel({
+      gates,
+      cannon: { fireRate: 0.1, startX: 5 },
+      field: { width: 10, length: 128 },
+      horde: { size: 50, speed: 0.05, frontY: 120 },
+    }),
+    { agentCap },
+  );
   for (let t = 0; t < ticks; t++) sim.step();
   expect(sim.ledger.fired).toBe(1);
   expect(sim.status).toBe('playing');
@@ -54,14 +59,22 @@ describe('gates', () => {
   });
 
   it('catches soldiers moving many gates per tick', () => {
-    const sim = new Sim(makeLevel({
-      gates: [wide(8, 2), wide(9, 3), wide(10, 5)], cannon: { fireRate: 0.1, startX: 5 },
-    }));
+    const sim = new Sim(
+      makeLevel({
+        gates: [wide(8, 2), wide(9, 3), wide(10, 5)],
+        cannon: { fireRate: 0.1, startX: 5 },
+      }),
+    );
     sim.step();
     // Step the mover directly: steering limits speed, but the sweep must not rely on that.
     const { blue } = sim;
-    (sim as unknown as { move(c: typeof blue, i: number, dx: number, dy: number, b: boolean): number })
-      .move(blue, 0, 0, 20, true);
+    (sim as unknown as { move(c: typeof blue, i: number, dx: number, dy: number, b: boolean): number }).move(
+      blue,
+      0,
+      0,
+      20,
+      true,
+    );
     expect(blue.y[0]).toBeGreaterThan(20);
     expect(blue.strength[0]).toBeGreaterThan(0);
     // Copies made by one gate still have the later gates ahead of them.
@@ -75,11 +88,16 @@ describe('gates', () => {
   });
 
   it('keeps firing at the cap by fusing soldiers with the same history, losing none', () => {
-    const sim = new Sim(makeLevel({
-      gates: [wide(6, 99)], cannon: { fireRate: 10, startX: 5 }, horde: { size: 1, speed: 0.05, frontY: 38 },
-      // An unbreakable wall, so the crowd piles up.
-      hedges: [{ x: 0, y: 30, w: 10, h: 1, health: 1e6 }],
-    }), { agentCap: 60 });
+    const sim = new Sim(
+      makeLevel({
+        gates: [wide(6, 99)],
+        cannon: { fireRate: 10, startX: 5 },
+        horde: { size: 1, speed: 0.05, frontY: 38 },
+        // An unbreakable wall, so the crowd piles up.
+        hedges: [{ x: 0, y: 30, w: 10, h: 1, health: 1e6 }],
+      }),
+      { agentCap: 60 },
+    );
     for (let t = 0; t < 900; t++) {
       sim.step();
       expectBalanced(sim);

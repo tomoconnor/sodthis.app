@@ -10,7 +10,11 @@ if (!app) throw new Error('Missing #app');
 /** On a phone that cannot keep up, slow the game down rather than fall further behind. */
 const MAX_STEPS_PER_FRAME = 4;
 
-const element = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, parent: HTMLElement): HTMLElementTagNameMap[K] => {
+const element = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  name: string,
+  parent: HTMLElement,
+): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
   e.className = name;
   parent.append(e);
@@ -72,7 +76,8 @@ function start(root: HTMLElement): void {
       steps++;
       view.stepped();
       for (const i of sim.bought) {
-        if (sim.level.pads[i].buy.kind === 'gate') say('Gate open. That is all there is in this test build: keep pushing, or restart.', 9);
+        if (sim.level.pads[i].buy.kind === 'gate')
+          say('Gate open. That is all there is in this test build: keep pushing, or restart.', 9);
         else say(`${sim.level.pads[i].label} fitted.`, 3);
       }
     }

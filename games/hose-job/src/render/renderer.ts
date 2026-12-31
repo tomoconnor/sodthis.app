@@ -28,7 +28,10 @@ export class Renderer {
   rush = 0;
   hiss = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly sim: Sim) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly sim: Sim,
+  ) {
     this.g = canvas.getContext('2d')!;
     this.flashAt = new Float64Array(sim.level.bricks.length).fill(-Infinity);
     this.look = LOOKS[sim.level.fire.look] ?? LOOKS.hatchback;
@@ -41,7 +44,12 @@ export class Renderer {
   shatter(brick: number): void {
     if (this.calm) return;
     const { x, y, w, h, kind } = this.sim.level.bricks[brick];
-    const colors = kind === 'door' ? ['#c23a3a', '#8f2430', '#ffd3a8'] : kind === 'bomb' ? ['#ffb52e', '#e2562a', '#23262f'] : ['#626b85', '#7b85a2'];
+    const colors =
+      kind === 'door'
+        ? ['#c23a3a', '#8f2430', '#ffd3a8']
+        : kind === 'bomb'
+          ? ['#ffb52e', '#e2562a', '#23262f']
+          : ['#626b85', '#7b85a2'];
     this.particles.shatter(x, y, w, h, colors);
   }
 
@@ -205,7 +213,10 @@ export class Renderer {
       flush(false);
     }
     this.rush = Math.min(1, fallingCells / 260);
-    for (const [cells, alpha] of [[mist, 0.3], [spray, 0.65]] as const) {
+    for (const [cells, alpha] of [
+      [mist, 0.3],
+      [spray, 0.65],
+    ] as const) {
       g.globalAlpha = alpha;
       for (let i = 0; i < cells.length; i += 2) g.fillRect(cells[i], cells[i + 1], px, px);
     }

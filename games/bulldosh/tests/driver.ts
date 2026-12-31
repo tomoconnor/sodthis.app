@@ -34,7 +34,8 @@ export function measureYield(level: Level, stats: Partial<DozerStats>, seconds: 
       for (let x = 8; x < w - 8; x += 2) {
         if (!stand[z * w + x]) continue;
         let near = 0;
-        for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) near += Math.min(4, total[(z + dz) * w + x + dx]);
+        for (let dz = -5; dz <= 5; dz++)
+          for (let dx = -5; dx <= 5; dx++) near += Math.min(4, total[(z + dz) * w + x + dx]);
         const score = near / (12 + Math.hypot(x - sim.x, z - sim.z) + Math.hypot(x - pit.x, z - pit.z));
         if (score <= best) continue;
         best = score;
@@ -73,5 +74,11 @@ export function measureYield(level: Level, stats: Partial<DozerStats>, seconds: 
     trips++;
   }
   const time = sim.tick * DT;
-  return { rate: (sim.money * 60) / time, trip: sim.money / trips, kept: delivered / Math.max(1, loaded), speed: travelled / time, stuck };
+  return {
+    rate: (sim.money * 60) / time,
+    trip: sim.money / trips,
+    kept: delivered / Math.max(1, loaded),
+    speed: travelled / time,
+    stuck,
+  };
 }

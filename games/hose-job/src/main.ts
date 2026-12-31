@@ -172,18 +172,20 @@ button('mute').addEventListener('click', () => {
 });
 
 function showMenu(): void {
-  $('#levels').replaceChildren(...LEVELS.map((level, i) => {
-    const b = document.createElement('button');
-    const won = save.data.won.includes(level.id);
-    b.type = 'button';
-    b.innerHTML = `<b>${i + 1}</b><span>${level.name}</span>${won ? '<i aria-label="done">✓</i>' : ''}`;
-    if (i === index) b.setAttribute('aria-current', 'true');
-    b.addEventListener('click', () => {
-      dialog.close();
-      open(i);
-    });
-    return b;
-  }));
+  $('#levels').replaceChildren(
+    ...LEVELS.map((level, i) => {
+      const b = document.createElement('button');
+      const won = save.data.won.includes(level.id);
+      b.type = 'button';
+      b.innerHTML = `<b>${i + 1}</b><span>${level.name}</span>${won ? '<i aria-label="done">✓</i>' : ''}`;
+      if (i === index) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', () => {
+        dialog.close();
+        open(i);
+      });
+      return b;
+    }),
+  );
   $<HTMLInputElement>('#calm').checked = isCalm();
   dialog.showModal();
 }
@@ -230,8 +232,10 @@ function updateHud(): void {
   const wasted = sim.totalWater - sim.water.drained < sim.level.fire.need;
   $('.panel h1').textContent = won ? 'Fire’s out!' : wasted ? 'Not enough water left' : 'Out of volleys';
   $('.panel p').textContent = won
-    ? LOOKS[sim.level.fire.look]?.after ?? ''
-    : wasted ? 'It went the wrong way.' : 'The fire is still going.';
+    ? (LOOKS[sim.level.fire.look]?.after ?? '')
+    : wasted
+      ? 'It went the wrong way.'
+      : 'The fire is still going.';
   button('again').textContent = won ? 'Play again' : 'Restart';
   button('next').textContent = !won ? 'Undo last volley' : last ? 'All levels' : 'Next level';
 }
@@ -250,6 +254,11 @@ function frame(now: number): void {
 }
 
 showMute();
-open(Math.max(0, LEVELS.findIndex((l) => l.id === save.data.last)));
+open(
+  Math.max(
+    0,
+    LEVELS.findIndex((l) => l.id === save.data.last),
+  ),
+);
 new ResizeObserver(() => renderer.resize()).observe(stage);
 requestAnimationFrame(frame);

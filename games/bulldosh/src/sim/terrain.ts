@@ -42,7 +42,8 @@ function dilate(from: Uint8Array, w: number, h: number, r: number, box: boolean,
     for (let x = 0; x < w; x++) {
       const c = z * w + x;
       if (!from[c]) continue;
-      const inside = x > 0 && x < w - 1 && z > 0 && z < h - 1 && from[c - 1] && from[c + 1] && from[c - w] && from[c + w];
+      const inside =
+        x > 0 && x < w - 1 && z > 0 && z < h - 1 && from[c - 1] && from[c + 1] && from[c - w] && from[c + w];
       if (inside) {
         visit(c);
         continue;
@@ -59,7 +60,9 @@ function dilate(from: Uint8Array, w: number, h: number, r: number, box: boolean,
 /** Cells where the middle of a dozer with this blade can be. */
 export function standable(solid: Uint8Array, w: number, h: number, width: number): Uint8Array {
   const out = new Uint8Array(w * h).fill(1);
-  dilate(solid, w, h, dozerRadius(width), true, (c) => { out[c] = 0; });
+  dilate(solid, w, h, dozerRadius(width), true, (c) => {
+    out[c] = 0;
+  });
   return out;
 }
 
@@ -74,7 +77,9 @@ export function groundHeights(solid: Uint8Array, w: number, h: number, widths: r
   const reach = new Uint8Array(w * h).fill(1);
   for (const width of widths) {
     const covered = new Uint8Array(w * h);
-    dilate(standable(solid, w, h, width), w, h, width / 2, false, (c) => { covered[c] = 1; });
+    dilate(standable(solid, w, h, width), w, h, width / 2, false, (c) => {
+      covered[c] = 1;
+    });
     for (let c = 0; c < reach.length; c++) reach[c] &= covered[c];
   }
   const ground = new Uint8Array(w * h).fill(255);

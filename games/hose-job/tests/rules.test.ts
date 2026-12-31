@@ -5,11 +5,26 @@ import { board, finish, ledger } from './helpers';
 /** Tank on top. The left door pours on the fire, the right one off the board. Straight up hits nothing. */
 const twoDoors = (extra: Partial<LevelDef> = {}): LevelDef =>
   board(
-    ['.........', '#.......#', '#.......#', '#L#####R#', '..#...#..', '..#...#..', '..#...#..', '###......', '.........', '.........'],
+    [
+      '.........',
+      '#.......#',
+      '#.......#',
+      '#L#####R#',
+      '..#...#..',
+      '..#...#..',
+      '..#...#..',
+      '###......',
+      '.........',
+      '.........',
+    ],
     { L: { kind: 'door', hp: 5 }, R: { kind: 'door', hp: 5 } },
     {
-      tanks: [{ x: 1, y: 1, w: 7, h: 2 }], balls: 10, volleys: 3, launcher: { x: 7.5, y: 9.5 },
-      fire: { x: 0, y: 5, w: 2, h: 2, need: 4 * WATER_PER_BRICK, look: 'car' }, ...extra,
+      tanks: [{ x: 1, y: 1, w: 7, h: 2 }],
+      balls: 10,
+      volleys: 3,
+      launcher: { x: 7.5, y: 9.5 },
+      fire: { x: 0, y: 5, w: 2, h: 2, need: 4 * WATER_PER_BRICK, look: 'car' },
+      ...extra,
     },
   );
 const LEFT = (l: LevelDef) => l.bricks.findIndex((b) => b.kind === 'door' && b.x === 1);

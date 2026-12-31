@@ -34,7 +34,10 @@ describe('the solver', () => {
 
   it('drops moves that are not needed, and rejects illegal lines', () => {
     const level = parseLevel(levelJson(easy));
-    const padded = [{ block: 0, x: 0, y: 2 }, { block: 0, x: 0, y: 1 }];
+    const padded = [
+      { block: 0, x: 0, y: 2 },
+      { block: 0, x: 0, y: 1 },
+    ];
     expect(shorten(level, padded)).toEqual([{ block: 0, x: 0, y: 1 }]);
     expect(replay(level, [{ block: 0, x: 1, y: 1 }]).won).toBe(false);
   });

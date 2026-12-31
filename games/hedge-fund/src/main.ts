@@ -61,7 +61,10 @@ function endless(): void {
 }
 
 function restart(): void {
-  if (!run) return play(index);
+  if (!run) {
+    play(index);
+    return;
+  }
   save.data.run = null;
   endless();
 }
@@ -128,11 +131,21 @@ function playSounds(): void {
   const e = sim.events;
   for (let i = 0; i < e.count; i++) {
     switch (e.type[i]) {
-      case EventType.Fire: sounds.fire(); break;
-      case EventType.Gate: sounds.gate(sim.gates[e.a[i]].multiplier); break;
-      case EventType.Hit: sounds.hit(); break;
-      case EventType.HedgeBreak: sounds.snip(); break;
-      case EventType.Breach: sounds.breach(); break;
+      case EventType.Fire:
+        sounds.fire();
+        break;
+      case EventType.Gate:
+        sounds.gate(sim.gates[e.a[i]].multiplier);
+        break;
+      case EventType.Hit:
+        sounds.hit();
+        break;
+      case EventType.HedgeBreak:
+        sounds.snip();
+        break;
+      case EventType.Breach:
+        sounds.breach();
+        break;
     }
   }
 }
@@ -141,7 +154,10 @@ function finish(): void {
   mode = 'over';
   const won = sim.status === 'won';
   sounds.end(won);
-  if (run) return finishRound(run, won);
+  if (run) {
+    finishRound(run, won);
+    return;
+  }
   if (won) save.win(sim.level.id);
   hud.finish(sim, index + 1 < LEVELS.length ? index + 1 : null);
 }
@@ -152,7 +168,12 @@ function finishRound(ended: EndlessRun, won: boolean): void {
   save.data.bestRounds = Math.max(save.data.bestRounds, cleared);
   const killed = ended.killed + sim.ledger.cancelled;
   const next = won
-    ? { ...ended, round: ended.round + 1, killed, health: Math.min(1, sim.health / sim.level.player.health + ROUND_HEAL) }
+    ? {
+        ...ended,
+        round: ended.round + 1,
+        killed,
+        health: Math.min(1, sim.health / sim.level.player.health + ROUND_HEAL),
+      }
     : null;
   save.data.run = next;
   save.write();

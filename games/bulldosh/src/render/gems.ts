@@ -30,7 +30,17 @@ const turns = new Float32Array(256 * 9);
   }
 }
 
-interface Falling { x: number; y: number; z: number; vx: number; vy: number; vz: number; floor: number; turn: number; type: number }
+interface Falling {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  floor: number;
+  turn: number;
+  type: number;
+}
 
 export interface ViewRange {
   readonly z0: number;
@@ -70,7 +80,9 @@ export class GemView {
         this.capacity,
       );
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3).setUsage(
+        THREE.DynamicDrawUsage,
+      );
       mesh.frustumCulled = false;
       mesh.count = 0;
       this.group.add(mesh);
@@ -138,9 +150,15 @@ export class GemView {
     const x = tx + dx + r();
     const z = tz + dz + r();
     this.falling.push({
-      x, z, y: groundY(field.ground[from]) + 0.7 + Math.min(3, field.total[from]) * 0.4, type,
-      vx: (tx - x) * 2.2 + r() * 3, vz: (tz - z) * 2.2 + r() * 3, vy: 3 + Math.random() * 4,
-      floor: pit ? -3.2 : groundY(field.ground[to]) + field.total[to] * GEM_RISE * 0.6, turn: Math.floor(Math.random() * 256),
+      x,
+      z,
+      y: groundY(field.ground[from]) + 0.7 + Math.min(3, field.total[from]) * 0.4,
+      type,
+      vx: (tx - x) * 2.2 + r() * 3,
+      vz: (tz - z) * 2.2 + r() * 3,
+      vy: 3 + Math.random() * 4,
+      floor: pit ? -3.2 : groundY(field.ground[to]) + field.total[to] * GEM_RISE * 0.6,
+      turn: Math.floor(Math.random() * 256),
     });
   }
 
@@ -225,7 +243,15 @@ export class GemView {
             }
           }
           const y = groundY(ground[c]) + (j + 0.55 + rand[(k + 2) & (N - 1)] * 0.3) * GEM_RISE;
-          put(type, gx, y, gz, (k * 7) & 255, ((j === n - 1 ? 0.8 : 0.52) + rand[(k + 3) & (N - 1)] * 0.26) * high, 0.86 + rand[(k + 4) & (N - 1)] * 0.24);
+          put(
+            type,
+            gx,
+            y,
+            gz,
+            (k * 7) & 255,
+            ((j === n - 1 ? 0.8 : 0.52) + rand[(k + 3) & (N - 1)] * 0.26) * high,
+            0.86 + rand[(k + 4) & (N - 1)] * 0.24,
+          );
         }
       }
     }
@@ -241,7 +267,15 @@ export class GemView {
         this.falling.pop();
         continue;
       }
-      put(f.type, f.x, f.y, f.z, (f.turn + Math.floor(f.y * 3) + 256) & 255, f.y < 0 ? Math.max(0.25, 1 + f.y * 0.25) : 1, 1);
+      put(
+        f.type,
+        f.x,
+        f.y,
+        f.z,
+        (f.turn + Math.floor(f.y * 3) + 256) & 255,
+        f.y < 0 ? Math.max(0.25, 1 + f.y * 0.25) : 1,
+        1,
+      );
     }
 
     this.drawn = 0;

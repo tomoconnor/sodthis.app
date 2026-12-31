@@ -30,9 +30,14 @@ if (!level) throw new Error(`No level "${target}". There are: ${LEVELS.map((l) =
 
 const started = performance.now();
 const result = solve(level, {
-  step: whole('step'), beam: whole('beam'), maxRuns: whole('max-runs'), minWindow: whole('min-window'),
+  step: whole('step'),
+  beam: whole('beam'),
+  maxRuns: whole('max-runs'),
+  minWindow: whole('min-window'),
 });
-console.log(`${level.name}: ${result.runs} volleys simulated in ${((performance.now() - started) / 1000).toFixed(1)} s`);
+console.log(
+  `${level.name}: ${result.runs} volleys simulated in ${((performance.now() - started) / 1000).toFixed(1)} s`,
+);
 if (result.status === 'solved') {
   console.log(`SOLVED in ${result.shots.length}: aim ${result.shots.map((s) => s.aim).join(', then ')}`);
   console.log(`Winning aims in a row around each shot: ${result.windows.join(', ')}`);

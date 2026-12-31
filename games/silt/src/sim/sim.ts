@@ -1,4 +1,11 @@
-import { COLORS, DRAIN_INTERVAL, GRAINS_PER_CELL as G, STRAY_FRACTION, SWEEP_SHIFT, UNITS_PER_CELL as U } from './constants';
+import {
+  COLORS,
+  DRAIN_INTERVAL,
+  GRAINS_PER_CELL as G,
+  STRAY_FRACTION,
+  SWEEP_SHIFT,
+  UNITS_PER_CELL as U,
+} from './constants';
 import { sweep, type FreeTest } from './drag';
 import type { LevelDef, SimListener, Snapshot } from './types';
 

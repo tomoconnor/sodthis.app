@@ -48,7 +48,10 @@ export const PIXELS: Uint32Array = (() => {
   const out = new Uint32Array(half * 2);
   for (let c = 1; c <= COLORS.length; c++) {
     for (let i = 0; i < SHADES; i++) {
-      for (const [offset, scale] of [[0, 1], [half, MARK]]) {
+      for (const [offset, scale] of [
+        [0, 1],
+        [half, MARK],
+      ]) {
         const [r, g, b] = rgb(c).map((v) => Math.min(255, Math.round(v * shade(i) * scale)));
         out[offset + c * SHADES + i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
       }

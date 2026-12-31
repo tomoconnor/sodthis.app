@@ -9,7 +9,10 @@ export class SpatialGrid {
   readonly cellOf: Int32Array;
   private readonly cursor: Int32Array;
 
-  constructor(private readonly terrain: Terrain, cap: number) {
+  constructor(
+    private readonly terrain: Terrain,
+    cap: number,
+  ) {
     const n = terrain.cols * terrain.rows;
     this.start = new Int32Array(n + 1);
     this.cursor = new Int32Array(n);

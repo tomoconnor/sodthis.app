@@ -133,7 +133,12 @@ describe('draining', () => {
     applyMove(sim, { block: 0, x: 1, y: 1 });
     sim.settle();
     expect(sim.fill[0]).toBeGreaterThan(CELL / 2);
-    expect(sim.sand[0].slice(-2 * G).subarray(G).every((g) => g === 0)).toBe(true);
+    expect(
+      sim.sand[0]
+        .slice(-2 * G)
+        .subarray(G)
+        .every((g) => g === 0),
+    ).toBe(true);
     expect(sim.sand[0][sim.sand[0].length - 2 * G]).toBe(1);
   });
 
@@ -161,7 +166,10 @@ describe('draining', () => {
       rows: 5,
       trays: [
         {
-          x: 0, y: 0, w: 2, h: 2,
+          x: 0,
+          y: 0,
+          w: 2,
+          h: 2,
           sand: [
             { color: 'ochre', x: 0, y: 0, w: 2, h: 1 },
             { color: 'clay', x: 0, y: 1, w: 2, h: 1 },

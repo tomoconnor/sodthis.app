@@ -7,14 +7,27 @@ type Legend = Record<string, Partial<BrickDef>>;
 export function board(map: string[], legend: Legend = {}, extra: Partial<LevelDef> = {}): LevelDef {
   const all: Legend = { '#': { kind: 'steel' }, ...legend };
   const bricks: BrickDef[] = [];
-  map.forEach((row, y) => [...row].forEach((c, x) => {
-    if (c === '.') return;
-    bricks.push({ x, y, w: 1, h: 1, kind: 'brick', hp: 0, blast: 0, pass: null, corner: null, ...all[c] });
-  }));
+  map.forEach((row, y) =>
+    [...row].forEach((c, x) => {
+      if (c === '.') return;
+      bricks.push({ x, y, w: 1, h: 1, kind: 'brick', hp: 0, blast: 0, pass: null, corner: null, ...all[c] });
+    }),
+  );
   return {
-    id: 'test', name: 'Test', hint: '', seed: 1, cols: map[0].length, rows: map.length, balls: 1, volleys: 9,
-    launcher: { x: map[0].length / 2, y: map.length - 0.5 }, bricks, tanks: [],
-    fire: { x: 0, y: 0, w: 1, h: 1, need: 0.5 * WATER_PER_BRICK, look: 'car' }, pickups: [], ...extra,
+    id: 'test',
+    name: 'Test',
+    hint: '',
+    seed: 1,
+    cols: map[0].length,
+    rows: map.length,
+    balls: 1,
+    volleys: 9,
+    launcher: { x: map[0].length / 2, y: map.length - 0.5 },
+    bricks,
+    tanks: [],
+    fire: { x: 0, y: 0, w: 1, h: 1, need: 0.5 * WATER_PER_BRICK, look: 'car' },
+    pickups: [],
+    ...extra,
   };
 }
 
@@ -44,7 +57,7 @@ export const steps = (sim: Sim, n: number): void => {
 };
 
 export const outline = (map: string[], shapes: Record<string, Shape> = {}): Geometry =>
-  new Geometry(map[0].length, map.length, (x, y) => (map[y][x] === '#' ? 'full' : shapes[map[y][x]] ?? 'empty'));
+  new Geometry(map[0].length, map.length, (x, y) => (map[y][x] === '#' ? 'full' : (shapes[map[y][x]] ?? 'empty')));
 
 /** Runs the current volley to its end. */
 export function finish(sim: Sim): void {

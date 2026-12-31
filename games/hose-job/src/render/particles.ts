@@ -28,8 +28,15 @@ export class Particles {
     const count = Math.min(40, Math.round(12 * w * h));
     for (let i = 0; i < count; i++) {
       this.add({
-        kind: 'shard', x: x + Math.random() * w, y: y + Math.random() * h, vx: spread(9), vy: spread(8) - 3,
-        size: 0.1 + Math.random() * 0.2, spin: spread(14), age: 0, life: 0.5 + Math.random() * 0.5,
+        kind: 'shard',
+        x: x + Math.random() * w,
+        y: y + Math.random() * h,
+        vx: spread(9),
+        vy: spread(8) - 3,
+        size: 0.1 + Math.random() * 0.2,
+        spin: spread(14),
+        age: 0,
+        life: 0.5 + Math.random() * 0.5,
         color: colors[i % colors.length],
       });
     }
@@ -37,8 +44,16 @@ export class Particles {
 
   steam(x: number, y: number): void {
     this.add({
-      kind: 'steam', x, y, vx: spread(0.8), vy: -1.6 - Math.random() * 1.6, size: 0.18 + Math.random() * 0.25,
-      spin: 0, age: 0, life: 0.8 + Math.random() * 0.8, color: '#eef6f7',
+      kind: 'steam',
+      x,
+      y,
+      vx: spread(0.8),
+      vy: -1.6 - Math.random() * 1.6,
+      size: 0.18 + Math.random() * 0.25,
+      spin: 0,
+      age: 0,
+      life: 0.8 + Math.random() * 0.8,
+      color: '#eef6f7',
     });
   }
 

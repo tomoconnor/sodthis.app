@@ -14,7 +14,9 @@ const { values, positionals } = parseArgs({
 });
 const modes: readonly Mode[] = MODES.filter((m) => !values.mode || m === values.mode);
 if (positionals.length === 0 || modes.length === 0) {
-  console.error('Usage: npm run solve -- <level.json> [--mode exact|sweep] [--ms N] [--nodes N] [--move-cost N] [--save]');
+  console.error(
+    'Usage: npm run solve -- <level.json> [--mode exact|sweep] [--ms N] [--nodes N] [--move-cost N] [--save]',
+  );
   console.error(`Shipped levels: ${levelFiles().join(', ')}`);
   process.exit(2);
 }
@@ -33,7 +35,9 @@ for (const file of positionals) {
     if (result.status === 'exhausted') {
       console.log(`${level.id} [${mode}]: exhausted, every settled position tried and none wins (${effort})`);
     } else if (result.status === 'limit') {
-      console.log(`${level.id} [${mode}]: ${result.reason} limit reached, so it is not known if this can be won (${effort})`);
+      console.log(
+        `${level.id} [${mode}]: ${result.reason} limit reached, so it is not known if this can be won (${effort})`,
+      );
     } else {
       const moves = shorten(level, result.moves, sweep);
       console.log(`${level.id} [${mode}]: solved in ${moves.length} moves (${effort})`);

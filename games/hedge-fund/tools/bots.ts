@@ -37,7 +37,10 @@ export function play(level: Level, bot: Bot, agentCap?: number): Outcome {
 }
 
 /** Never moves off the middle. */
-export const centre = (level: Level): Bot => () => level.field.width / 2;
+export const centre =
+  (level: Level): Bot =>
+  () =>
+    level.field.width / 2;
 
 /** One aim point per distinct column of gates. */
 export function lanes(level: Level): number[] {
@@ -161,7 +164,9 @@ export function novices(level: Level): { name: string; bot: () => Bot }[] {
 /** Picks the second most valuable hedged lane, if there is one, and stays. */
 export function otherLane(level: Level): Bot | null {
   const fresh = new Sim(level);
-  const shut = lanes(level).sort((a, b) => worth(level, b) - worth(level, a)).filter((x) => !isOpen(fresh, x));
+  const shut = lanes(level)
+    .sort((a, b) => worth(level, b) - worth(level, a))
+    .filter((x) => !isOpen(fresh, x));
   return shut.length > 1 ? human(level, () => shut[1]) : null;
 }
 

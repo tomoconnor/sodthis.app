@@ -106,35 +106,65 @@ export class Geometry {
         }
       }
     };
-    const solid = (x: number, y: number, side: 'n' | 's' | 'e' | 'w', other: 'n' | 's' | 'e' | 'w', dx: number, dy: number) =>
-      covers(this.shape(x, y), side) && !covers(this.shape(x + dx, y + dy), other);
+    const solid = (
+      x: number,
+      y: number,
+      side: 'n' | 's' | 'e' | 'w',
+      other: 'n' | 's' | 'e' | 'w',
+      dx: number,
+      dy: number,
+    ) => covers(this.shape(x, y), side) && !covers(this.shape(x + dx, y + dy), other);
 
     for (let y = -1; y < rows; y++) {
       if (y >= 0) {
-        runs(cols, (x) => solid(x, y, 'n', 's', 0, -1), (a, b) =>
-          this.addEdge({ kind: 'h', x0: a, y0: y, x1: b, y1: y, nx: 0, ny: -1, cell: y }));
+        runs(
+          cols,
+          (x) => solid(x, y, 'n', 's', 0, -1),
+          (a, b) => this.addEdge({ kind: 'h', x0: a, y0: y, x1: b, y1: y, nx: 0, ny: -1, cell: y }),
+        );
       }
-      runs(cols, (x) => solid(x, y, 's', 'n', 0, 1), (a, b) =>
-        this.addEdge({ kind: 'h', x0: a, y0: y + 1, x1: b, y1: y + 1, nx: 0, ny: 1, cell: y }));
-      runs(cols, (x) => this.shape(x, y) === 'up', (a, b) =>
-        this.addEdge({ kind: 'h', x0: a, y0: y, x1: b, y1: y, nx: 0, ny: -1, cell: y }));
-      runs(cols, (x) => this.shape(x, y) === 'down', (a, b) =>
-        this.addEdge({ kind: 'h', x0: a, y0: y + 1, x1: b, y1: y + 1, nx: 0, ny: 1, cell: y }));
+      runs(
+        cols,
+        (x) => solid(x, y, 's', 'n', 0, 1),
+        (a, b) => this.addEdge({ kind: 'h', x0: a, y0: y + 1, x1: b, y1: y + 1, nx: 0, ny: 1, cell: y }),
+      );
+      runs(
+        cols,
+        (x) => this.shape(x, y) === 'up',
+        (a, b) => this.addEdge({ kind: 'h', x0: a, y0: y, x1: b, y1: y, nx: 0, ny: -1, cell: y }),
+      );
+      runs(
+        cols,
+        (x) => this.shape(x, y) === 'down',
+        (a, b) => this.addEdge({ kind: 'h', x0: a, y0: y + 1, x1: b, y1: y + 1, nx: 0, ny: 1, cell: y }),
+      );
     }
     // One extra row, so the side walls still hold a ball that is half off the bottom.
     for (let x = -1; x <= cols; x++) {
       if (x >= 0) {
-        runs(rows + 1, (y) => solid(x, y, 'w', 'e', -1, 0), (a, b) =>
-          this.addEdge({ kind: 'v', x0: x, y0: a, x1: x, y1: b, nx: -1, ny: 0, cell: x }));
+        runs(
+          rows + 1,
+          (y) => solid(x, y, 'w', 'e', -1, 0),
+          (a, b) => this.addEdge({ kind: 'v', x0: x, y0: a, x1: x, y1: b, nx: -1, ny: 0, cell: x }),
+        );
       }
       if (x < cols) {
-        runs(rows + 1, (y) => solid(x, y, 'e', 'w', 1, 0), (a, b) =>
-          this.addEdge({ kind: 'v', x0: x + 1, y0: a, x1: x + 1, y1: b, nx: 1, ny: 0, cell: x }));
+        runs(
+          rows + 1,
+          (y) => solid(x, y, 'e', 'w', 1, 0),
+          (a, b) => this.addEdge({ kind: 'v', x0: x + 1, y0: a, x1: x + 1, y1: b, nx: 1, ny: 0, cell: x }),
+        );
       }
-      runs(rows, (y) => this.shape(x, y) === 'left', (a, b) =>
-        this.addEdge({ kind: 'v', x0: x, y0: a, x1: x, y1: b, nx: -1, ny: 0, cell: x }));
-      runs(rows, (y) => this.shape(x, y) === 'right', (a, b) =>
-        this.addEdge({ kind: 'v', x0: x + 1, y0: a, x1: x + 1, y1: b, nx: 1, ny: 0, cell: x }));
+      runs(
+        rows,
+        (y) => this.shape(x, y) === 'left',
+        (a, b) => this.addEdge({ kind: 'v', x0: x, y0: a, x1: x, y1: b, nx: -1, ny: 0, cell: x }),
+      );
+      runs(
+        rows,
+        (y) => this.shape(x, y) === 'right',
+        (a, b) => this.addEdge({ kind: 'v', x0: x + 1, y0: a, x1: x + 1, y1: b, nx: 1, ny: 0, cell: x }),
+      );
     }
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {

@@ -40,8 +40,18 @@ const wheel = (g: G, x: number, y: number, r: number): void => {
 
 export const LOOKS: Readonly<Record<string, Look>> = {
   hatchback: {
-    w: 100, h: 50, after: 'It will need a new interior.',
-    back: [[18, 20, 1], [62, 26, 1.1]], front: [[33, 40, 1.05], [50, 34, 0.8], [80, 32, 0.9]],
+    w: 100,
+    h: 50,
+    after: 'It will need a new interior.',
+    back: [
+      [18, 20, 1],
+      [62, 26, 1.1],
+    ],
+    front: [
+      [33, 40, 1.05],
+      [50, 34, 0.8],
+      [80, 32, 0.9],
+    ],
     draw: (g) => {
       poly(g, '#e0a52e', 5, 24, 10, 8, 15, 5, 57, 5, 72, 22, 93, 26, 97, 31, 97, 43, 4, 43);
       box(g, '#b67d1c', 4, 36, 93, 7);
@@ -60,8 +70,17 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   toaster: {
-    w: 80, h: 56, after: 'Slightly overdone.',
-    back: [[28, 16, 1.1], [52, 16, 1.2]], front: [[18, 48, 0.7], [60, 46, 0.8]],
+    w: 80,
+    h: 56,
+    after: 'Slightly overdone.',
+    back: [
+      [28, 16, 1.1],
+      [52, 16, 1.2],
+    ],
+    front: [
+      [18, 48, 0.7],
+      [60, 46, 0.8],
+    ],
     draw: (g) => {
       for (const x of [16, 42]) {
         box(g, '#7a4a22', x, 0, 22, 24, 6);
@@ -79,12 +98,27 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   sofa: {
-    w: 100, h: 50, after: 'Damp, but still comfier than the floor.',
-    back: [[28, 14, 1.1], [68, 14, 1.2]], front: [[40, 32, 0.9], [84, 36, 0.8]],
+    w: 100,
+    h: 50,
+    after: 'Damp, but still comfier than the floor.',
+    back: [
+      [28, 14, 1.1],
+      [68, 14, 1.2],
+    ],
+    front: [
+      [40, 32, 0.9],
+      [84, 36, 0.8],
+    ],
     draw: (g) => {
       box(g, '#7b4fa0', 10, 4, 80, 34, 9);
       box(g, '#653d87', 49, 7, 2, 24);
-      for (const [x, y] of [[22, 13], [36, 13], [64, 13], [78, 13]]) dot(g, '#4f2d6d', x, y, 1.6);
+      for (const [x, y] of [
+        [22, 13],
+        [36, 13],
+        [64, 13],
+        [78, 13],
+      ])
+        dot(g, '#4f2d6d', x, y, 1.6);
       box(g, '#9468ba', 13, 24, 36, 13, 5);
       box(g, '#9468ba', 51, 24, 36, 13, 5);
       box(g, '#653d87', 10, 35, 80, 9, 3);
@@ -96,8 +130,18 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   cake: {
-    w: 80, h: 60, after: 'Nobody made a wish in time.',
-    back: [[24, 16, 1], [40, 14, 1.3], [57, 16, 1]], front: [[20, 50, 0.6], [62, 48, 0.7]],
+    w: 80,
+    h: 60,
+    after: 'Nobody made a wish in time.',
+    back: [
+      [24, 16, 1],
+      [40, 14, 1.3],
+      [57, 16, 1],
+    ],
+    front: [
+      [20, 50, 0.6],
+      [62, 48, 0.7],
+    ],
     draw: (g) => {
       ['#5fb3d9', '#f1c232', '#7fc97f', '#f1c232', '#5fb3d9'].forEach((c, i) => box(g, c, 21 + i * 8.6, 3, 3.4, 17, 1));
       box(g, '#f3d9b1', 16, 18, 48, 18, 4);
@@ -111,8 +155,17 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   printer: {
-    w: 80, h: 62, after: 'Still says it is out of cyan.',
-    back: [[30, 20, 1], [54, 20, 1.2]], front: [[22, 48, 0.8], [62, 44, 0.7]],
+    w: 80,
+    h: 62,
+    after: 'Still says it is out of cyan.',
+    back: [
+      [30, 20, 1],
+      [54, 20, 1.2],
+    ],
+    front: [
+      [22, 48, 0.8],
+      [62, 44, 0.7],
+    ],
     draw: (g) => {
       poly(g, '#f4efe0', 22, 2, 58, 0, 56, 20, 24, 20);
       box(g, '#c9c3b0', 28, 7, 24, 1.6);
@@ -130,8 +183,17 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   shed: {
-    w: 70, h: 72, after: 'The lawnmower had it coming.',
-    back: [[22, 18, 1.1], [48, 18, 1.2]], front: [[14, 56, 0.8], [54, 46, 0.9]],
+    w: 70,
+    h: 72,
+    after: 'The lawnmower had it coming.',
+    back: [
+      [22, 18, 1.1],
+      [48, 18, 1.2],
+    ],
+    front: [
+      [14, 56, 0.8],
+      [54, 46, 0.9],
+    ],
     draw: (g) => {
       box(g, '#6f9a5b', 8, 24, 54, 48);
       for (let i = 1; i < 6; i++) box(g, '#587d47', 8 + i * 9, 24, 1.2, 48);
@@ -148,8 +210,17 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   van: {
-    w: 100, h: 66, after: 'Everything is a milkshake now.',
-    back: [[30, 20, 1.1], [60, 18, 1.1]], front: [[24, 52, 0.9], [84, 42, 0.8]],
+    w: 100,
+    h: 66,
+    after: 'Everything is a milkshake now.',
+    back: [
+      [30, 20, 1.1],
+      [60, 18, 1.1],
+    ],
+    front: [
+      [24, 52, 0.9],
+      [84, 42, 0.8],
+    ],
     draw: (g) => {
       poly(g, '#d9a35f', 24, 12, 34, 12, 29, 22);
       dot(g, '#fff6ea', 29, 8, 6);
@@ -168,8 +239,17 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   bin: {
-    w: 48, h: 66, after: 'Collection is still on Thursday.',
-    back: [[16, 14, 0.9], [32, 14, 1.1]], front: [[16, 56, 0.7], [33, 44, 0.7]],
+    w: 48,
+    h: 66,
+    after: 'Collection is still on Thursday.',
+    back: [
+      [16, 14, 0.9],
+      [32, 14, 1.1],
+    ],
+    front: [
+      [16, 56, 0.7],
+      [33, 44, 0.7],
+    ],
     draw: (g) => {
       box(g, '#e9dfc4', 13, 4, 14, 14, 2);
       box(g, '#c98b4a', 24, 6, 13, 12, 1);
@@ -184,8 +264,18 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   piano: {
-    w: 120, h: 56, after: 'It was never in tune anyway.',
-    back: [[30, 16, 1.1], [66, 12, 1.2], [94, 18, 0.9]], front: [[20, 34, 0.7], [78, 36, 0.9]],
+    w: 120,
+    h: 56,
+    after: 'It was never in tune anyway.',
+    back: [
+      [30, 16, 1.1],
+      [66, 12, 1.2],
+      [94, 18, 0.9],
+    ],
+    front: [
+      [20, 34, 0.7],
+      [78, 36, 0.9],
+    ],
     draw: (g) => {
       poly(g, '#3a2b45', 30, 20, 104, 20, 92, 0, 40, 2);
       poly(g, '#d9a441', 38, 18, 98, 18, 89, 4, 44, 5);
@@ -202,8 +292,17 @@ export const LOOKS: Readonly<Record<string, Look>> = {
     },
   },
   engine: {
-    w: 56, h: 62, after: 'The fire engine would rather not talk about it.',
-    back: [[16, 18, 0.9], [40, 18, 1]], front: [[14, 52, 0.7], [42, 48, 0.8]],
+    w: 56,
+    h: 62,
+    after: 'The fire engine would rather not talk about it.',
+    back: [
+      [16, 18, 0.9],
+      [40, 18, 1],
+    ],
+    front: [
+      [14, 52, 0.7],
+      [42, 48, 0.8],
+    ],
     draw: (g) => {
       box(g, '#c9ced9', 6, 2, 44, 3, 1);
       for (let i = 0; i < 6; i++) box(g, '#c9ced9', 9 + i * 7.4, 2, 1.6, 7);
@@ -236,7 +335,8 @@ export function drawBurning(g: G, look: Look, heat: number, now: number | null):
 
 function flames(g: G, at: readonly Flame[], heat: number, now: number | null, layers: number): void {
   const size = 0.35 + 0.65 * heat;
-  const wave = (period: number, shift: number) => (now === null ? Math.sin(shift) * 0.5 : Math.sin(now / period + shift));
+  const wave = (period: number, shift: number) =>
+    now === null ? Math.sin(shift) * 0.5 : Math.sin(now / period + shift);
   at.forEach(([x, base, big], i) => {
     for (let k = 0; k < layers; k++) {
       const s = big * size * (1 - k * 0.3);

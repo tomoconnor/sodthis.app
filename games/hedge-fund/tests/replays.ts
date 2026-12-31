@@ -25,9 +25,12 @@ export function testCentreLoses(from: number, to: number): void {
 /** The difficulty check: first-time players with ordinary bad habits must win. If this fails, ease the level. */
 export function testNovicesWin(index: number): void {
   const level = LEVELS[index];
-  it.each(novices(level).map((n) => [n.name, n.bot] as const))(`${level.id}: a novice who is or does "%s" wins`, (_, bot) => {
-    const result = play(level, bot());
-    expect(result.won).toBe(true);
-    expect(result.health).toBeGreaterThan(0.5);
-  });
+  it.each(novices(level).map((n) => [n.name, n.bot] as const))(
+    `${level.id}: a novice who is or does "%s" wins`,
+    (_, bot) => {
+      const result = play(level, bot());
+      expect(result.won).toBe(true);
+      expect(result.health).toBeGreaterThan(0.5);
+    },
+  );
 }

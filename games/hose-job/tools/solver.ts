@@ -125,7 +125,11 @@ export function solve(level: LevelDef, options: SolveOptions = {}): SolveResult 
         sim.restore(node.state);
         playShot(sim, { aim });
         children.push({
-          state: sim.snapshot(), shots: [...node.shots, { aim }], aim, outcome: outcomeOf(sim), score: scoreOf(sim),
+          state: sim.snapshot(),
+          shots: [...node.shots, { aim }],
+          aim,
+          outcome: outcomeOf(sim),
+          score: scoreOf(sim),
         });
       }
       // Neighbouring aims with the same outcome form one group; its middle is the shot to try.

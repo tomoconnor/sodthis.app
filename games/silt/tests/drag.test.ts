@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reachable, Sim, UNITS_PER_CELL as U } from '../src/sim';
+import { reachable, type Sim, UNITS_PER_CELL as U } from '../src/sim';
 import { openBoard } from './helpers';
 
 /** Cell coordinates below are on the open part of the board, which starts two rows down. */
@@ -41,10 +41,15 @@ describe('dragging', () => {
   });
 
   it('cannot cut a diagonal corner', () => {
-    const sim = openBoard(2, 2, [{ x: 0, y: 0, w: 1, h: 1 }], [
-      { x: 1, y: 0, w: 1, h: 1 },
-      { x: 0, y: 1, w: 1, h: 1 },
-    ]);
+    const sim = openBoard(
+      2,
+      2,
+      [{ x: 0, y: 0, w: 1, h: 1 }],
+      [
+        { x: 1, y: 0, w: 1, h: 1 },
+        { x: 0, y: 1, w: 1, h: 1 },
+      ],
+    );
     sim.grab(0);
     expect(drag(sim, 1, 1)).toEqual([0, 0]);
   });
@@ -58,10 +63,15 @@ describe('dragging', () => {
   });
 
   it('lines itself up to enter a gap exactly its own size', () => {
-    const sim = openBoard(5, 3, [{ x: 0, y: 1, w: 1, h: 1 }], [
-      { x: 2, y: 0, w: 1, h: 1 },
-      { x: 2, y: 2, w: 1, h: 1 },
-    ]);
+    const sim = openBoard(
+      5,
+      3,
+      [{ x: 0, y: 1, w: 1, h: 1 }],
+      [
+        { x: 2, y: 0, w: 1, h: 1 },
+        { x: 2, y: 2, w: 1, h: 1 },
+      ],
+    );
     sim.grab(0);
     expect(drag(sim, 0.5, 1.25)).toEqual([0.5, 1.25]);
     const [x] = drag(sim, 4, 1.25);
@@ -69,20 +79,30 @@ describe('dragging', () => {
   });
 
   it('is not pulled into a side gap it is only passing', () => {
-    const sim = openBoard(3, 6, [{ x: 0, y: 0, w: 1, h: 1 }], [
-      { x: 1, y: 0, w: 1, h: 3 },
-      { x: 1, y: 4, w: 1, h: 2 },
-    ]);
+    const sim = openBoard(
+      3,
+      6,
+      [{ x: 0, y: 0, w: 1, h: 1 }],
+      [
+        { x: 1, y: 0, w: 1, h: 3 },
+        { x: 1, y: 4, w: 1, h: 2 },
+      ],
+    );
     sim.grab(0);
     expect(drag(sim, 0.2, 5)).toEqual([0, 5]);
   });
 
   it('does not jitter under a still finger', () => {
-    const sim = openBoard(5, 5, [{ x: 0, y: 0, w: 1, h: 1 }], [
-      { x: 1, y: 1, w: 1, h: 1 },
-      { x: 3, y: 1, w: 1, h: 1 },
-      { x: 1, y: 3, w: 3, h: 1 },
-    ]);
+    const sim = openBoard(
+      5,
+      5,
+      [{ x: 0, y: 0, w: 1, h: 1 }],
+      [
+        { x: 1, y: 1, w: 1, h: 1 },
+        { x: 3, y: 1, w: 1, h: 1 },
+        { x: 1, y: 3, w: 3, h: 1 },
+      ],
+    );
     for (let i = 0; i < 400; i++) {
       const x = ((i * 37) % 61) / 12;
       const y = ((i * 53) % 59) / 12;

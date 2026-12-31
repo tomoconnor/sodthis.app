@@ -3,7 +3,10 @@ import type { GateDef, HedgeDef, Level, Rect } from '../sim/level';
 import { OPEN, RAIL, Terrain } from '../sim/terrain';
 
 export class LevelError extends Error {
-  constructor(readonly path: string, problem: string) {
+  constructor(
+    readonly path: string,
+    problem: string,
+  ) {
     super(`${path}: ${problem}`);
     this.name = 'LevelError';
   }
@@ -65,7 +68,17 @@ export function maxBlueTotal(fireRate: number, gates: readonly GateDef[]): numbe
 /** Validate untrusted JSON. Throws a LevelError naming the offending field. */
 export function parseLevel(data: unknown): Level {
   const o = object(data, 'level', [
-    'id', 'name', 'hint', 'seed', 'field', 'cannon', 'player', 'horde', 'rails', 'hedges', 'gates',
+    'id',
+    'name',
+    'hint',
+    'seed',
+    'field',
+    'cannon',
+    'player',
+    'horde',
+    'rails',
+    'hedges',
+    'gates',
   ]);
   const f = object(o.field, 'field', ['width', 'length']);
   const width = aligned(f.width, 'field.width', 6, 64);

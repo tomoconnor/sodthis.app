@@ -1,7 +1,16 @@
 import { aimVelocity, clampAim, quantise } from './aim';
 import {
-  BALL_RADIUS as R, BALL_SPEED, FULL, LAUNCH_INTERVAL, MAX_BALLS, MAX_BALL_AGE, MAX_BOUNCES, MIN_SLOPE,
-  PICKUP_RADIUS, SUB, WATER_PER_BRICK,
+  BALL_RADIUS as R,
+  BALL_SPEED,
+  FULL,
+  LAUNCH_INTERVAL,
+  MAX_BALLS,
+  MAX_BALL_AGE,
+  MAX_BOUNCES,
+  MIN_SLOPE,
+  PICKUP_RADIUS,
+  SUB,
+  WATER_PER_BRICK,
 } from './constants';
 import { Geometry, type Shape } from './geometry';
 import { StateHash } from './hash';
@@ -95,7 +104,10 @@ export class Sim {
     this.pickups = level.pickups.map(() => 0);
     this.brickAt = new Int16Array(cols * rows).fill(-1);
     this.water = new Water(
-      cols * SUB, rows * SUB, { x: fire.x * SUB, y: fire.y * SUB, w: fire.w * SUB, h: fire.h * SUB }, fire.need,
+      cols * SUB,
+      rows * SUB,
+      { x: fire.x * SUB, y: fire.y * SUB, w: fire.w * SUB, h: fire.h * SUB },
+      fire.need,
     );
     bricks.forEach((b, i) => {
       for (let y = b.y; y < b.y + b.h; y++) this.brickAt.fill(i, y * cols + b.x, y * cols + b.x + b.w);
@@ -389,10 +401,21 @@ export class Sim {
   snapshot(): Snapshot {
     const { water } = this;
     return {
-      tick: this.tick, rng: this.rng.state, phase: this.phase, volleysLeft: this.volleysLeft, aim: this.aim,
-      toLaunch: this.toLaunch, launchWait: this.launchWait, hp: this.hp.slice(), pickups: [...this.pickups],
-      balls: this.balls.map((b) => ({ ...b })), vol: water.vol.slice(), falling: water.falling.slice(),
-      drained: water.drained, used: water.used, waterActive: water.active,
+      tick: this.tick,
+      rng: this.rng.state,
+      phase: this.phase,
+      volleysLeft: this.volleysLeft,
+      aim: this.aim,
+      toLaunch: this.toLaunch,
+      launchWait: this.launchWait,
+      hp: this.hp.slice(),
+      pickups: [...this.pickups],
+      balls: this.balls.map((b) => ({ ...b })),
+      vol: water.vol.slice(),
+      falling: water.falling.slice(),
+      drained: water.drained,
+      used: water.used,
+      waterActive: water.active,
     };
   }
 
@@ -421,9 +444,19 @@ export class Sim {
     const h = new StateHash();
     const { water } = this;
     for (const v of [
-      this.tick, this.rng.state, ['aim', 'volley', 'won', 'lost'].indexOf(this.phase), this.volleysLeft, this.aim,
-      this.toLaunch, this.launchWait, water.drained, water.used, Number(water.active), this.balls.length,
-    ]) h.word(v);
+      this.tick,
+      this.rng.state,
+      ['aim', 'volley', 'won', 'lost'].indexOf(this.phase),
+      this.volleysLeft,
+      this.aim,
+      this.toLaunch,
+      this.launchWait,
+      water.drained,
+      water.used,
+      Number(water.active),
+      this.balls.length,
+    ])
+      h.word(v);
     h.words(this.hp);
     h.words(this.pickups);
     h.words(water.vol);
