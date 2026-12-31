@@ -1,0 +1,830 @@
+import { StateHash } from '@sodthis/sim-core';
+import { ICING, ITEMS, JAR, LADEN, NEWSPAPER, SWEET_TOOTH, WASPS } from './data';
+import { Rng } from './rng';
+import { far, type Influence, Room } from './room';
+import { Shots } from './shots';
+import {
+  type Aim,
+  type Command,
+  DT,
+  type Happening,
+  type ItemKind,
+  type Level,
+  type Phase,
+  type Point,
+  SLICES,
+  TICK_RATE,
+  type WaspKind,
+} from './types';
+
+/** in: looking for food. grab: helping itself. out: carrying a slice. leave: going home without. look: a scout nosing about. */
+type Doing = 'in' | 'grab' | 'out' | 'leave' | 'look';
+const DOINGS: readonly Doing[] = ['in', 'grab', 'out', 'leave', 'look'];
+const AIMS: readonly Aim[] = ['nearest', 'strongest', 'carrier'];
+const KINDS: readonly ItemKind[] = ['icing', 'newspaper', 'jar', 'candle'];
+
+export interface Wasp {
+  readonly id: number;
+  readonly kind: WaspKind;
+  doing: Doing;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  health: number;
+  /** The slice it carries, or -1. */
+  slice: number;
+  /** Cells it means to fly through, and how far along it is. */
+  path: number[];
+  at: number;
+  /** Ticks left of whatever it is waiting for. */
+  wait: number;
+  /** Where in each cell it likes to fly, so that a swarm is not a queue. */
+  readonly lane: Point;
+  readonly sweet: boolean;
+  /** Spots a scout has noticed. */
+  readonly seen: Set<number>;
+}
+
+export interface Placed {
+  readonly kind: ItemKind;
+  /** Which way it faces: a unit vector. */
+  hx: number;
+  hy: number;
+  aim: Aim;
+  /** Ticks until it can fire. */
+  reload: number;
+  /** The id of the wasp it is following, or -1. */
+  target: number;
+  /** Ticks until a swing lands, or 0. */
+  windup: number;
+  /** Wasps in the jar. */
+  held: number;
+  kills: number;
+}
+
+export interface Slice {
+  is: 'cake' | 'dropped' | 'carried' | 'stolen';
+  x: number;
+  y: number;
+}
+
+/** Where wasps are likely to go if nothing dies. */
+export interface Forecast {
+  /** Cells from each nest the next wave uses. */
+  readonly ways: readonly (readonly number[])[];
+  /** Cells from the cake to the nearest nest. */
+  readonly home: readonly number[];
+}
+
+const GRAB_REACH = 1.25;
+const GRAB_TICKS = 45;
+const LOOK_TICKS = 100;
+const HUNGRY_TICKS = 120;
+const RETHINK_TICKS = 90;
+/** A new way must cost under this much of what is left of the old one. */
+const WORTH_CHANGING = 0.8;
+const REPLAN_TICKS = 12;
+const FADE_TICKS = 15;
+/** Halves in 30 seconds, applied every FADE_TICKS. */
+const FADE = 0.99424;
+const FADE_BETWEEN = 0.65;
+const FEAR_REACH = 2.4;
+const FEAR_CAP = 3;
+const SCOUT_SEES = 3;
+const NEWS = 0.8;
+const HIT = 0.5;
+
+/** The whole game. Give it commands and step it; the same seed and commands always give the same result. */
+export class Sim {
+  readonly room: Room;
+  readonly wasps: Wasp[] = [];
+  readonly placed = new Map<number, Placed>();
+  readonly slices: Slice[];
+  readonly shots = new Shots();
+  readonly danger: Float64Array;
+  readonly smell: Float64Array;
+  /** What happened in the last step. */
+  readonly happened: Happening[] = [];
+  phase: Phase = 'build';
+  tick = 0;
+  /** How many waves have started. */
+  wave = 0;
+  crumbs: number;
+  killed = 0;
+  private readonly rng: Rng;
+  private readonly cost: Int32Array;
+  private readonly food: Int32Array;
+  private readonly home: Int32Array;
+  private readonly views = new Map<string, Uint8Array>();
+  private readonly spawned: number[] = [];
+  private since = 0;
+  private nextId = 0;
+  /** Which part of the map needs working out again: 0 nothing, 1 costs and the way to food, 2 the way home. */
+  private stale = 1;
+  /** Something changed while that was going on. */
+  private changed = false;
+  private lastPlan = -REPLAN_TICKS;
+  /** Wasps by cell, for finding who is near. */
+  private readonly head: Int32Array;
+  private next: Int32Array = new Int32Array(64);
+
+  constructor(
+    readonly level: Level,
+    seed = level.seed,
+  ) {
+    this.room = new Room(level);
+    this.rng = new Rng(seed);
+    this.crumbs = level.crumbs;
+    this.slices = Array.from({ length: SLICES }, () => ({ is: 'cake', x: level.cake.x, y: level.cake.y }));
+    const n = this.room.cells;
+    this.danger = new Float64Array(n);
+    this.smell = new Float64Array(n);
+    this.cost = new Int32Array(n);
+    this.food = new Int32Array(n);
+    this.home = new Int32Array(n);
+    this.head = new Int32Array(n);
+    this.replanNow();
+  }
+
+  count(is: Slice['is']): number {
+    let n = 0;
+    for (const s of this.slices) if (s.is === is) n++;
+    return n;
+  }
+
+  /** Slices that can still be saved. */
+  get safe(): number {
+    return SLICES - this.count('stolen');
+  }
+
+  /** Whether a command would do anything. The interface asks this too, so the rules live in one place. */
+  allows(c: Command): boolean {
+    const { level, placed, phase } = this;
+    const playing = phase === 'build' || phase === 'wave';
+    switch (c.do) {
+      case 'place':
+        return (
+          playing &&
+          level.items.includes(c.item) &&
+          c.spot in level.spots &&
+          !placed.has(c.spot) &&
+          this.crumbs >= ITEMS[c.item].price
+        );
+      case 'move':
+        return phase === 'build' && placed.has(c.from) && c.spot in level.spots && !placed.has(c.spot);
+      case 'sell':
+        return phase === 'build' && placed.has(c.spot);
+      case 'aim':
+        return playing && isGun(placed.get(c.spot)?.kind);
+      case 'empty':
+        return playing && (placed.get(c.spot)?.held ?? 0) > 0;
+      case 'rescue':
+        return this.slices[c.slice]?.is === 'dropped';
+      case 'wave':
+        return phase === 'build' && this.wave < level.waves.length;
+    }
+  }
+
+  private obey(c: Command): void {
+    if (!this.allows(c)) return;
+    const { placed, level } = this;
+    switch (c.do) {
+      case 'place':
+        this.crumbs -= ITEMS[c.item].price;
+        placed.set(c.spot, {
+          kind: c.item,
+          hx: 0,
+          hy: -1,
+          aim: 'nearest',
+          reload: 0,
+          target: -1,
+          windup: 0,
+          held: 0,
+          kills: 0,
+        });
+        this.happened.push({ is: 'placed', ...level.spots[c.spot] });
+        break;
+      case 'move': {
+        const it = placed.get(c.from)!;
+        placed.delete(c.from);
+        placed.set(c.spot, it);
+        this.happened.push({ is: 'placed', ...level.spots[c.spot] });
+        break;
+      }
+      case 'sell':
+        this.crumbs += ITEMS[placed.get(c.spot)!.kind].price;
+        placed.delete(c.spot);
+        break;
+      case 'aim':
+        placed.get(c.spot)!.aim = c.aim;
+        placed.get(c.spot)!.target = -1;
+        break;
+      case 'empty':
+        placed.get(c.spot)!.held = 0;
+        this.happened.push({ is: 'emptied', ...level.spots[c.spot] });
+        break;
+      case 'rescue':
+        this.returnSlice(this.slices[c.slice]);
+        break;
+      case 'wave':
+        this.phase = 'wave';
+        this.wave++;
+        this.since = 0;
+        this.spawned.length = 0;
+        for (const _ of level.waves[this.wave - 1]) this.spawned.push(0);
+        break;
+    }
+    if (c.do !== 'aim') this.changed = true;
+  }
+
+  step(commands: readonly Command[] = []): void {
+    this.happened.length = 0;
+    this.tick++;
+    for (const c of commands) this.obey(c);
+    this.plan();
+    if (this.phase !== 'wave') return;
+    this.spawn();
+    this.index();
+    for (const w of this.wasps) this.fly(w);
+    this.index();
+    for (const [spot, it] of this.placed) this.work(spot, it);
+    this.moveShots();
+    this.bury();
+    if (this.tick % FADE_TICKS === 0) {
+      for (let c = 0; c < this.danger.length; c++) this.danger[c] = this.danger[c] < 0.01 ? 0 : this.danger[c] * FADE;
+      if (this.tick % (FADE_TICKS * 4) === 0) this.changed = true;
+    }
+    this.since++;
+    this.judge();
+  }
+
+  private judge(): void {
+    if (this.count('stolen') === SLICES) {
+      this.phase = 'lost';
+      this.happened.push({ is: 'lost' });
+      return;
+    }
+    const waiting = this.level.waves[this.wave - 1].some((g, i) => this.spawned[i] < g.count);
+    if (waiting || this.wasps.length > 0) return;
+    for (const s of this.slices) if (s.is === 'dropped') this.returnSlice(s);
+    this.shots.count = 0;
+    for (const it of this.placed.values()) {
+      it.windup = 0;
+      it.reload = 0;
+      it.target = -1;
+    }
+    this.crumbs += this.level.bonus;
+    for (let c = 0; c < this.danger.length; c++) this.danger[c] *= FADE_BETWEEN;
+    this.phase = this.wave === this.level.waves.length ? 'won' : 'build';
+    this.happened.push({ is: this.phase === 'won' ? 'won' : 'cleared' });
+    this.replanNow();
+  }
+
+  // Finding the way.
+
+  private influences(but?: { from?: number; spot: number; item: ItemKind }): Influence[] {
+    const list: Influence[] = [];
+    const add = (kind: ItemKind, spot: number, held: number): void => {
+      if (kind === 'candle') list.push({ is: 'candle', at: this.level.spots[spot] });
+      if (kind === 'jar' && held < JAR.holds) list.push({ is: 'jar', at: this.level.spots[spot] });
+    };
+    for (const [spot, it] of this.placed) if (spot !== but?.from) add(it.kind, spot, it.held);
+    if (but) add(but.item, but.spot, 0);
+    return list;
+  }
+
+  private goals(): number[] {
+    const { room, level } = this;
+    const goals: number[] = [];
+    // With nothing left to take, wasps go and look at the empty plate.
+    if (this.count('cake') > 0 || this.count('dropped') === 0) goals.push(room.cell(level.cake.x, level.cake.y));
+    for (const s of this.slices) if (s.is === 'dropped') goals.push(room.cell(s.x, s.y));
+    return goals;
+  }
+
+  private planFood(): void {
+    const things = this.influences();
+    this.room.smell(this.count('cake') > 0, things, this.smell);
+    this.room.costs(this.danger, this.smell, things, this.cost);
+    this.room.flow(this.cost, this.goals(), this.food);
+  }
+
+  private planHome(): void {
+    this.room.flow(
+      this.cost,
+      this.level.nests.map((n) => this.room.cell(n.x, n.y)),
+      this.home,
+    );
+  }
+
+  private replanNow(): void {
+    this.planFood();
+    this.planHome();
+    this.stale = 0;
+    this.changed = false;
+    this.lastPlan = this.tick;
+  }
+
+  /** At most one flow a tick, and no new round until REPLAN_TICKS have passed. */
+  private plan(): void {
+    if (this.stale === 2) {
+      this.planHome();
+      this.stale = 0;
+    } else if (this.changed && this.tick - this.lastPlan >= REPLAN_TICKS) {
+      this.changed = false;
+      this.lastPlan = this.tick;
+      this.planFood();
+      this.stale = 2;
+    }
+  }
+
+  /** The likely routes of the next wave, or of this one. `but` tries out a purchase or a move. Changes nothing. */
+  forecast(but?: { from?: number; spot: number; item: ItemKind }): Forecast {
+    const { room, level } = this;
+    const things = this.influences(but);
+    const smell = new Float64Array(room.cells);
+    const cost = new Int32Array(room.cells);
+    const flow = new Int32Array(room.cells);
+    room.smell(this.count('cake') > 0, things, smell);
+    room.costs(this.danger, smell, things, cost);
+    const cake = room.cell(level.cake.x, level.cake.y);
+    room.flow(cost, [cake], flow);
+    const wave = level.waves[Math.min(this.phase === 'build' ? this.wave : this.wave - 1, level.waves.length - 1)];
+    const nests = [...new Set(wave.map((g) => g.nest))].sort((a, b) => a - b);
+    const first = () => 0;
+    const ways = nests.map((n) => room.path(cost, flow, room.cell(level.nests[n].x, level.nests[n].y), first, 0));
+    room.flow(
+      cost,
+      level.nests.map((n) => room.cell(n.x, n.y)),
+      flow,
+    );
+    return { ways, home: room.path(cost, flow, cake, first, 0) };
+  }
+
+  /** The cells something can reach from a spot. */
+  view(kind: ItemKind, spot: number): Uint8Array {
+    const key = `${kind} ${spot}`;
+    let v = this.views.get(key);
+    if (!v) this.views.set(key, (v = this.room.view(this.level.spots[spot], ITEMS[kind].range)));
+    return v;
+  }
+
+  private scare(at: Point, amount: number, reach: number): void {
+    if (amount === 0) return;
+    const { room, danger } = this;
+    for (let c = 0; c < danger.length; c++) {
+      const d = far(room.x(c) - at.x, room.y(c) - at.y);
+      if (d < reach) danger[c] = Math.min(FEAR_CAP, danger[c] + amount * (1 - d / reach));
+    }
+    this.changed = true;
+  }
+
+  // Wasps.
+
+  private spawn(): void {
+    this.level.waves[this.wave - 1].forEach((g, i) => {
+      while (this.spawned[i] < g.count && this.since >= g.after + this.spawned[i] * g.every) {
+        this.spawned[i]++;
+        this.addWasp(g.wasp, this.level.nests[g.nest]);
+      }
+    });
+  }
+
+  /** Public for tests and the benchmark. */
+  addWasp(kind: WaspKind, at: Point): Wasp {
+    const w: Wasp = {
+      id: this.nextId++,
+      kind,
+      doing: 'in',
+      x: at.x,
+      y: at.y,
+      vx: 0,
+      vy: 0,
+      health: WASPS[kind].health,
+      slice: -1,
+      path: [],
+      at: 0,
+      wait: 0,
+      lane: { x: (this.rng.next() - 0.5) * 0.7, y: (this.rng.next() - 0.5) * 0.7 },
+      sweet: kind === 'worker' && this.rng.next() < SWEET_TOOTH,
+      seen: new Set(),
+    };
+    this.wasps.push(w);
+    this.route(w);
+    return w;
+  }
+
+  private index(): void {
+    const { head, wasps } = this;
+    if (this.next.length < wasps.length) this.next = new Int32Array(wasps.length * 2);
+    head.fill(-1);
+    for (let i = wasps.length - 1; i >= 0; i--) {
+      const c = this.room.cell(wasps[i].x, wasps[i].y);
+      this.next[i] = head[c];
+      head[c] = i;
+    }
+  }
+
+  private flowFor(w: Wasp): Int32Array {
+    return w.doing === 'out' || w.doing === 'leave' ? this.home : this.food;
+  }
+
+  private route(w: Wasp): void {
+    w.path = this.room.path(this.cost, this.flowFor(w), this.room.cell(w.x, w.y), () => this.rng.next());
+    w.at = 0;
+  }
+
+  /** Looks for a better way, and takes it only if it is clearly better. */
+  private rethink(w: Wasp): void {
+    const c = this.room.cell(w.x, w.y);
+    const now = this.flowFor(w)[c];
+    const rest = this.room.price(this.cost, w.path, w.at);
+    const end = w.path[w.path.length - 1];
+    if (this.flowFor(w)[end] !== 0 || now < rest * WORTH_CHANGING) this.route(w);
+  }
+
+  private fly(w: Wasp): void {
+    const { cake } = this.level;
+    if (w.health <= 0) return;
+    if (w.doing === 'grab') {
+      this.drift(w, 0, 0, 0);
+      if (--w.wait > 0) return;
+      const s = this.slices.findIndex((q) => q.is === 'cake');
+      if (s >= 0) this.take(w, s);
+      else this.become(w, 'in');
+      return;
+    }
+    if (w.doing === 'look') {
+      // Once round the cake.
+      const dx = w.x - cake.x;
+      const dy = w.y - cake.y;
+      const d = far(dx, dy) || 1;
+      const out = (2 - d) * 0.8;
+      this.drift(w, -dy / d + (dx / d) * out, dx / d + (dy / d) * out, WASPS[w.kind].speed);
+      this.notice(w);
+      if (--w.wait <= 0) this.become(w, 'leave');
+      return;
+    }
+    if (w.doing === 'in') {
+      if (w.kind === 'scout') {
+        if (far(w.x - cake.x, w.y - cake.y) < 2.2) {
+          this.become(w, 'look');
+          w.wait = LOOK_TICKS;
+          return;
+        }
+      } else if (this.feed(w) || (w.sweet && this.tempt(w))) return;
+    }
+    if (w.kind === 'scout') this.notice(w);
+
+    if ((this.tick + w.id * 7) % RETHINK_TICKS === 0) this.rethink(w);
+    const { room } = this;
+    const c = room.cell(w.x, w.y);
+    // Pushed off its path: start again from here.
+    if (!room.direct(c, w.path[w.at])) this.route(w);
+    // Turn for the next cell once near this one, but only if nothing is in the way from here.
+    while (
+      w.at < w.path.length - 1 &&
+      far(room.x(w.path[w.at]) + w.lane.x - w.x, room.y(w.path[w.at]) + w.lane.y - w.y) < 0.75 &&
+      room.direct(c, w.path[w.at + 1])
+    )
+      w.at++;
+    const goal = w.path[w.at];
+    const dx = room.x(goal) + w.lane.x - w.x;
+    const dy = room.y(goal) + w.lane.y - w.y;
+    const d = far(dx, dy);
+    if (w.at === w.path.length - 1 && d < 0.75) {
+      if (w.doing !== 'in') {
+        this.arrive(w);
+        return;
+      }
+      // Got there, and there is nothing to eat.
+      if (this.food[goal] !== 0 || this.count('cake') + this.count('dropped') > 0) this.route(w);
+      else if (++w.wait > HUNGRY_TICKS) this.become(w, 'leave');
+      this.drift(w, 0, 0, 0);
+      return;
+    }
+    this.drift(w, dx / (d || 1), dy / (d || 1), WASPS[w.kind].speed * (w.slice >= 0 ? LADEN : 1));
+  }
+
+  /** Eases towards a velocity, and never into a wall. */
+  private drift(w: Wasp, dx: number, dy: number, speed: number): void {
+    w.vx += (dx * speed - w.vx) * 0.12;
+    w.vy += (dy * speed - w.vy) * 0.12;
+    const { room } = this;
+    const x = w.x + w.vx * DT;
+    const y = w.y + w.vy * DT;
+    if (room.open(room.cell(x, y))) {
+      w.x = x;
+      w.y = y;
+    } else if (room.open(room.cell(x, w.y))) {
+      w.x = x;
+      w.vy = 0;
+    } else if (room.open(room.cell(w.x, y))) {
+      w.y = y;
+      w.vx = 0;
+    } else {
+      w.vx = 0;
+      w.vy = 0;
+    }
+  }
+
+  private become(w: Wasp, doing: Doing): void {
+    w.doing = doing;
+    w.wait = 0;
+    this.route(w);
+  }
+
+  /** Takes food within reach. */
+  private feed(w: Wasp): boolean {
+    for (let i = 0; i < SLICES; i++) {
+      const s = this.slices[i];
+      if (s.is === 'dropped' && far(s.x - w.x, s.y - w.y) < 0.6) {
+        this.take(w, i);
+        return true;
+      }
+    }
+    // A slice can lie anywhere in its cell, so go to the slice itself for the last bit.
+    const last = this.slices.find((s) => s.is === 'dropped' && far(s.x - w.x, s.y - w.y) < 1.3);
+    if (last && this.room.direct(this.room.cell(w.x, w.y), this.room.cell(last.x, last.y))) {
+      const d = far(last.x - w.x, last.y - w.y);
+      this.drift(w, (last.x - w.x) / d, (last.y - w.y) / d, WASPS[w.kind].speed);
+      return true;
+    }
+    const { cake } = this.level;
+    if (far(w.x - cake.x, w.y - cake.y) > GRAB_REACH || this.count('cake') === 0) return false;
+    w.doing = 'grab';
+    w.wait = GRAB_TICKS;
+    return true;
+  }
+
+  private take(w: Wasp, slice: number): void {
+    const s = this.slices[slice];
+    s.is = 'carried';
+    s.x = w.x;
+    s.y = w.y;
+    w.slice = slice;
+    this.become(w, 'out');
+    this.changed = true;
+    this.happened.push({ is: 'grabbed', x: w.x, y: w.y });
+  }
+
+  private returnSlice(s: Slice): void {
+    this.happened.push({ is: 'rescued', x: s.x, y: s.y });
+    s.is = 'cake';
+    s.x = this.level.cake.x;
+    s.y = this.level.cake.y;
+    this.changed = true;
+  }
+
+  /** Heads for jam in sight, and gets stuck in it. */
+  private tempt(w: Wasp): boolean {
+    const c = this.room.cell(w.x, w.y);
+    for (const [spot, it] of this.placed) {
+      if (it.kind !== 'jar' || it.held >= JAR.holds || !this.view('jar', spot)[c]) continue;
+      const at = this.level.spots[spot];
+      const d = far(at.x - w.x, at.y - w.y);
+      if (d > ITEMS.jar.range) continue;
+      if (d < JAR.reach) {
+        it.held++;
+        this.kill(w, it, true);
+        if (it.held === JAR.holds) this.changed = true;
+      } else this.drift(w, (at.x - w.x) / d, (at.y - w.y) / d, WASPS[w.kind].speed);
+      // Whatever it was doing before, it has to find its way again from here.
+      w.at = Math.max(0, w.path.length - 1);
+      if (this.room.cell(w.x, w.y) !== c) this.route(w);
+      return true;
+    }
+    return false;
+  }
+
+  private notice(w: Wasp): void {
+    for (const spot of this.placed.keys()) {
+      const at = this.level.spots[spot];
+      if (far(at.x - w.x, at.y - w.y) < SCOUT_SEES) w.seen.add(spot);
+    }
+  }
+
+  private arrive(w: Wasp): void {
+    w.health = 0;
+    if (w.slice >= 0) {
+      this.slices[w.slice].is = 'stolen';
+      this.slices[w.slice].x = w.x;
+      this.slices[w.slice].y = w.y;
+      w.slice = -1;
+      this.happened.push({ is: 'stolen', x: w.x, y: w.y });
+    }
+    let places = 0;
+    for (const spot of w.seen) {
+      const it = this.placed.get(spot);
+      if (!it || ITEMS[it.kind].fear === 0) continue;
+      places++;
+      this.scare(this.level.spots[spot], NEWS, ITEMS[it.kind].range);
+    }
+    if (places > 0) this.happened.push({ is: 'told', x: w.x, y: w.y, places });
+  }
+
+  private hurt(w: Wasp, damage: number, by: Placed | undefined): void {
+    if (w.health <= 0) return;
+    w.health -= damage;
+    this.happened.push({ is: 'hit', x: w.x, y: w.y });
+    if (w.health <= 0) this.kill(w, by, false);
+  }
+
+  private kill(w: Wasp, by: Placed | undefined, trapped: boolean): void {
+    w.health = 0;
+    this.killed++;
+    if (by) by.kills++;
+    const { pay } = WASPS[w.kind];
+    this.crumbs += pay;
+    this.happened.push({ is: 'death', x: w.x, y: w.y, wasp: w.kind, pay, trapped });
+    if (w.slice >= 0) {
+      const s = this.slices[w.slice];
+      s.is = 'dropped';
+      s.x = w.x;
+      s.y = w.y;
+      w.slice = -1;
+      this.changed = true;
+      this.happened.push({ is: 'dropped', x: w.x, y: w.y });
+    }
+    // A shot can land after its gun was sold.
+    this.scare(w, by ? ITEMS[by.kind].fear : 0, FEAR_REACH);
+  }
+
+  private bury(): void {
+    let n = 0;
+    for (const w of this.wasps) {
+      if (w.health <= 0) continue;
+      if (w.slice >= 0) {
+        this.slices[w.slice].x = w.x;
+        this.slices[w.slice].y = w.y;
+      }
+      this.wasps[n++] = w;
+    }
+    this.wasps.length = n;
+  }
+
+  // Defences.
+
+  private target(spot: number, it: Placed): Wasp | undefined {
+    const seen = this.view(it.kind, spot);
+    const at = this.level.spots[spot];
+    const { range } = ITEMS[it.kind];
+    const ok = (w: Wasp): boolean =>
+      w.health > 0 && seen[this.room.cell(w.x, w.y)] === 1 && far(w.x - at.x, w.y - at.y) <= range;
+    if ((this.tick + spot) % 6 !== 0) {
+      const old = this.wasps.find((w) => w.id === it.target);
+      if (old && ok(old)) return old;
+      if (it.target < 0) return undefined;
+    }
+    let best: Wasp | undefined;
+    let score = 0;
+    for (const w of this.wasps) {
+      if (!ok(w)) continue;
+      let s = 100 - far(w.x - at.x, w.y - at.y);
+      if (it.aim === 'strongest') s += w.health * 1000;
+      if (it.aim === 'carrier' && w.slice >= 0) s += 1000;
+      if (s <= score) continue;
+      score = s;
+      best = w;
+    }
+    it.target = best?.id ?? -1;
+    return best;
+  }
+
+  private work(spot: number, it: Placed): void {
+    if (it.kind !== 'icing' && it.kind !== 'newspaper') return;
+    const at = this.level.spots[spot];
+    if (it.reload > 0) it.reload--;
+    if (it.windup > 0) {
+      if (--it.windup === 0) this.swat(at, it);
+      return;
+    }
+    const w = this.target(spot, it);
+    if (!w) return;
+    const { turn } = it.kind === 'icing' ? ICING : NEWSPAPER;
+    let dx = w.x - at.x;
+    let dy = w.y - at.y;
+    if (it.kind === 'icing') {
+      // Aim where it will be.
+      const t = far(dx, dy) / ICING.speed;
+      dx += w.vx * t;
+      dy += w.vy * t;
+    }
+    const d = far(dx, dy) || 1;
+    dx /= d;
+    dy /= d;
+    const ready = steer(it, dx, dy, turn);
+    if (!ready || it.reload > 0) return;
+    if (it.kind === 'newspaper') {
+      it.windup = NEWSPAPER.windup;
+      it.reload = NEWSPAPER.reload;
+      this.happened.push({ is: 'swing', x: at.x, y: at.y });
+      return;
+    }
+    const life = Math.ceil(((ITEMS.icing.range + 0.6) / ICING.speed) * TICK_RATE);
+    const v = ICING.speed * DT;
+    if (!this.shots.fire(at.x, at.y, dx * v, dy * v, life, ICING.damage, spot)) return;
+    it.reload = ICING.reload;
+    this.happened.push({ is: 'shot', x: at.x + dx * 0.8, y: at.y + dy * 0.8 });
+  }
+
+  /** The paper comes down where it was aimed, or on whatever it was following if that is still in reach. */
+  private swat(at: Point, it: Placed): void {
+    const { range } = ITEMS.newspaper;
+    const w = this.wasps.find((o) => o.id === it.target && o.health > 0);
+    let x = at.x + it.hx * range * 0.7;
+    let y = at.y + it.hy * range * 0.7;
+    if (w && far(w.x - at.x, w.y - at.y) <= range + 0.4) {
+      x = w.x;
+      y = w.y;
+    }
+    for (const o of this.wasps) if (far(o.x - x, o.y - y) < NEWSPAPER.splash) this.hurt(o, NEWSPAPER.damage, it);
+  }
+
+  private moveShots(): void {
+    const { shots, room, head, next, wasps, level } = this;
+    for (let i = shots.count - 1; i >= 0; i--) {
+      const x = (shots.x[i] += shots.vx[i]);
+      const y = (shots.y[i] += shots.vy[i]);
+      const c = room.cell(x, y);
+      const from = level.spots[shots.from[i]];
+      let done = --shots.life[i] <= 0 || c < 0;
+      if (!done) {
+        let hit = -1;
+        let near = HIT;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const n = room.cell(x + dx, y + dy);
+            if (n < 0) continue;
+            for (let k = head[n]; k >= 0; k = next[k]) {
+              const w = wasps[k];
+              const d = far(w.x - x, w.y - y);
+              if (w.health <= 0 || d >= near) continue;
+              near = d;
+              hit = k;
+            }
+          }
+        }
+        if (hit >= 0) {
+          this.hurt(wasps[hit], shots.damage[i], this.placed.get(shots.from[i]));
+          done = true;
+        } else done = level.height[c] > level.height[room.cell(from.x, from.y)];
+      }
+      if (done) shots.remove(i);
+    }
+  }
+
+  /** Every bit of state that can affect what happens next. */
+  hash(): string {
+    const h = new StateHash();
+    h.words([this.tick, this.wave, this.crumbs, this.killed, this.nextId, this.since, this.rng.state]);
+    h.words([PHASES.indexOf(this.phase), this.stale, this.changed ? 1 : 0, this.lastPlan]);
+    h.words(this.spawned);
+    h.numbers(this.danger);
+    h.numbers(this.smell);
+    h.words(this.cost);
+    h.words(this.food);
+    h.words(this.home);
+    for (const s of this.slices) h.numbers([STATES.indexOf(s.is), s.x, s.y]);
+    for (const w of this.wasps) {
+      h.words([w.id, w.kind === 'scout' ? 1 : 0, DOINGS.indexOf(w.doing), w.slice, w.at, w.wait, w.sweet ? 1 : 0]);
+      h.numbers([w.x, w.y, w.vx, w.vy, w.health, w.lane.x, w.lane.y]);
+      h.words(w.path);
+      h.words([...w.seen]);
+    }
+    for (const [spot, it] of this.placed) {
+      h.words([spot, KINDS.indexOf(it.kind), AIMS.indexOf(it.aim), it.reload, it.target, it.windup, it.held, it.kills]);
+      h.numbers([it.hx, it.hy]);
+    }
+    const { shots } = this;
+    h.word(shots.count);
+    for (const a of [shots.x, shots.y, shots.vx, shots.vy, shots.life, shots.damage, shots.from])
+      h.numbers(a, shots.count);
+    return h.digest();
+  }
+}
+
+const PHASES: readonly Phase[] = ['build', 'wave', 'won', 'lost'];
+const STATES: readonly Slice['is'][] = ['cake', 'dropped', 'carried', 'stolen'];
+
+/** Things that aim, and can be told whom to aim at. */
+export const isGun = (kind: ItemKind | undefined): boolean => kind === 'icing';
+
+/** Turns towards a direction, and says whether it is there yet. */
+function steer(it: Placed, dx: number, dy: number, turn: number): boolean {
+  const dot = it.hx * dx + it.hy * dy;
+  if (dot > 0.985) {
+    it.hx = dx;
+    it.hy = dy;
+    return true;
+  }
+  // Sideways from where it faces, on the side the target is.
+  const side = it.hx * dy - it.hy * dx >= 0 ? 1 : -1;
+  const hx = it.hx - it.hy * side * turn;
+  const hy = it.hy + it.hx * side * turn;
+  const len = far(hx, hy);
+  it.hx = hx / len;
+  it.hy = hy / len;
+  return false;
+}

@@ -8,9 +8,10 @@
     "dev": "vite",
     "phone": "vite --host --port 5214 --strictPort",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "bench": "vite build --ssr tools/bench.ts --outDir node_modules/.tools --logLevel error && node node_modules/.tools/bench.js",
     "balance": "vite build --ssr tools/balance.ts --outDir node_modules/.tools/balance --logLevel error && node node_modules/.tools/balance/balance.js",
+    "record": "vite build --ssr tools/record.ts --outDir node_modules/.tools/record --logLevel error && node node_modules/.tools/record/record.js",
     "build": "npm run typecheck && vite build",
     "check": "npm run typecheck && npm test && vite build"
   },
