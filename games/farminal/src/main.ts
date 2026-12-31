@@ -674,10 +674,35 @@ function start(root: HTMLElement): void {
     preparing = view.prepare();
   };
 
+  // A phone on its side has no room for the farm between the panels.
+
+  const sideways = window.matchMedia('(orientation: landscape) and (max-height: 520px) and (pointer: coarse)');
+  let stubborn = false;
+  const turn = document.createElement('div');
+  turn.className = 'turn';
+  turn.innerHTML = '<div class="phone" aria-hidden="true"></div><h2>Oi, turn me over</h2>';
+  const anyway = document.createElement('button');
+  anyway.type = 'button';
+  anyway.textContent = 'Play sideways anyway';
+  turn.append(anyway);
+  root.append(turn);
+  const tilt = (): void => {
+    turn.hidden = stubborn || !sideways.matches;
+  };
+  anyway.addEventListener('click', () => {
+    stubborn = true;
+    tilt();
+  });
+  sideways.addEventListener('change', () => {
+    stubborn = false;
+    tilt();
+  });
+  tilt();
+
   // Time.
 
   const pass = (ms: number): void => {
-    if (ui.open || view.isAway || preparing) return;
+    if (ui.open || view.isAway || preparing || !turn.hidden) return;
     if (dusk && fingers.size === 0) {
       dusk = false;
       hurrying = true;

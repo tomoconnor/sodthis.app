@@ -694,6 +694,50 @@ div.item {
     border-inline-width: 4px;
   }
 }
+.turn {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #79b55a;
+  color: #1b2a1c;
+}
+.turn h2 {
+  margin: 0;
+  font-size: 32px;
+}
+.turn button {
+  background: #1b262f;
+  color: #fff6e6;
+}
+.phone {
+  width: 54px;
+  height: 96px;
+  border: 6px solid #1b262f;
+  border-radius: 13px;
+  background: linear-gradient(#95cf68 62%, #9a6440 0);
+  rotate: 90deg;
+  animation: turn 2.4s ease-in-out infinite;
+}
+@keyframes turn {
+  0%,
+  25% {
+    rotate: 90deg;
+  }
+  60%,
+  100% {
+    rotate: 0deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone {
+    animation: none;
+    rotate: 0deg;
+  }
+}
 @media (max-height: 640px) {
   .side {
     grid-auto-flow: column;
