@@ -1026,3 +1026,90 @@ div.item {
     display: none;
   }
 }
+
+/* The ending. */
+.is-ending :is(.top, .dock, .side, .caption) {
+  opacity: 0;
+  pointer-events: none;
+}
+.is-ending :is(.top, .dock) button {
+  pointer-events: none;
+}
+.ending {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(#10181f80, #10181fb3);
+  animation: arrive 2s ease-out both;
+}
+.page {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(100%, 420px);
+  text-align: center;
+  color: #fff6e6;
+  animation: arrive 1.1s ease-out both;
+}
+.page .line {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.page h2 {
+  margin: 0;
+  font-size: 52px;
+  color: #ffc94d;
+}
+.page .small {
+  margin: 0;
+  font-size: 19px;
+}
+.roll {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+}
+.roll h3 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: #ffc94d;
+}
+.roll p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  font-size: 17px;
+  text-align: left;
+}
+/* So that the words stand out from the farm. */
+.page :is(.line, .small, p, h2, h3) {
+  text-shadow: 0 1px 6px #10181f;
+}
+.roll b {
+  white-space: nowrap;
+  text-align: right;
+}
+.last {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+.use {
+  justify-content: center;
+}
+.use .words {
+  flex: none;
+}

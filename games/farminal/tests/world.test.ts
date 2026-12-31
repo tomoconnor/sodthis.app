@@ -5,6 +5,12 @@ import {
   besideBlock,
   BLOCK_SQUARES,
   BLOCKS,
+  BURNS,
+  DIES,
+  OUTBREAKS,
+  SPREADS,
+  UNION,
+  UNITED,
   blockOf,
   CHOICES,
   Farm,
@@ -84,6 +90,8 @@ describe('crews', () => {
   it('wait for money and for fertiliser', () => {
     const block = 6;
     const world = farmed(HOME, 20, 14, 13, 12, 7);
+    // No blight here, so that only the crew changes the count.
+    world.outbreaks = OUTBREAKS.length;
     // Leave only the desert to do.
     for (const i of BLOCK_SQUARES[block])
       if (TERRAIN[i] !== 'desert') {
@@ -129,6 +137,98 @@ describe('towns', () => {
     expect(world.towns[town]).toBe(0);
     expect(world.news).toContainEqual({ is: 'town', block: town, bought: false });
   });
+});
+
+describe('blight', () => {
+  /** Two plain blocks side by side, used for the same thing, with blight in the first. */
+  const sick = (): World => {
+    const world = farmed(HOME, 20);
+    world.outbreaks = OUTBREAKS.length;
+    world.raises = UNION.length;
+    world.list = [];
+    world.blight[HOME] = 1;
+    return world;
+  };
+  it('breaks out where neighbours are alike', () => {
+    const world = farmed(HOME, 20, 14, 15, 9, 27);
+    expect(world.count).toBeGreaterThanOrEqual(OUTBREAKS[0]);
+    months(world, 1);
+    expect(world.blight.filter((n) => n > 0)).toHaveLength(1);
+  });
+  it('finds nothing where no neighbours are', () => {
+    const world = farmed(HOME, 20, 14, 15, 9, 27);
+    for (const b of [HOME, 20, 14, 15, 9, 27]) world.uses[b] = (b + Math.floor(b / 6)) % 2;
+    months(world, 1);
+    expect(world.blight.every((n) => n === 0)).toBe(true);
+    expect(world.news).toContainEqual({ is: 'spared' });
+  });
+  it('spreads, then kills half of the block', () => {
+    const world = sick();
+    months(world, SPREADS - 1);
+    expect(world.blight[20]).toBe(0);
+    months(world, 1);
+    expect(world.blight[20]).toBe(1);
+    const { count } = world;
+    months(world, DIES - SPREADS);
+    expect(world.blight[HOME]).toBe(0);
+    expect(world.count).toBeLessThan(count);
+    expect(world.farmed[HOME_SQUARE]).toBe(1);
+    expect(world.farmed.reduce((n, on) => n + on, 0)).toBe(world.count);
+    expect(world.list).toContain(HOME);
+  });
+  it('does not spread to a block used for something else', () => {
+    const world = sick();
+    ok(world, { act: 'use', block: 20, use: 'machines' });
+    months(world, SPREADS + 2);
+    expect(world.blight[20]).toBe(0);
+  });
+  it('can be burnt out in time, which takes a crew', () => {
+    const world = sick();
+    world.list = [14];
+    expect(world.working).toEqual([14]);
+    ok(world, { act: 'burn', block: HOME });
+    expect(world.working).toEqual([]);
+    expect(world.refusal({ act: 'burn', block: 20 })).toBe('There is no blight there.');
+    const before = [HOME, 20].map((b) => world.countIn(b));
+    months(world, BURNS);
+    expect([world.blight[HOME], world.blight[20]]).toEqual([0, 0]);
+    expect([HOME, 20].map((b) => world.countIn(b))).toEqual(before);
+    expect(world.working).toEqual([14]);
+  });
+  it('is saved', () => {
+    const world = sick();
+    ok(world, { act: 'burn', block: HOME });
+    months(world, 2);
+    const again = World.restore(JSON.parse(JSON.stringify(world.snapshot())));
+    for (const w of [world, again]) months(w, 20);
+    expect(hash(again)).toBe(hash(world));
+  });
+  it('left alone, costs time but never the game', () => {
+    const [handled, ignored] = [true, false].map((careful) => {
+      const world = new World();
+      playWorld(world, { ...WORLD_STYLES[0], careful }, 3000);
+      expect(world.whole).toBe(true);
+      return world.month;
+    });
+    expect(ignored).toBeGreaterThan(handled * 1.1);
+    expect(ignored).toBeLessThan(handled * 2);
+  });
+});
+
+it('towns left alone put their prices up, and hold out together', () => {
+  const [town] = [...TOWNS.keys()];
+  const world = farmed(HOME, ...besideBlock(town), 14, 15, 9, 27);
+  world.outbreaks = OUTBREAKS.length;
+  const price = world.townPrice(town);
+  expect(world.count).toBeGreaterThanOrEqual(UNION[0]);
+  months(world, 1);
+  expect(world.townPrice(town)).toBeGreaterThan(price);
+  expect([world.united, world.towns[town]]).toEqual([true, 1]);
+  // With too few left to hold out, one that is surrounded goes.
+  for (const b of [...TOWNS.keys()].slice(1, TOWNS.size - UNITED + 2)) world.towns[b] = 0;
+  expect(world.united).toBe(false);
+  months(world, 1);
+  expect(world.towns[town]).toBe(0);
 });
 
 describe('choices', () => {

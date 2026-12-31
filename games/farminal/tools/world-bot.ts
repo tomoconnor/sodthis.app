@@ -22,14 +22,16 @@ export interface WorldStyle {
   readonly machines: number;
   /** Buys towns out, rather than going round them. */
   readonly buys: boolean;
+  /** Burns blight, and keeps neighbours different. */
+  readonly careful: boolean;
   /** Never changes what land is for unless stuck, and goes anywhere. */
   readonly careless?: boolean;
 }
 export const WORLD_STYLES: readonly WorldStyle[] = [
-  { name: 'cautious', picks: [1, 1, 1, 0, 0], machines: 0.2, buys: false },
-  { name: 'machines', picks: [0, 0, 0, 1, 0], machines: 0.4, buys: true },
-  { name: 'food', picks: [1, 0, 1, 0, 1], machines: 0, buys: true },
-  { name: 'wasteful', picks: [1, 1, 1, 1, 1], machines: 0.05, buys: false, careless: true },
+  { name: 'cautious', picks: [1, 1, 1, 0, 0], machines: 0.25, buys: false, careful: true },
+  { name: 'machines', picks: [0, 0, 0, 1, 0], machines: 0.4, buys: true, careful: true },
+  { name: 'food', picks: [1, 0, 1, 0, 1], machines: 0, buys: true, careful: false },
+  { name: 'wasteful', picks: [1, 1, 1, 1, 1], machines: 0.05, buys: false, careful: false, careless: true },
 ];
 
 /** Plays until the world is farmed. Returns the months at which something was decided. */
@@ -53,7 +55,7 @@ export function playWorld(world: World, style: WorldStyle, most = 3000, until = 
         besideBlock(b).some((n) => world.finished(n))
       )
         run({ act: 'town', block: b });
-    if (world.working.length < world.crews) {
+    if (world.spare > 0) {
       const cost = (b: number): number =>
         BLOCK_SQUARES[b].reduce((n, i) => n + LANDFORM[TERRAIN[i]].work + 5 * LANDFORM[TERRAIN[i]].feed, 0) /
         BLOCK_SQUARES[b].length;
@@ -72,7 +74,15 @@ export function playWorld(world: World, style: WorldStyle, most = 3000, until = 
             : has('machines') < all * style.machines || (world.yieldOf('food') > HUNGER && !style.careless)
               ? 'machines'
               : 'food';
-        run({ act: 'use', block, use });
+        const alike = (u: Use): number =>
+          besideBlock(block).filter((n) => world.countIn(n) > 0 && USES[world.uses[n]] === u).length;
+        // Of the uses it can do with, the one fewest neighbours share.
+        const open_ = thirsty ? USES : USES.filter((u) => u !== 'feed');
+        run({
+          act: 'use',
+          block,
+          use: style.careful && alike(use) > 1 ? open_.reduce((a, u) => (alike(u) < alike(a) ? u : a), use) : use,
+        });
       }
     }
     // Stuck for fertiliser: turn over a finished block.
@@ -80,6 +90,18 @@ export function playWorld(world: World, style: WorldStyle, most = 3000, until = 
       const block = world.uses.findIndex((v, b) => USES[v] !== 'feed' && world.finished(b));
       if (block >= 0) run({ act: 'use', block, use: 'feed' });
     }
+    if (style.careful)
+      for (let b = 0; b < BLOCKS; b++)
+        if (
+          world.blight[b] > 0 &&
+          !world.burning.includes(b) &&
+          world.burning.length < world.crews &&
+          world.threatens(b).length > 0
+        )
+          run({ act: 'burn', block: b });
+    // Towns that hold out together have to be bought in the end.
+    if (world.working.length === 0 && world.list.length === 0)
+      for (const [b] of TOWNS) if (world.towns[b] && run({ act: 'town', block: b })) break;
     run({ act: 'month' });
   }
   return decided;

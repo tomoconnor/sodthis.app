@@ -185,13 +185,28 @@ export class Sounds {
       notes.forEach((f, i) => this.tone('triangle', f * low, f * low, length, 0.17, i * each));
     if (n.is === 'square') {
       if (this.ready('square', 0.09)) this.tone('sine', 260 * low, 170 * low, 0.08, 0.16);
-    } else if (n.is === 'block') chord([392, 523, 659], 0.08);
+    } else if (n.is === 'blight') {
+      if (this.ready('blight', 0.3))
+        [196, 185, 147].forEach((f, i) => this.tone('sawtooth', f, f * 0.97, 0.4, 0.08, i * 0.14));
+    } else if (n.is === 'burnt') this.puff(700, 0.8, 0.5);
+    else if (n.is === 'over') chord([220, 175], 0.2, 0.6);
+    else if (n.is === 'spared') chord([523, 784], 0.12);
+    else if (n.is === 'union') chord([330, 330, 311], 0.18, 0.4);
+    else if (n.is === 'block') chord([392, 523, 659], 0.08);
     else if (n.is === 'crew') {
       this.tone('sawtooth', 60, 110, 0.7, 0.08);
       chord([523, 659], 0.1);
     } else if (n.is === 'town') chord([659, 523, 440, 330], 0.16, 0.6);
     else if (n.is === 'choice') chord([330, 392, 494], 0.12, 0.7);
     else chord([262, 330, 392, 523, 659, 784], 0.22, 1.6);
+  }
+
+  /** One slow chord for each page of the ending. */
+  ending(step: number): void {
+    const root = [262, 220, 175, 196][step % 4];
+    [1, 1.5, 2, 2.5, 3].forEach((k, i) =>
+      this.tone(i < 2 ? 'sine' : 'triangle', root * k, root * k, 4.2, i < 2 ? 0.16 : 0.07, i * 0.28),
+    );
   }
 
   /** The wind, and one long falling chord, on the way up. */

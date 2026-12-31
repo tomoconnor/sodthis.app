@@ -64,15 +64,15 @@ for (const style of STYLES) {
 }
 
 console.log(
-  '\nPhase 4, on the world map. Assumes 1.25 seconds a month at the slowest speed, and 3 more for each decision.',
+  '\nPhase 4, on the world map. Assumes 1 second a month at the slowest speed, and 3 more for each decision.',
 );
 for (const style of WORLD_STYLES) {
   const world = new World();
   const decided = playWorld(world, style);
   const gap = decided.reduce((most, m, i) => Math.max(most, m - (decided[i - 1] ?? 0)), 0);
-  const minutes = (world.month * 1.25 + decided.length * 3) / 60;
+  const minutes = (world.month + decided.length * 3) / 60;
   console.log(
     style.name.padEnd(12),
-    `months ${world.month}  minutes ${minutes.toFixed(1)}  decisions ${decided.length}  longest gap ${Math.round(gap * 1.25)}s  finished ${world.whole}  $${Math.floor(world.money)}m left`,
+    `months ${world.month}  minutes ${minutes.toFixed(1)}  decisions ${decided.length}  longest gap ${Math.round(gap)}s  finished ${world.whole}  $${Math.floor(world.money)}m left`,
   );
 }

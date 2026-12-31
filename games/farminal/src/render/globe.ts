@@ -4,6 +4,7 @@ import {
   BLOCKS,
   HOME_SQUARE,
   LAND_SQUARES,
+  SPREADS,
   TERRAIN,
   TOWNS,
   USES,
@@ -118,6 +119,8 @@ export class Globe {
       if (look === this.looks[b]) continue;
       this.looks[b] = look;
       const copy = this.copies[world.rest[b] > 0 ? USES.length : world.uses[b]];
+      // Blight can give land back, so start from nothing.
+      c.clearRect((b % ACROSS) * BLOCK * EACH, Math.floor(b / ACROSS) * BLOCK * EACH, BLOCK * EACH, BLOCK * EACH);
       for (const i of BLOCK_SQUARES[b])
         if (world.farmed[i] && i !== HOME_SQUARE) c.drawImage(copy, (i % WORLD) * EACH, Math.floor(i / WORLD) * EACH);
     }
@@ -147,6 +150,7 @@ export class Globe {
       c.strokeRect(x + 2 * px, y + 2 * px, BLOCK - 4 * px, BLOCK - 4 * px);
     }
     c.setLineDash([]);
+    for (let b = 0; b < BLOCKS; b++) if (world.blight[b] > 0) this.blight(c, world, b, corner, px, now, still);
     if (picked !== null) {
       const [x, y] = corner(picked);
       c.strokeStyle = '#1b262f';
@@ -178,6 +182,66 @@ export class Globe {
       c.fillRect(f.at % WORLD, Math.floor(f.at / WORLD), 1, 1);
     }
     c.globalAlpha = 1;
+  }
+  /** Brown blotches that grow, the months left before it spreads, and a red line round whoever is next. */
+  private blight(
+    c: Ctx,
+    world: World,
+    b: number,
+    corner: (b: number) => [number, number],
+    px: number,
+    now: number,
+    still: boolean,
+  ): void {
+    const [x, y] = corner(b);
+    const months = SPREADS + 1 - world.blight[b];
+    const grown = Math.min(1, 0.45 + world.blight[b] / (2 * SPREADS));
+    const burning = world.burning.includes(b);
+    c.fillStyle = '#3a2415';
+    for (const i of BLOCK_SQUARES[b]) {
+      if (!world.farmed[i]) continue;
+      c.globalAlpha = 0.5 + 0.3 * dice(i, 1, 90);
+      c.beginPath();
+      c.arc((i % WORLD) + 0.5, Math.floor(i / WORLD) + 0.5, 0.35 + 0.35 * grown * dice(i, 2, 90) + 0.1, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    if (!burning && months > 0) {
+      c.strokeStyle = '#ff5a4a';
+      c.lineWidth = 2.5 * px;
+      c.setLineDash([4 * px, 4 * px]);
+      c.lineDashOffset = still ? 0 : -now * 14 * px;
+      for (const to of world.threatens(b)) {
+        const [tx, ty] = corner(to);
+        c.strokeRect(tx + 3 * px, ty + 3 * px, BLOCK - 6 * px, BLOCK - 6 * px);
+      }
+      c.setLineDash([]);
+    }
+    const [mx, my, r] = [x + BLOCK / 2, y + BLOCK / 2, 13 * px];
+    if (burning) {
+      const flick = still ? 0 : Math.sin(now * 11) * 0.12;
+      for (const [colour, k] of [
+        ['#ec4a3f', 1.5],
+        ['#ff9a3d', 1.05],
+        ['#ffe08a', 0.55],
+      ] as const) {
+        c.fillStyle = colour;
+        c.beginPath();
+        c.moveTo(mx, my - r * k * (1.2 + flick));
+        c.quadraticCurveTo(mx + r * k * 1.1, my + r * 0.1, mx, my + r * 0.9);
+        c.quadraticCurveTo(mx - r * k * 1.1, my + r * 0.1, mx, my - r * k * (1.2 + flick));
+        c.fill();
+      }
+      return;
+    }
+    c.fillStyle = '#d8344f';
+    c.beginPath();
+    c.arc(mx, my, r, 0, 7);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = `800 ${15 * px}px ui-rounded, system-ui, sans-serif`;
+    c.textAlign = 'center';
+    c.fillText(months > 0 ? String(months) : '!', mx, my + 5.4 * px);
   }
   /** A small yellow tractor, or a red one if it is waiting for something. */
   private crew(c: Ctx, x: number, y: number, size: number, waits: boolean): void {

@@ -4,7 +4,7 @@ A farming game, drawn on a 2D canvas. **Spoilers: this file and PLAN.md describe
 
 ## Status
 
-Phases 1 (farming), 2 (factories, animals, orders), 3 (land and drones) and 4 (the world map) are playable, with the zoom out between 3 and 4. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. The owner finished phase 3 on day 255, where bots take 120 to 165 for sensible play: they have been asked whether it dragged. Phase 4 has not been playtested.
+Phases 1 (farming), 2 (factories, animals, orders), 3 (land and drones), 4 (the world map) and 5 (the false ending) are playable, with the zoom out between 3 and 4. The owner found phase 1 too easy and wanted a farmhouse to upgrade, a more guided start and a line round reachable tiles; all are in. The owner played phase 2 to its end. The owner finished phase 3 on day 255, where bots take 120 to 165 for sensible play: they enjoyed it, and the zoom out. They finished the first phase 4 in 554 months, about 10 minutes, and called it "kinda dull", so it was made shorter and given blight and united towns. That version and phase 5 have not been playtested.
 
 ## Commands
 
@@ -33,6 +33,8 @@ npm run pace       # bots play all the phases so far at a guessed human speed; n
 - A day on a full farm takes about 3.4 ms, close to the target. Farmhands and drones search the whole map every hour: run `npm run bench` after touching either.
 - Upgrades marked `valley`, depots, land and drones must stay out of sight until phase 3.
 - `src/sim/world.ts` holds phase 4, apart from the farm: 30x30 squares in 36 blocks of 5x5, because a square is too small to tap. `Farm.world` is null until the tower is built. While the world is shown the farm's days stand still, and the other way round.
+- Blight spreads between neighbouring blocks used for the same thing, so the layout matters. Ignoring it must cost time but never the game, and handling it well must cost little: `tests/world.test.ts` checks both. Keep outbreaks few.
+- Phase 5 (`src/ending.ts`) is only shown, never simulated. The sim's part is `phase = 5` once every square is farmed.
 - The river's course is in `RIVER` in the sim and in `riverAt` in `render/ground.ts`. A test keeps them the same.
 - The world map draws each farmed square as a copy of the player's own farm (`render/globe.ts`).
 - Anything new that `snapshot` can hold needs a check in `restore` that allows it, and a test that restores a farm which has it. `restore` once refused every farm with a depot.

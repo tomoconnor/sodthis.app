@@ -1098,6 +1098,7 @@ export class Farm {
         break;
       case 'world':
         this.world?.run(c);
+        if (this.world?.whole) this.phase = 5;
         break;
       case 'hour':
         this.workHour();

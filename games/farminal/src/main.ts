@@ -3,6 +3,7 @@ import { Sounds } from './audio/sounds';
 import { vibrate } from './audio/vibrate';
 import { type Ghost, View } from './render/view';
 import { Saves } from './save';
+import { Ending } from './ending';
 import { WorldUi } from './world-ui';
 import {
   BUILD,
@@ -30,6 +31,7 @@ import {
   type Animal,
   LAND_SQUARES,
   TOWNS,
+  World,
 } from './sim';
 import { ICON, type Row, type Tool, Ui } from './ui';
 
@@ -40,7 +42,7 @@ if (!app) throw new Error('Missing #app');
 const DAY_MS = 2500;
 /** Hours when the rest of a day is hurried through. */
 /** On the world map. */
-const MONTH_MS = 1250;
+const MONTH_MS = 1000;
 const HURRY_MS = 28;
 const SPEEDS = [1, 2, 4];
 /** A finger that has moved less than this is still a tap. */
@@ -265,9 +267,28 @@ function start(root: HTMLElement): void {
             },
           ]
         : []),
+      ...(farm.phase >= 5 && away() ? [{ text: () => 'See the ending again', act: () => finale() }] : []),
       // Only for trying out, so these are not in the built game.
       ...(import.meta.env.DEV
         ? [
+            {
+              text: () => 'Test: start the world again',
+              act: () =>
+                ui.tell(
+                  'Start the world again?',
+                  ['Your farm is not touched. The map goes back to one square.'],
+                  'Yes, start it',
+                  () => {
+                    farm.world = new World();
+                    farm.phase = 4;
+                    playing = false;
+                    settings.told = settings.told.filter((t) => t !== 'blight' && t !== 'ending');
+                    worldUi.pick(null);
+                    saves.write(farm);
+                    if (!view.arrived) leave(true);
+                  },
+                ),
+            },
             {
               text: () => 'Test: a farm at Headquarters',
               act: () =>
@@ -924,6 +945,25 @@ function start(root: HTMLElement): void {
       () => leave(),
     );
   };
+  const ending = new Ending(root, (step) => sounds.ending(step));
+  const finale = (): void => {
+    ui.close();
+    ui.quiet();
+    ending.play(farm, still(), () => {
+      const first = !told('ending');
+      if (first) settings.told.push('ending');
+      saves.flush();
+      if (first)
+        setTimeout(
+          () =>
+            ui.tell('It has got dark', [
+              'You had never looked up before. There was always something to pick.',
+              'That is as far as it goes for now: the next part is not built yet.',
+            ]),
+          still() ? 500 : 3500,
+        );
+    });
+  };
   const worldNews = (): void => {
     const { world } = farm;
     if (!world || world.news.length === 0) return;
@@ -942,13 +982,33 @@ function start(root: HTMLElement): void {
           5,
         );
       }
+      if (n.is === 'blight' && n.from !== null) vibrate(30);
+      if (n.is === 'blight' && n.from === null) {
+        vibrate([30, 50, 30]);
+        if (told('blight')) ui.say('Blight has broken out.', 4);
+        else {
+          settings.told.push('blight');
+          ui.tell('Blight', [
+            'It spreads to neighbours that are used for the same thing. Left alone, it kills half of every block it reaches.',
+            'Send a crew to burn it out, or change what the neighbours are for. Blocks that differ from their neighbours are safe.',
+          ]);
+        }
+      }
+      if (n.is === 'over') ui.say(`The blight is over. ${n.lost} squares have gone back to the wild.`, 5);
+      if (n.is === 'spared') ui.say('Blight broke out, and found no two neighbours alike. It gave up.', 5);
+      if (n.is === 'union')
+        ui.say(
+          world.united
+            ? 'The towns have put their prices up, and are holding out together.'
+            : 'The towns that are left have put their prices up.',
+          6,
+        );
       if (n.is === 'whole') {
         playing = false;
         vibrate([40, 60, 40, 60, 120]);
-        ui.tell('That is as far as it goes', [
-          `Every square of the world is your farm. It took ${world.month} months.`,
-          'The next part is not built yet. You can still visit the farm, from the menu.',
-        ]);
+        worldUi.pick(null);
+        save();
+        finale();
       }
     }
   };
@@ -1070,6 +1130,10 @@ function start(root: HTMLElement): void {
     hungry = new Map();
     for (const h of news) show(h);
     worldNews();
+    ending.tick(ms / 1000);
+    // A game that was finished before there was an ending.
+    if (farm.phase === 5 && view.arrived && !told('ending') && !ending.on && !ui.open) finale();
+    view.night = farm.phase >= 5 && told('ending') && !ending.on;
     if (takings > 0) view.pop(farm.houseAt, `+$${takings.toLocaleString('en-GB')}`, '#ffc94d');
     if (hungry.size > 0) {
       const who = [...hungry].map(([a, n]) => `${n} ${(n === 1 ? ANIMAL[a].one : ANIMAL[a].name).toLowerCase()}`);

@@ -4,6 +4,10 @@ import {
   type Farm,
   HUNGER,
   LAND_SQUARES,
+  BURNS,
+  DIES,
+  SPREADS,
+  UNITED,
   type Land,
   LANDFORM,
   LANDS,
@@ -134,14 +138,22 @@ export class WorldUi {
   private lineFor(world: World, playing: boolean): string {
     if (world.whole) return 'There is nothing left to farm.';
     if (world.choice) return 'There is something to decide.';
+    const sick = world.blight.map((n, b) => (n > 0 && !world.burning.includes(b) ? b : -1)).filter((b) => b >= 0);
+    const near = sick.filter((b) => world.blight[b] <= SPREADS && world.threatens(b).length > 0);
+    if (near.length > 0) {
+      const months = Math.min(...near.map((b) => SPREADS + 1 - world.blight[b]));
+      return `Blight spreads in ${months} ${months === 1 ? 'month' : 'months'}. Tap it to burn it out.`;
+    }
     const { working } = world;
-    const idle = world.crews - working.length;
-    if (idle > 0)
-      return `${idle === 1 ? 'A crew has' : `${idle} crews have`} nothing to do. Tap land beside yours, then Send.`;
+    const { spare } = world;
+    if (spare > 0 && working.length === 0)
+      return `${spare === 1 ? 'A crew has' : `${spare} crews have`} nothing to do. Tap land beside yours, then Send.`;
     const short = working.map((b) => (world.done[b] === 0 ? world.short(b) : null));
     if (short.includes('feed')) return 'A crew is waiting for fertiliser. Give some land over to making it.';
     if (short.includes('money')) return 'A crew is waiting for money. More land for food would help.';
     if (world.yieldOf('food') > HUNGER * 1.15) return 'Everyone is full. Extra food sells for a third.';
+    if (spare > 0)
+      return `${spare === 1 ? 'A spare crew is' : `${spare} spare crews are`} helping out. New land would be quicker.`;
     if (!playing) return world.month === 0 ? 'The farm is one square now. Press Play.' : 'Paused.';
     return `${world.count} of ${LAND_SQUARES} squares farmed.`;
   }
@@ -163,7 +175,30 @@ export class WorldUi {
     const busy = world.working.includes(b);
     const reach = world.next(b) !== null;
     const no = town ? world.refusal({ act: 'town', block: b }) : null;
-    const key = [b, done, town?.name, sent, place, busy, reach, no, world.uses[b], world.rest[b], world.picks.join('')];
+    const ill = world.blight[b];
+    const fire = world.burning.includes(b);
+    const canBurn = world.refusal({ act: 'burn', block: b }) === null;
+    const next = world.threatens(b).length;
+    const key = [
+      ill,
+      fire,
+      world.burnt[b],
+      canBurn,
+      next,
+      world.united,
+      town && world.townPrice(b),
+      b,
+      done,
+      town?.name,
+      sent,
+      place,
+      busy,
+      reach,
+      no,
+      world.uses[b],
+      world.rest[b],
+      world.picks.join(''),
+    ];
     this.put('block', key.join(), () => {
       this.block.replaceChildren();
       const of = (l: Land): number => all.filter((i) => TERRAIN[i] === l).length;
@@ -179,11 +214,27 @@ export class WorldUi {
           : odd === 'hill' && world.costOf('hill').work === LANDFORM.plain.work
             ? 'The hills are flat now.'
             : LANDFORM[odd].about;
-      const state = town
-        ? 'People live here. Buy them out, or farm all round them and they will leave.'
-        : `${done} of ${all.length} farmed. ${done === all.length ? '' : sent && !busy ? (reach ? 'Waiting for a crew.' : 'Out of reach for now.') : about}`;
+      const months = SPREADS + 1 - ill;
+      const dies = DIES + 1 - ill;
+      const state = fire
+        ? `Burning. ${BURNS - world.burnt[b]} months to go.`
+        : ill
+          ? `Blight. ${months > 0 && next > 0 ? `Spreads to ${next} ${next === 1 ? 'neighbour' : 'neighbours'} in ${months}. ` : ''}In ${dies} months, half of this is lost.`
+          : town
+            ? world.united
+              ? `The towns are holding out together. They will not leave while there are ${UNITED} or more.`
+              : 'People live here. Buy them out, or farm all round them and they will leave.'
+            : `${done} of ${all.length} farmed. ${done === all.length ? '' : sent && !busy ? (reach ? 'Waiting for a crew.' : 'Out of reach for now.') : about}`;
       element('span', '', words, state);
-      if (town) {
+      if (ill) {
+        const burn = button(
+          fire ? '' : 'main',
+          head,
+          () => this.act.world({ act: 'burn', block: b }),
+          fire ? 'Call back' : 'Burn it',
+        );
+        burn.disabled = !canBurn;
+      } else if (town) {
         const price = world.townPrice(b);
         const buy = button(
           'main',

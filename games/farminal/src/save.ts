@@ -14,10 +14,13 @@ import {
   UPGRADES,
   WIDE,
   World,
+  LAND_SQUARES,
+  OUTBREAKS,
+  UNION,
 } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 9;
+const VERSION = 10;
 
 export interface Settings {
   /** Panels made small, to show more of the farm. */
@@ -255,6 +258,21 @@ function fromEighth(old: unknown): unknown {
   return { ...s, world: s.phase >= 4 ? new World().snapshot() : null };
 }
 
+/** Version 9 had no blight, and stopped when the world was farmed. What that much land has already escaped is let off. */
+function fromNinth(old: unknown): unknown {
+  const s = old as Snapshot;
+  if (!s.world) return s;
+  const count = s.world.farmed.reduce((n, on) => n + on, 0);
+  const none = (): number[] => s.world!.uses.map(() => 0);
+  const world = {
+    ...s.world,
+    ...{ blight: none(), burnt: none(), safe: none(), burning: [] },
+    outbreaks: OUTBREAKS.filter((n) => count >= n).length,
+    raises: UNION.filter((n) => count >= n).length,
+  };
+  return { ...s, world, phase: count === LAND_SQUARES ? 5 : 4 };
+}
+
 /** Each brings a farm one version on, from the first. */
 const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromFirst,
@@ -265,4 +283,5 @@ const STEPS: readonly ((old: unknown) => unknown)[] = [
   fromSixth,
   fromSeventh,
   fromEighth,
+  fromNinth,
 ];

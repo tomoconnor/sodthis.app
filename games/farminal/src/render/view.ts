@@ -100,6 +100,9 @@ export class View {
   picked: number | null = null;
   /** What the panels cover while the world is shown. */
   margins = { top: 0, bottom: 0 };
+  /** Once there is no more world, stars come out where the sea was. */
+  night = false;
+  private dusk = 0;
   private globe: Globe | null = null;
   private away: { t: number; from: { x: number; y: number; zoom: number }; back: boolean } | null = null;
   private stills: { world: Still; near: Still; farm: Still } | null = null;
@@ -959,6 +962,20 @@ export class View {
       c.globalAlpha = alpha * cold * 0.7;
       c.fillStyle = '#39505f';
       c.fillRect(0, 0, width, height);
+      c.globalAlpha = alpha;
+    }
+    this.dusk = this.night ? Math.min(1, this.dusk + 0.012) : 0;
+    if (this.dusk > 0) {
+      c.globalAlpha = alpha * this.dusk;
+      c.fillStyle = '#0b1220';
+      c.fillRect(0, 0, width, height);
+      for (let i = 0; i < 90; i++) {
+        const twinkle = this.still ? 0.7 : 0.6 + 0.4 * Math.sin(this.seconds * (0.6 + dice(i, 3, 95)) + i);
+        c.globalAlpha = alpha * this.dusk * twinkle;
+        c.fillStyle = '#fff6e6';
+        const size = 1 + dice(i, 4, 95) * 1.6;
+        c.fillRect(dice(i, 1, 95) * width, dice(i, 2, 95) * height, size, size);
+      }
       c.globalAlpha = alpha;
     }
     c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (width / 2 - at.x * zoom), dpr * (height / 2 - at.y * zoom));
