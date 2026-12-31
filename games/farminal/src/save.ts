@@ -2,7 +2,7 @@ import { SaveSlot, type Store } from '@sodthis/save';
 import { edgesRound, Farm, GOODS, LESSONS, type Snapshot, START_TALL, T, UPGRADES, WIDE } from './sim';
 
 /** Raise this when a snapshot's fields change, and teach `load` about the old ones. */
-const VERSION = 5;
+const VERSION = 6;
 
 export interface Settings {
   muted: boolean;
@@ -28,10 +28,8 @@ export class Saves {
     if (typeof s.still === 'boolean') this.settings.still = s.still;
     if (Array.isArray(s.told)) this.settings.told = s.told.filter((v): v is string => typeof v === 'string');
     if (r.version === VERSION) this.farm = r.farm;
-    else if (r.version === 1) this.farm = fromFourth(fromThird(fromSecond(fromFirst(r.farm))));
-    else if (r.version === 2) this.farm = fromFourth(fromThird(fromSecond(r.farm)));
-    else if (r.version === 3) this.farm = fromFourth(fromThird(r.farm));
-    else if (r.version === 4) this.farm = fromFourth(r.farm);
+    else if (typeof r.version === 'number' && STEPS[r.version - 1])
+      this.farm = STEPS.slice(r.version - 1).reduce((farm, step) => step(farm), r.farm as unknown);
     else if (r.farm) this.lost = true;
   }
 
@@ -133,3 +131,17 @@ function fromFourth(old: unknown): unknown {
     return { broken: true };
   }
 }
+
+/** In version 5 every silo held anything. */
+function fromFifth(old: unknown): unknown {
+  try {
+    const s = structuredClone(old) as Snapshot;
+    s.holds = s.tile.map(() => 0);
+    return s;
+  } catch {
+    return { broken: true };
+  }
+}
+
+/** Each brings a farm one version on, from the first. */
+const STEPS: readonly ((old: unknown) => unknown)[] = [fromFirst, fromSecond, fromThird, fromFourth, fromFifth];

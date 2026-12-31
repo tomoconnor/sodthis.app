@@ -134,6 +134,7 @@ export interface Actions {
   sell(good: Good): void;
   hold(good: Good, on: boolean): void;
   make(at: number, recipe: number): void;
+  label(at: number, good: Good | null): void;
   buy(at: number, animal: Animal, count: number): void;
   demolish(at: number): void;
   take(order: number): void;
@@ -465,6 +466,12 @@ export class Ui {
       }
     });
   }
+  goodIcon(good: Good): string {
+    return this.goods[good];
+  }
+  get siloIcon(): string {
+    return this.builds.silo;
+  }
   get hedgeIcon(): string {
     return this.builds.hedge;
   }
@@ -636,6 +643,13 @@ export class Ui {
     const card = this.card(p.kind === 'factory' ? 'Factory' : 'Paddock', 'list');
     this.refresh = () => this.openPlace(at);
     if (!farm.joined(p)) element('p', 'warn', card, 'It is not touching a road, so nothing can get in or out.');
+    if (p.kind === 'factory' && farm.jammed(p))
+      element(
+        'p',
+        'warn',
+        card,
+        `There is no room for the ${GOOD[RECIPES[p.makes].makes].name.toLowerCase()} it makes.`,
+      );
     if (p.kind === 'factory') {
       element('p', '', card, `Makes ${farm.batches} a day, if there is enough to make them from.`);
       if (farm.has('foreman') > 0) {
@@ -702,6 +716,38 @@ export class Ui {
       }
     }
     button('quiet-button', card, () => this.act.demolish(at), 'Knock it down, for half its cost back');
+  }
+
+  /** What a silo is for. */
+  openSilo(at: number): void {
+    const { farm } = this;
+    if (!farm) return;
+    const now = farm.holds[at] ? GOODS[farm.holds[at] - 1] : null;
+    const card = this.card(now ? `Silo for ${GOOD[now].name.toLowerCase()}` : 'Silo', 'list');
+    this.refresh = () => this.openSilo(at);
+    if (!farm.byRoad(at)) element('p', 'warn', card, 'It is not touching a road, so it is not used.');
+    element(
+      'p',
+      '',
+      card,
+      `Holds ${farm.siloSize}. Set it aside for one thing and there is always room for that. It stays full overnight, and only what does not fit is sold.`,
+    );
+    const size = farm.siloSize;
+    const add = (good: Good | null, art: string, name: string, about: string): void => {
+      const b = button('item', card, () => this.act.label(at, good));
+      b.setAttribute('aria-pressed', String(now === good));
+      b.append(image(art));
+      const words = element('div', 'words', b);
+      element('b', '', words, name);
+      element('span', '', words, about);
+    };
+    add(null, this.builds.silo, 'Anything', `Shared silos: ${farm.spilled} of ${farm.roomShared} full.`);
+    for (const g of GOODS) {
+      if (!farm.trades(g) && now !== g) continue;
+      const silos = Math.round(farm.roomOwn(g) / size);
+      const has = silos > 0 ? ` ${silos} ${silos === 1 ? 'silo' : 'silos'} for it now.` : '';
+      add(g, this.goods[g], GOOD[g].name, `You have ${farm.stock[GOODS.indexOf(g)]}.${has}`);
+    }
   }
 
   openOrders(): void {
@@ -775,10 +821,19 @@ export class Ui {
       farm.hold[n] ? 'Holding: keep it overnight' : 'Selling: goes every night',
     );
     hold.setAttribute('aria-pressed', String(farm.hold[n]));
-    const kept = farm.needed()[n];
+    const kept = farm.kept()[n];
+    const own = farm.roomOwn(c);
     if (kept > 0)
-      element('p', '', card, `${kept} are kept back each night for your factories, animals and orders. The rest sell.`);
-    element('p', 'quiet', card, `Silos: ${farm.stored} of ${farm.room} full.`);
+      element(
+        'p',
+        '',
+        card,
+        kept > own
+          ? `${kept} are kept back each night for your factories, animals and orders. The rest sell.`
+          : `Up to ${kept} are kept each night in their own ${own > farm.siloSize ? 'silos' : 'silo'}. The rest sell.`,
+      );
+    if (own > 0) element('p', 'quiet', card, `Their own room: ${Math.min(count, own)} of ${own} full.`);
+    element('p', 'quiet', card, `${own > 0 ? 'Shared silos' : 'Silos'}: ${farm.spilled} of ${farm.roomShared} full.`);
   }
 
   openAlmanac(): void {

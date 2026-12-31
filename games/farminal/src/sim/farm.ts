@@ -68,6 +68,8 @@ export type Command =
   | { do: 'hold'; good: Good; on: boolean }
   /** Sets a factory's recipe, as an index into RECIPES, or -1 to let the foreman choose. */
   | { do: 'make'; at: number; recipe: number }
+  /** Sets a silo aside for one good, or for anything if null. */
+  | { do: 'label'; at: number; good: Good | null }
   | { do: 'buy'; at: number; animal: Animal; count: number }
   /** Knocks down a factory or paddock, for half of what it and its animals cost. */
   | { do: 'demolish'; at: number }
@@ -117,6 +119,7 @@ export interface Snapshot {
   can: number[];
   memory: number[];
   under: number[];
+  holds: number[];
   /** The lines that have a hedge. */
   hedges: number[];
   day: number;
@@ -170,6 +173,8 @@ export class Farm {
   readonly memory = new Uint8Array(WIDE * MAX_TALL);
   /** 1 where a pipe runs under a road. */
   readonly under = new Uint8Array(WIDE * MAX_TALL);
+  /** What a silo is set aside for: 0 for anything, or 1 more than the good's number. */
+  readonly holds = new Uint8Array(WIDE * MAX_TALL);
   /** 1 for each line between tiles that has a hedge. */
   readonly hedges = new Uint8Array(EDGES);
 
@@ -332,6 +337,9 @@ export class Farm {
     return HOURS + 3 * this.has('machines');
   }
   canMake(p: Place): boolean {
+    return this.supplied(p) && this.fits(p.makes);
+  }
+  private supplied(p: Place): boolean {
     return p.makes >= 0 && this.joined(p) && RECIPES[p.makes].needs.every(([g, n]) => this.stock[goodAt(g)] >= n);
   }
   /** Whether a good is bought and sold here yet. */
@@ -365,9 +373,55 @@ export class Farm {
     return SILO + SILO_MORE * this.has('silos');
   }
   get room(): number {
-    let silos = 0;
-    for (let i = 0; i < this.size; i++) if (this.tile[i] === T.silo && this.byRoad(i)) silos++;
-    return silos * this.siloSize;
+    return this.silos().reduce((a, b) => a + b, 0) * this.siloSize;
+  }
+  /** Silos in use, by what they are set aside for. The first are for anything. */
+  private silos(): number[] {
+    if (!this.siloMap) {
+      this.siloMap = [0, ...GOODS.map(() => 0)];
+      for (let i = 0; i < this.size; i++) if (this.tile[i] === T.silo && this.byRoad(i)) this.siloMap[this.holds[i]]++;
+    }
+    return this.siloMap;
+  }
+  private siloMap: number[] | null = null;
+  /** Room set aside for one good. */
+  roomOwn(good: Good): number {
+    return this.silos()[goodAt(good) + 1] * this.siloSize;
+  }
+  /** Room for anything. */
+  get roomShared(): number {
+    return this.silos()[0] * this.siloSize;
+  }
+  /** How much is in the shared silos: whatever does not fit in a good's own. */
+  get spilled(): number {
+    const silos = this.silos();
+    const { siloSize } = this;
+    let n = 0;
+    for (let i = 0; i < GOODS.length; i++) n += Math.max(0, this.stock[i] - silos[i + 1] * siloSize);
+    return n;
+  }
+  /** How many more of a good would fit. */
+  roomFor(good: Good): number {
+    return Math.max(0, this.roomOwn(good) - this.stock[goodAt(good)]) + Math.max(0, this.roomShared - this.spilled);
+  }
+  /** Whether there is somewhere to put what a recipe makes, once what goes in has gone. */
+  private fits(recipe: number): boolean {
+    const { makes, needs } = RECIPES[recipe];
+    const before = this.spilled;
+    for (const [g, n] of needs) this.stock[goodAt(g)] -= n;
+    this.stock[goodAt(makes)]++;
+    const after = this.spilled;
+    this.stock[goodAt(makes)]--;
+    for (const [g, n] of needs) this.stock[goodAt(g)] += n;
+    return after <= Math.max(before, this.roomShared);
+  }
+  /** Whether a factory has all it needs but nowhere to put what it makes. */
+  jammed(p: Place): boolean {
+    return this.supplied(p) && !this.fits(p.makes);
+  }
+  /** What is kept back every night: what is needed, or a good's own silos full if that is more. */
+  kept(): number[] {
+    return this.needed().map((n, i) => Math.max(n, this.roomOwn(GOODS[i])));
   }
 
   byRoad(at: number): boolean {
@@ -478,7 +532,13 @@ export class Farm {
           if (!this.knows(c.crop)) return 'You do not know how to grow that.';
           if (!this.affordsSeed(c.crop)) return `Seeds cost $${CROP[c.crop].seed}.`;
         }
-        if (c.do === 'harvest' && this.stored + this.gives(c.at) > this.room) return 'The silos are full.';
+        if (c.do === 'harvest') {
+          const picked = CROPS[this.crop[c.at]];
+          if (this.gives(c.at) > this.roomFor(picked))
+            return this.stored < this.room
+              ? `No room for ${CROP[picked].name.toLowerCase()}. Other silos are set aside.`
+              : 'The silos are full.';
+        }
         return null;
       }
       case 'clear': {
@@ -513,6 +573,9 @@ export class Farm {
         return this.stock[goodAt(c.good)] > 0 ? null : 'Nothing to sell.';
       case 'hold':
         return null;
+      case 'label':
+        if (!this.inside(c.at) || this.tile[c.at] !== T.silo) return 'That is not a silo.';
+        return c.good === null || this.trades(c.good) ? null : 'You do not have any of those yet.';
       case 'make': {
         if (this.placeAt(c.at)?.kind !== 'factory') return 'That is not a factory.';
         if (c.recipe === -1) return this.has('foreman') ? null : 'You need a foreman for that.';
@@ -735,6 +798,12 @@ export class Farm {
       case 'hold':
         this.hold[goodAt(c.good)] = c.on;
         break;
+      case 'label':
+        this.holds[c.at] = c.good === null ? 0 : goodAt(c.good) + 1;
+        this.siloMap = null;
+        this.last = null;
+        this.version++;
+        break;
       case 'make': {
         const p = this.placeAt(c.at)!;
         p.auto = c.recipe === -1;
@@ -813,8 +882,9 @@ export class Farm {
   private building = false;
   private set(at: number, t: number): void {
     this.tile[at] = t;
-    this.crop[at] = this.age[at] = this.dry[at] = this.can[at] = this.under[at] = 0;
+    this.crop[at] = this.age[at] = this.dry[at] = this.can[at] = this.under[at] = this.holds[at] = 0;
     this.version++;
+    this.siloMap = null;
     this.reachMap = this.wetMap = this.pipeMap = this.lee = null;
     // Undo must put back exactly what was there, so any later change to the same tiles ends it.
     if (this.last?.at.includes(at) && !this.building) this.last = null;
@@ -885,7 +955,7 @@ export class Farm {
     let best = p.makes;
     let most = 0;
     RECIPES.forEach(({ makes, needs }, i) => {
-      if (!this.knowsRecipe(i)) return;
+      if (!this.knowsRecipe(i) || !this.fits(i)) return;
       let batches = this.batches;
       let adds = this.priceOf(makes);
       for (const [g, n] of needs) {
@@ -909,7 +979,7 @@ export class Farm {
       let fed = p.count;
       if (eats) fed = Math.min(fed, Math.floor(this.stock[goodAt(eats[0])] / eats[1]));
       if (eats) this.stock[goodAt(eats[0])] -= fed * eats[1];
-      const count = Math.min(fed * gives[1], Math.max(0, this.room - this.stored));
+      const count = Math.min(fed * gives[1], this.roomFor(gives[0]));
       this.stock[goodAt(gives[0])] += count;
       this.happened.push({ is: 'fed', at: p.at, good: gives[0], count, hungry: p.count - fed });
     }
@@ -958,16 +1028,16 @@ export class Farm {
   private workHands(): void {
     if (this.hands.length === 0) return;
     const reach = this.reach();
-    const { room } = this;
     this.hands.forEach((hand, n) => {
       if (this.money < WAGE) return;
+      const room = CROPS.map((c) => this.roomFor(c));
       let best = -1;
       let near = Number.POSITIVE_INFINITY;
       for (let at = 0; at < this.size; at++) {
         if (!reach[at]) continue;
         let extra = 0;
         if (this.tile[at] === T.crop) {
-          if (!this.ripe(at) || this.stored + this.gives(at) > room) continue;
+          if (!this.ripe(at) || this.gives(at) > room[this.crop[at]]) continue;
         } else if (this.tile[at] === T.soil && this.memory[at] > 0) {
           const crop = CROPS[this.memory[at] - 1];
           if (!(crop === 'wheat' && this.seeds > 0) && this.money < CROP[crop].seed + WAGE) continue;
@@ -993,7 +1063,7 @@ export class Farm {
     while (this.hour < HOURS) this.workHour();
     this.feed();
     this.fill();
-    const keep = this.needed();
+    const keep = this.kept();
     for (let i = 0; i < GOODS.length; i++) if (!this.hold[i]) this.sell(i, this.stock[i] - keep[i]);
 
     const next = this.ahead.shift()!;
@@ -1126,6 +1196,7 @@ export class Farm {
       can: cut(this.can),
       memory: cut(this.memory),
       under: cut(this.under),
+      holds: cut(this.holds),
       hedges: [...this.hedges.keys()].filter((id) => this.hedges[id]),
       day: this.day,
       hour: this.hour,
@@ -1177,9 +1248,11 @@ export class Farm {
       ['can', 1],
       ['memory', CROPS.length],
       ['under', 1],
+      ['holds', GOODS.length],
     ] as const;
     for (const [name, max] of maps) farm[name].set(list(s[name], farm.size, (v) => whole(v, 0, max) >= 0));
-    if (farm.tile.some((t, i) => t === 8 || (farm.under[i] && t !== T.road))) throw new Error('Bad save');
+    if (farm.tile.some((t, i) => t === 8 || (farm.under[i] && t !== T.road) || (farm.holds[i] && t !== T.silo)))
+      throw new Error('Bad save');
     if (!Array.isArray(s.hedges)) throw new Error('Bad save');
     for (const id of s.hedges) {
       if (besideEdge(whole(id, 0, EDGES - 1), farm.tall).length === 0) throw new Error('Bad save');
@@ -1251,7 +1324,7 @@ export class Farm {
   hash(): string {
     const h = new StateHash();
     const n = this.size;
-    for (const a of [this.tile, this.crop, this.age, this.dry, this.can, this.memory, this.under])
+    for (const a of [this.tile, this.crop, this.age, this.dry, this.can, this.memory, this.under, this.holds])
       h.words(a.subarray(0, n));
     h.words([...this.hedges.keys()].filter((id) => this.hedges[id]));
     h.numbers([this.tall, this.day, this.hour, this.jobs, this.money, this.ideas, this.crumbs, this.seeds, this.phase]);

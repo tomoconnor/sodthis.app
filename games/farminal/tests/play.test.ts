@@ -43,7 +43,7 @@ describe('the same seed and commands', () => {
     expect([log.length, first.hash()]).toMatchInlineSnapshot(`
       [
         1215,
-        "fd67f59f",
+        "ab4f0389",
       ]
     `);
   });
@@ -64,7 +64,7 @@ describe('saving', () => {
   });
 
   it('starts again from a broken save, and says so', () => {
-    const good = JSON.parse(JSON.stringify({ version: 5, settings: { muted: true }, farm: fresh(1).snapshot() }));
+    const good = JSON.parse(JSON.stringify({ version: 6, settings: { muted: true }, farm: fresh(1).snapshot() }));
     const broken: ((s: typeof good) => void)[] = [
       (s) => (s.version = 99),
       (s) => (s.farm.tile = s.farm.tile.slice(1)),
@@ -90,7 +90,7 @@ describe('saving', () => {
   it('brings a farm from before the farmhouse along', () => {
     const now = fresh(3);
     play(now, STYLES[0], 12);
-    const { house, houseAt, lesson, lessonDone, places, orders, filled, under, hedges, ...old } = now.snapshot();
+    const { house, houseAt, lesson, lessonDone, places, orders, filled, under, holds, hedges, ...old } = now.snapshot();
     const crops = <V>(list: V[]): V[] => list.slice(0, CROPS.length);
     old.stock = crops(old.stock);
     old.hold = crops(old.hold);
@@ -113,7 +113,7 @@ describe('saving', () => {
 
   it('gives back the tiles that hedges used to fill', () => {
     const farm = fresh(1);
-    const { under, hedges, ...old } = farm.snapshot();
+    const { under, holds, hedges, ...old } = farm.snapshot();
     old.tile[40] = old.tile[41] = 8;
     const saves = new Saves(() => memory({ [KEY]: JSON.stringify({ version: 3, settings: {}, farm: old }) }));
     const back = saves.load();

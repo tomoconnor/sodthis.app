@@ -140,6 +140,76 @@ describe('animals', () => {
   });
 });
 
+describe('a silo set aside', () => {
+  /** Two silos by the road, and nothing in them. */
+  const pair = (): [Farm, number, number] => {
+    const farm = works();
+    const at = [...farm.tile.keys()].filter((i) => farm.tile[i] === T.silo && farm.byRoad(i));
+    if (at.length < 2) {
+      const spot = [...farm.tile.keys()].find((i) => farm.canBuildOn(i) && farm.byRoad(i) && i < BELOW - WIDE)!;
+      ok(farm, { do: 'build', build: 'silo', at: [spot] });
+      at.push(spot);
+    }
+    for (const i of at.slice(2)) ok(farm, { do: 'clear', at: i });
+    farm.stock.fill(0);
+    expect(farm.room).toBe(2 * farm.siloSize);
+    return [farm, at[0], at[1]];
+  };
+
+  it('takes only its own good, which can still use the shared ones', () => {
+    const [farm, one] = pair();
+    const size = farm.siloSize;
+    ok(farm, { do: 'label', at: one, good: 'wheat' });
+    expect([farm.roomFor('wheat'), farm.roomFor('corn')]).toEqual([2 * size, size]);
+    farm.stock[goodAt('corn')] = size;
+    expect([farm.roomFor('wheat'), farm.roomFor('corn')]).toEqual([size, 0]);
+    farm.stock[goodAt('wheat')] = size;
+    expect(farm.roomFor('wheat')).toBe(0);
+    ok(farm, { do: 'label', at: one, good: null });
+    expect(farm.roomShared).toBe(2 * size);
+  });
+
+  it('stays full overnight, and the rest sells', () => {
+    const [farm, one] = pair();
+    ok(farm, { do: 'label', at: one, good: 'wheat' });
+    farm.stock[goodAt('wheat')] = farm.siloSize + 9;
+    farm.stock[goodAt('corn')] = 5;
+    quiet(farm);
+    ok(farm, { do: 'day' });
+    expect([stock(farm, 'wheat'), stock(farm, 'corn')]).toEqual([farm.siloSize, 0]);
+  });
+
+  it('loses nothing when it changes, and forgets when it is cleared', () => {
+    const [farm, one, two] = pair();
+    const size = farm.siloSize;
+    farm.stock[goodAt('corn')] = 2 * size;
+    for (const at of [one, two]) ok(farm, { do: 'label', at, good: 'wheat' });
+    expect([stock(farm, 'corn'), farm.roomFor('corn')]).toEqual([2 * size, 0]);
+    farm.lesson = 0;
+    expect(Farm.restore(farm.snapshot()).hash()).toBe(farm.hash());
+    ok(farm, { do: 'clear', at: one });
+    ok(farm, { do: 'build', build: 'silo', at: [one] });
+    expect([farm.holds[one], farm.roomShared]).toEqual([0, size]);
+  });
+
+  it('stops a factory with nowhere to put what it makes', () => {
+    const [farm, one, two] = pair();
+    ok(farm, { do: 'build', build: 'factory', at: [BELOW] });
+    ok(farm, { do: 'make', at: BELOW, recipe: recipe('flour') });
+    farm.stock[goodAt('wheat')] = 20;
+    const [p] = farm.places;
+    expect([farm.canMake(p), farm.jammed(p)]).toEqual([true, false]);
+    for (const at of [one, two]) ok(farm, { do: 'label', at, good: 'wheat' });
+    expect([farm.canMake(p), farm.jammed(p)]).toEqual([false, true]);
+  });
+
+  it('must be a silo, and for something you have', () => {
+    const [farm, one] = pair();
+    expect(farm.run({ do: 'label', at: BELOW, good: 'wheat' })).toBe(false);
+    expect(farm.run({ do: 'label', at: one, good: 'pizza' })).toBe(false);
+  });
+});
+
 describe('orders', () => {
   it('keep what they need, pay on their own, and lapse without a fine', () => {
     const farm = works();

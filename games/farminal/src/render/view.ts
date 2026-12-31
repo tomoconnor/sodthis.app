@@ -5,6 +5,7 @@ import {
   edge,
   edgeAt,
   type Farm,
+  GOODS,
   type Place,
   RECIPES,
   T,
@@ -387,8 +388,10 @@ export class View {
           const sway = this.still ? 0 : Math.floor(this.seconds * wind * SWAYS * 0.5 - x * 0.7 - y * 0.3);
           this.put(`${CROPS[farm.crop[at]]}${stageOf(farm, at)}`, x, y, ((sway % SWAYS) + SWAYS) % SWAYS);
         } else if (t === T.well) this.put('well', x, y);
-        else if (t === T.silo) this.put(farm.byRoad(at) ? 'silo' : 'silo-off', x, y);
-        else if (at === farm.houseAt + WIDE) this.put(`house${farm.house}`, x, y - 1);
+        else if (t === T.silo) {
+          this.put(farm.byRoad(at) ? 'silo' : 'silo-off', x, y);
+          if (farm.holds[at]) paintGood(this.c, GOODS[farm.holds[at] - 1], x + 0.14, y - 0.2, 0.68);
+        } else if (at === farm.houseAt + WIDE) this.put(`house${farm.house}`, x, y - 1);
       }
       for (const w of this.walkers)
         if (Math.floor(w.y + 0.5) === y) this.put('hand', w.x, w.y, Math.floor(w.gait) % SWAYS);
@@ -414,6 +417,7 @@ export class View {
       this.put('factory', x, y);
       if (p.makes >= 0) paintGood(c, RECIPES[p.makes].makes, x + 0.25, y + 0.95, 0.6);
       else this.note(x + 0.55, y + 1.25, '?');
+      if (farm.jammed(p)) this.note(x + 1, y + 0.2, '!');
       if (p.makes >= 0 && farm.canMake(p))
         for (let i = 0; i < 3; i++) {
           const k = (t * 0.35 + i / 3 + x * 0.17) % 1;

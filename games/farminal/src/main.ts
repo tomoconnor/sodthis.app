@@ -7,6 +7,7 @@ import {
   BUILD,
   edgesRound,
   GOOD,
+  GOODS,
   SPAN,
   type Upgrade,
   type Build,
@@ -149,6 +150,9 @@ function start(root: HTMLElement): void {
     hold: (c, on) => {
       run({ do: 'hold', good: c, on });
       ui.update();
+    },
+    label: (at, good) => {
+      if (attempt({ do: 'label', at, good })) ui.close();
     },
     make: (at, recipe) => {
       if (attempt({ do: 'make', at, recipe })) ui.close();
@@ -629,12 +633,22 @@ function start(root: HTMLElement): void {
             : 'Dry.';
       return row(CROP[c].name, `${days} ${days === 1 ? 'day' : 'days'} to go. ${water}`);
     }
+    if (t === T.silo) {
+      const held = farm.holds[at];
+      actions.push({
+        text: 'Use for',
+        icon: held ? ui.goodIcon(GOODS[held - 1]) : ui.siloIcon,
+        act: () => ui.openSilo(at),
+      });
+    }
     clear();
     const name = (Object.keys(BUILD) as Build[]).find((b) => b !== 'hedge' && T[b] === t)!;
     const note =
       name === 'silo'
         ? farm.byRoad(at)
-          ? `Holds ${farm.siloSize}.`
+          ? farm.holds[at]
+            ? `Keeps up to ${farm.siloSize} ${GOOD[GOODS[farm.holds[at] - 1]].name.toLowerCase()}.`
+            : `Holds ${farm.siloSize} of anything.`
           : 'Not beside a road, so it is not used.'
         : name === 'road' && farm.under[at]
           ? farm.flowing()[at]
