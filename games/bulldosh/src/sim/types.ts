@@ -16,10 +16,15 @@ export interface DozerStats {
   readonly speed: number;
   /** How far side plates reach ahead of the blade. Zero for none. */
   readonly plates: number;
+  /** How far beyond the ends of the blade loose gems are drawn into its path. Zero for no magnet. */
+  readonly magnet: number;
 }
 
 export type Purchase =
-  { readonly kind: 'gate'; readonly gate: number } | { readonly kind: 'dozer'; readonly stats: Partial<DozerStats> };
+  | { readonly kind: 'gate'; readonly gate: number }
+  | { readonly kind: 'pit'; readonly pit: number }
+  | { readonly kind: 'dozer'; readonly stats: Partial<DozerStats> }
+  | { readonly kind: 'finish' };
 
 export interface GemType {
   readonly id: string;
@@ -45,6 +50,16 @@ export interface Gate extends Rect {
 
 export interface Pit extends Rect {
   readonly id: string;
+  /** Covered, and plain ground, until it is bought. */
+  readonly closed: boolean;
+}
+
+/** A named part of the map. The rules ignore it: it sets the colours, and divides up the results. */
+export interface Area extends Rect {
+  readonly id: string;
+  readonly name: string;
+  readonly sand: string;
+  readonly rock: string;
 }
 
 export interface Pad extends Rect {
@@ -69,6 +84,7 @@ export interface Level {
   readonly pits: readonly Pit[];
   readonly gates: readonly Gate[];
   readonly pads: readonly Pad[];
+  readonly areas: readonly Area[];
 }
 
 /** Stick position in whole numbers, x to the right and z towards the camera. */

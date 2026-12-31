@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL } from '../src/content';
+import { SLICE as LEVEL } from './fixtures/slice';
 import { measureYield } from './driver';
 
 /** From the first round of phone feedback: the dozer felt sluggish, and the wider blade felt like a step back. */

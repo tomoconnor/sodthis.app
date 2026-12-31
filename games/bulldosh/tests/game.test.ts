@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL } from '../src/content';
+import { SLICE as LEVEL } from './fixtures/slice';
 import { inRect, PAY_TICKS, Sim, type Snapshot } from '../src/sim';
 import { cell, DOWN, driveTo, ledger, level, misplaced, run, STILL, UP, wander } from './helpers';
 

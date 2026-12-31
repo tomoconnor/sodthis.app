@@ -6,6 +6,7 @@ import {
   DT,
   LOAD_DRAG,
   LOAD_TURN_DRAG,
+  MAGNET_TICKS,
   PARK_SPEED,
   PARK_TICKS,
   PAY_TICKS,
@@ -23,7 +24,7 @@ import { Rng } from './rng';
 import { bladeWidths, dozerRadius, groundHeights, solidCells } from './terrain';
 import { inRect, type DozerStats, type Input, type Level } from './types';
 
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 
 /** Plain JSON. Everything that can affect what happens next. */
 export interface Snapshot {
@@ -34,6 +35,8 @@ export interface Snapshot {
   readonly money: number;
   readonly sold: number[];
   readonly paid: number[];
+  /** The tick each pad was bought on, or 0. */
+  readonly boughtAt: number[];
   readonly parked: { readonly pad: number; readonly ticks: number };
   readonly dozer: { x: number; z: number; hx: number; hz: number; speed: number; spin: number; lifted: boolean };
   /** Per type: [cell, count, cell, count, ...] for cells that are not empty. */
@@ -51,6 +54,8 @@ export class Sim {
   /** Coins put into each pad so far. */
   readonly paid: number[];
   readonly owned: boolean[];
+  /** The tick each pad was bought on, or 0. */
+  readonly boughtAt: number[];
   readonly gateOpen: boolean[];
   stats: DozerStats;
   /** How many of each type the level began with. */
@@ -82,6 +87,7 @@ export class Sim {
     this.gateOpen = level.gates.map(() => false);
     this.paid = level.pads.map(() => 0);
     this.owned = level.pads.map(() => false);
+    this.boughtAt = level.pads.map(() => 0);
     this.stats = { ...level.dozer };
     this.x = level.start.x;
     this.z = level.start.z;
@@ -94,8 +100,9 @@ export class Sim {
       groundHeights(solid, level.w, level.h, this.widths),
       this.rng,
     );
-    for (const p of level.pits)
-      for (let z = p.z; z < p.z + p.d; z++) this.field.pit.fill(1, z * level.w + p.x, z * level.w + p.x + p.w);
+    level.pits.forEach((p, i) => {
+      if (!p.closed) this.openPit(i);
+    });
     this.sweeper = new Sweeper(this.field, this.rng);
     this.layHeaps();
     this.started = this.field.remaining().map((n, t) => n + this.field.sold[t]);
@@ -108,6 +115,17 @@ export class Sim {
 
   get money(): number {
     return this.field.money;
+  }
+
+  /** True once the last thing on the list has been bought. Play can carry on. */
+  get finished(): boolean {
+    return this.level.pads.some((p, i) => p.buy.kind === 'finish' && this.owned[i]);
+  }
+
+  private openPit(i: number): void {
+    const p = this.level.pits[i];
+    for (let z = p.z; z < p.z + p.d; z++)
+      for (let x = p.x; x < p.x + p.w; x++) this.field.openPit(z * this.level.w + x);
   }
 
   private layHeaps(): void {
@@ -138,6 +156,8 @@ export class Sim {
     this.bought.length = 0;
     this.pay();
     this.drive(input);
+    if (this.stats.magnet > 0 && this.speed > 1 && this.tick % MAGNET_TICKS === 0)
+      this.sweeper.attract(this.pose(), this.stats);
     for (let i = 0; i < TOPPLE_PASSES; i++) this.field.collapse(this.tick * TOPPLE_PASSES + i);
   }
 
@@ -157,18 +177,25 @@ export class Sim {
     this.paid[pad] += n;
     if (this.paid[pad] < price) return;
     this.apply(pad);
+    this.boughtAt[pad] = this.tick;
     this.bought.push(pad);
-    if (this.level.pads[pad].buy.kind === 'gate') {
-      this.shapeGround();
-      this.field.wakeAll();
-    }
+    const { kind } = this.level.pads[pad].buy;
+    if (kind === 'gate') this.shapeGround();
+    if (kind === 'gate' || kind === 'pit') this.field.wakeAll();
   }
 
   private apply(pad: number): void {
     this.owned[pad] = true;
     const { buy } = this.level.pads[pad];
     if (buy.kind === 'gate') this.gateOpen[buy.gate] = true;
-    else this.stats = { ...this.stats, ...buy.stats };
+    else if (buy.kind === 'pit') this.openPit(buy.pit);
+    else if (buy.kind === 'dozer') {
+      // Never a step back, whatever order things are bought in.
+      const better: { -readonly [K in keyof DozerStats]: number } = { ...this.stats };
+      for (const k of Object.keys(buy.stats) as (keyof DozerStats)[])
+        better[k] = Math.max(better[k], buy.stats[k] ?? 0);
+      this.stats = better;
+    }
   }
 
   private shapeGround(): void {
@@ -307,6 +334,7 @@ export class Sim {
       money: field.money,
       sold: [...field.sold],
       paid: [...this.paid],
+      boughtAt: [...this.boughtAt],
       parked: { pad: this.parkedPad, ticks: this.parkedTicks },
       dozer: {
         x: this.x,
@@ -340,13 +368,15 @@ export class Sim {
       if (!ok) throw new Error(`Snapshot has bad ${what}`);
     };
     check(s.gems.length === level.gems.length && s.sold.length === level.gems.length, 'gem types');
-    check(s.paid.length === level.pads.length, 'pads');
+    check(s.paid.length === level.pads.length && s.boughtAt?.length === level.pads.length, 'pads');
     check(whole(s.tick, 2 ** 40) && whole(s.rng, 0xffffffff) && whole(s.money, 2 ** 50), 'numbers');
     check(whole(s.parked.ticks, 2 ** 40) && s.parked.pad >= -1 && s.parked.pad < level.pads.length, 'parking');
 
     s.paid.forEach((n, i) => {
       check(whole(n, level.pads[i].price), 'payments');
       sim.paid[i] = n;
+      check(whole(s.boughtAt[i], s.tick) && s.boughtAt[i] > 0 === (n === level.pads[i].price), 'purchase times');
+      sim.boughtAt[i] = s.boughtAt[i];
       if (n === level.pads[i].price) sim.apply(i);
     });
     sim.shapeGround();
@@ -402,6 +432,7 @@ export class Sim {
     h.words([this.lifted ? 1 : 0, this.parkedPad, this.parkedTicks]);
     for (const n of field.sold) h.number(n);
     for (const n of this.paid) h.number(n);
+    for (const n of this.boughtAt) h.number(n);
     for (const a of field.counts) h.words(a);
     h.words(field.activeCells());
     return h.digest();

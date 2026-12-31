@@ -5,6 +5,8 @@ import {
   CELL_CAP,
   HULL_BACK,
   HULL_HALF,
+  MAGNET_AHEAD,
+  MAGNET_DEPTH,
   TURN_GRIP,
   WING_BASE,
   WING_THICK,
@@ -272,6 +274,40 @@ export class Sweeper {
       for (let out = 0.7; out <= 3.2 && this.field.total[c] > 0; out += 0.5) {
         this.shift(c, this.at(p, side * (HULL_HALF + out), v), CELL_CAP, MoveKind.Push);
       }
+    }
+  }
+
+  /** Draws loose gems ahead of the blade's ends one cell inwards, so that they end up in its path. */
+  attract(p: Pose, stats: DozerStats): void {
+    const { field } = this;
+    const { w, h, total, ground, occupied } = field;
+    const half = stats.width / 2;
+    const near = wingReach(stats) + 0.5;
+    const far = near + MAGNET_AHEAD;
+    const wide = half + stats.magnet;
+    const r = Math.sqrt(wide * wide + far * far);
+    const x1 = Math.min(w - 1, Math.floor(p.x + r));
+    const z1 = Math.min(h - 1, Math.floor(p.z + r));
+    const found: { c: number; to: number; side: number }[] = [];
+    for (let z = Math.max(0, Math.floor(p.z - r)); z <= z1; z++) {
+      for (let x = Math.max(0, Math.floor(p.x - r)); x <= x1; x++) {
+        const c = z * w + x;
+        if (total[c] === 0 || total[c] > MAGNET_DEPTH) continue;
+        const dx = x + 0.5 - p.x;
+        const dz = z + 0.5 - p.z;
+        const v = dx * p.hx + dz * p.hz;
+        const u = dz * p.hx - dx * p.hz;
+        const side = Math.abs(u);
+        if (v < near || v > far || side < half - 1 || side > wide) continue;
+        const to = this.at(p, u > 0 ? u - 1 : u + 1, v);
+        if (to >= 0 && to !== c) found.push({ c, to, side });
+      }
+    }
+    // Nearest first, so that no gem is drawn on twice in one go.
+    found.sort((a, b) => a.side - b.side || a.c - b.c);
+    for (const { c, to } of found) {
+      if (occupied[to] || total[to] >= MAGNET_DEPTH || ground[to] > ground[c]) continue;
+      field.move(c, to, Math.min(2, total[c], field.room(to, MAGNET_DEPTH)), MoveKind.Push);
     }
   }
 

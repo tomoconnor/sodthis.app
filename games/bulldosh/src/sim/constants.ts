@@ -40,6 +40,14 @@ export const LOAD_TURN_DRAG = 0.15;
 /** Most any part of the dozer may move before gems are swept again. */
 export const SUBSTEP = 0.5;
 
+// Magnet.
+/** How far ahead of the blade's ends the magnet works. */
+export const MAGNET_AHEAD = 9;
+/** Only thin scatterings of gems are light enough to draw in: heaps stay put. */
+export const MAGNET_DEPTH = 4;
+/** Ticks between pulls of one cell. */
+export const MAGNET_TICKS = 2;
+
 // Buying.
 export const PARK_SPEED = 2;
 export const PARK_TICKS = 12;

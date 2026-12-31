@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL } from '../src/content';
+import { SLICE as LEVEL } from './fixtures/slice';
 import { Sim, standable, type Level } from '../src/sim';
 import { cell, driveTo, level } from './helpers';
 

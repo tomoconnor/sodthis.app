@@ -124,6 +124,17 @@ export class Field {
     }
   }
 
+  /** Uncovers a pit. Anything lying on the cover drops in and is sold. */
+  openPit(c: number): void {
+    this.pit[c] = 1;
+    this.counts.forEach((a, t) => {
+      this.sold[t] += a[c];
+      this.money += a[c] * this.gems[t].value;
+      a[c] = 0;
+    });
+    this.total[c] = 0;
+  }
+
   /** Which type goes first is random, weighted by what is in the cell, so mixed heaps stay mixed. */
   private pick(c: number): number {
     const last = this.counts.length - 1;

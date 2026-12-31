@@ -6,6 +6,7 @@ import {
   inRect,
   solidCells,
   standable,
+  type Area,
   type DozerStats,
   type Gate,
   type GemType,
@@ -29,6 +30,7 @@ const STAT_LIMITS: Record<keyof DozerStats, readonly [number, number]> = {
   power: [10, 100000],
   speed: [4, 40],
   plates: [0, 8],
+  magnet: [0, 12],
 };
 
 class ContentError extends Error {}
@@ -87,6 +89,7 @@ export function loadLevel(data: unknown): Level {
     'pits',
     'gates',
     'pads',
+    'areas',
   ]);
   const tile = whole(o.tile, 'level.tile', 1, 8);
   const rows = list(o.map, 'level.map', text);
@@ -106,7 +109,7 @@ export function loadLevel(data: unknown): Level {
     });
   });
 
-  const rect = (v: Json, where: string): Rect => {
+  const onMap = (v: Json, where: string): Rect => {
     const r = {
       x: whole(v.x, `${where}.x`, 0, w),
       z: whole(v.z, `${where}.z`, 0, h),
@@ -114,6 +117,10 @@ export function loadLevel(data: unknown): Level {
       d: whole(v.d, `${where}.d`, 1, h),
     };
     if (r.x + r.w > w || r.z + r.d > h) fail(where, 'runs off the map');
+    return r;
+  };
+  const rect = (v: Json, where: string): Rect => {
+    const r = onMap(v, where);
     for (let z = r.z; z < r.z + r.d; z++)
       for (let x = r.x; x < r.x + r.w; x++) if (walls[z * w + x]) return fail(where, `covers a wall at ${x}, ${z}`);
     return r;
@@ -125,21 +132,23 @@ export function loadLevel(data: unknown): Level {
     for (const k of Object.keys(s) as (keyof DozerStats)[]) out[k] = number(s[k], `${where}.${k}`, ...STAT_LIMITS[k]);
     return out;
   };
-  const dozer = stats(o.dozer, 'level.dozer') as DozerStats;
+  const dozer = { magnet: 0, ...stats(o.dozer, 'level.dozer') } as DozerStats;
   for (const k of Object.keys(STAT_LIMITS)) if (!(k in dozer)) fail(`level.dozer.${k}`, 'is missing');
 
+  const hex = (v: unknown, where: string): string => {
+    const colour = text(v, where);
+    return /^#[0-9a-f]{6}$/i.test(colour) ? colour : fail(where, 'must look like #12abef');
+  };
   const gems = list(o.gems, 'level.gems', (v, where): GemType => {
     const g = object(v, where, ['id', 'name', 'value', 'weight', 'shape', 'colour']);
     const shape = text(g.shape, `${where}.shape`);
     if (!(GEM_SHAPES as readonly string[]).includes(shape))
       fail(`${where}.shape`, `must be one of ${GEM_SHAPES.join(', ')}`);
-    const colour = text(g.colour, `${where}.colour`);
-    if (!/^#[0-9a-f]{6}$/i.test(colour)) fail(`${where}.colour`, 'must look like #12abef');
     return {
       id: text(g.id, `${where}.id`),
       name: text(g.name, `${where}.name`),
       shape,
-      colour,
+      colour: hex(g.colour, `${where}.colour`),
       value: whole(g.value, `${where}.value`, 1, 1e6),
       weight: number(g.weight, `${where}.weight`, 0.1, 1000),
     };
@@ -167,8 +176,9 @@ export function loadLevel(data: unknown): Level {
     };
   });
   const pits = list(o.pits, 'level.pits', (v, where): Pit => {
-    const p = object(v, where, ['id', 'x', 'z', 'w', 'd']);
-    return { id: text(p.id, `${where}.id`), ...rect(p, where) };
+    const p = object(v, where, ['id', 'closed', 'x', 'z', 'w', 'd']);
+    if (p.closed !== undefined && typeof p.closed !== 'boolean') fail(`${where}.closed`, 'must be true or false');
+    return { id: text(p.id, `${where}.id`), closed: p.closed === true, ...rect(p, where) };
   });
   if (pits.length === 0) fail('level.pits', 'is empty');
   unique(pits, 'level.pits');
@@ -179,12 +189,17 @@ export function loadLevel(data: unknown): Level {
   unique(gates, 'level.gates');
   const pads = list(o.pads, 'level.pads', (v, where): Pad => {
     const p = object(v, where, ['id', 'label', 'price', 'buy', 'x', 'z', 'w', 'd']);
-    const b = object(p.buy, `${where}.buy`, ['gate', 'dozer']);
-    if (Object.keys(b).length !== 1) fail(`${where}.buy`, 'must have one of gate or dozer');
+    const b = object(p.buy, `${where}.buy`, ['gate', 'pit', 'dozer', 'finish']);
+    if (Object.keys(b).length !== 1) fail(`${where}.buy`, 'must have one of gate, pit, dozer or finish');
+    if ('finish' in b && b.finish !== true) fail(`${where}.buy.finish`, 'must be true');
     const buy: Purchase =
       'gate' in b
         ? { kind: 'gate', gate: index(gates, b.gate, `${where}.buy.gate`) }
-        : { kind: 'dozer', stats: stats(b.dozer, `${where}.buy.dozer`) };
+        : 'pit' in b
+          ? { kind: 'pit', pit: index(pits, b.pit, `${where}.buy.pit`) }
+          : 'finish' in b
+            ? { kind: 'finish' }
+            : { kind: 'dozer', stats: stats(b.dozer, `${where}.buy.dozer`) };
     return {
       id: text(p.id, `${where}.id`),
       label: text(p.label, `${where}.label`),
@@ -198,6 +213,23 @@ export function loadLevel(data: unknown): Level {
     const sellers = pads.filter((p) => p.buy.kind === 'gate' && p.buy.gate === i).length;
     if (sellers !== 1) fail(`level.gates[${i}]`, `"${g.id}" must be sold by exactly one pad, not ${sellers}`);
   });
+  pits.forEach((p, i) => {
+    const sellers = pads.filter((q) => q.buy.kind === 'pit' && q.buy.pit === i).length;
+    if (sellers !== (p.closed ? 1 : 0))
+      fail(`level.pits[${i}]`, `"${p.id}" must be sold by exactly one pad if it is closed, and by none if it is not`);
+  });
+  if (pads.filter((p) => p.buy.kind === 'finish').length > 1) fail('level.pads', 'can only finish the game once');
+  const areas = list(o.areas ?? [], 'level.areas', (v, where): Area => {
+    const a = object(v, where, ['id', 'name', 'sand', 'rock', 'x', 'z', 'w', 'd']);
+    return {
+      id: text(a.id, `${where}.id`),
+      name: text(a.name, `${where}.name`),
+      sand: hex(a.sand, `${where}.sand`),
+      rock: hex(a.rock, `${where}.rock`),
+      ...onMap(a, where),
+    };
+  });
+  unique(areas, 'level.areas');
 
   const s = object(o.start, 'level.start', ['x', 'z']);
   const level: Level = {
@@ -213,6 +245,7 @@ export function loadLevel(data: unknown): Level {
     pits,
     gates,
     pads,
+    areas,
     start: { x: number(s.x, 'level.start.x', 0, w), z: number(s.z, 'level.start.z', 0, h) },
   };
   checkPlayable(level);
@@ -284,7 +317,8 @@ function checkPlayable(level: Level): void {
         if (inside(p) && !meets(p)) fail(`level.pits[${i}]`, `a ${width} wide blade cannot reach "${p.id}"`);
       });
     }
-    if (!level.pits.some((p) => open[p.z * w + p.x])) fail('level.pits', 'none can be reached from the start');
+    if (!level.pits.some((p) => !p.closed && open[p.z * w + p.x]))
+      fail('level.pits', 'none can be reached from the start');
 
     // Everything on sale so far, the gates included, whether or not it has been bought.
     const onSale = level.pads.filter((p) => open[p.z * w + p.x]);

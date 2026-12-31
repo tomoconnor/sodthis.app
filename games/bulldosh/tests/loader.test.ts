@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import slice from '../src/content/data/slice.json';
+import slice from './fixtures/slice.json';
 import { loadLevel } from '../src/content/loader';
 import { Sim } from '../src/sim';
 import { GEMS, room } from './helpers';
