@@ -63,16 +63,16 @@
   "dozer": {
     "width": 9,
     "height": 4,
-    "power": 130,
-    "speed": 16,
+    "power": 160,
+    "speed": 25,
     "plates": 0
   },
   "gems": [
     { "id": "mint", "name": "Mintstone", "value": 1, "weight": 1, "shape": "nugget", "colour": "#4fe3ae" }
   ],
   "heaps": [
-    { "gem": "mint", "x": 17, "z": 68, "radius": 13, "height": 8 },
-    { "gem": "mint", "x": 44, "z": 66, "radius": 11, "height": 7 },
+    { "gem": "mint", "x": 13, "z": 62, "radius": 12, "height": 9 },
+    { "gem": "mint", "x": 47, "z": 63, "radius": 11, "height": 8 },
     { "gem": "mint", "x": 46, "z": 92, "radius": 8, "height": 5 },
     { "gem": "mint", "x": 29, "z": 15, "radius": 24, "height": 11 }
   ],
@@ -83,14 +83,14 @@
     { "id": "north", "opens": "North bowl", "x": 16, "z": 38, "w": 26, "d": 3 }
   ],
   "pads": [
-    { "id": "wide", "label": "WIDER BLADE", "price": 300, "buy": { "dozer": { "width": 14, "power": 230 }
+    { "id": "wide", "label": "WIDER BLADE", "price": 300, "buy": { "dozer": { "width": 14, "height": 5, "power": 480 }
       },
       "x": 11,
       "z": 84,
       "w": 10,
       "d": 7
     },
-    { "id": "north", "label": "OPEN GATE", "price": 900, "buy": { "gate": "north" },
+    { "id": "north", "label": "OPEN GATE", "price": 1100, "buy": { "gate": "north" },
       "x": 24,
       "z": 51,
       "w": 10,

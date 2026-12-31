@@ -216,14 +216,14 @@ export class Sweeper {
     }
   }
 
-  /** Drops what is left in `c` beside one end of the blade, on the lowest ground there. */
+  /** Rolls what is left in `c` off one front corner of the blade, on to the lowest ground there. Driving past leaves it as a trail. */
   private spill(p: Pose, stats: DozerStats, c: number, side: number): void {
     const { field } = this;
     while (field.total[c] > 0) {
       let best = -1;
       let lowest = Infinity;
-      for (let j = 0; j < 5; j++) {
-        const to = this.at(p, side * (stats.width / 2 + WING_THICK + 0.7 + (j & 1)), BLADE_REACH - j);
+      for (let j = 0; j < 12; j++) {
+        const to = this.at(p, side * (stats.width / 2 + WING_THICK + 0.7 + (j % 3)), wingReach(stats) + 2 - (j >> 2) * 1.3);
         if (to < 0 || field.room(to, CELL_CAP) === 0) continue;
         const height = field.pit[to] ? -1 : field.total[to] + field.ground[to];
         if (height >= lowest) continue;
@@ -269,7 +269,7 @@ export class Sweeper {
     this.cells = old;
   }
 
-  /** Weight of the gems lying against the blade. */
+  /** Weight of the gems lying against the blade. In a deep heap, only those no higher than the blade count. */
   load(p: Pose, stats: DozerStats): number {
     const { field } = this;
     const { w, h } = field;
@@ -291,7 +291,8 @@ export class Sweeper {
         if (Math.abs(u) > half) continue;
         const v = dx * p.hx + dz * p.hz - faceAt(u, stats.width);
         if (v < 0 || v > depth) continue;
-        for (let t = 0; t < field.counts.length; t++) sum += field.counts[t][c] * field.gems[t].weight;
+        const share = Math.min(1, stats.height / field.total[c]);
+        for (let t = 0; t < field.counts.length; t++) sum += share * field.counts[t][c] * field.gems[t].weight;
       }
     }
     return sum;

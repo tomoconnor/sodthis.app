@@ -1,7 +1,7 @@
 import { Sweeper, sweepRadius, type Pose } from './blade';
 import {
   BRAKE_ACCEL, DRIVE_ACCEL, DT, LOAD_DRAG, LOAD_TURN_DRAG, PARK_SPEED, PARK_TICKS, PAY_TICKS, REVERSE_SPEED,
-  STICK_MAX, SUBSTEP, TOPPLE_PASSES, TURN_ACCEL, TURN_GAIN, TURN_RATE,
+  STICK_MAX, SUBSTEP, TOPPLE_PASSES, TURN_ACCEL, TURN_DRIVE, TURN_GAIN, TURN_RATE,
 } from './constants';
 import { Field } from './field';
 import { StateHash } from './hash';
@@ -167,18 +167,23 @@ export class Sim {
     let push = Math.sqrt(sx * sx + sz * sz);
     let speedTo = 0;
     let spinTo = 0;
+    let along = 0;
     if (push > 0) {
       sx /= push;
       sz /= push;
       push = Math.min(1, push);
-      const along = sx * this.hx + sz * this.hz;
+      along = sx * this.hx + sz * this.hz;
       const across = this.hx * sz - this.hz * sx;
       const error = along >= 0 ? across : across >= 0 ? 1 : -1;
       const turnRate = TURN_RATE * (1 - LOAD_TURN_DRAG * strain);
       spinTo = clamp(error * TURN_GAIN, -turnRate, turnRate);
       const top = stats.speed * push;
-      if (along >= 0) speedTo = top * along * (1 - LOAD_DRAG * strain);
-      else if (along < -0.5) speedTo = top * along * REVERSE_SPEED;
+      // Pulling back swings round with the blade down, so the load comes too. It only backs up if already jammed.
+      if (this.speed < 0 && along < -0.2) {
+        speedTo = -top * REVERSE_SPEED;
+        spinTo *= 0.25;
+      }
+      else speedTo = top * Math.max(0, TURN_DRIVE + (1 - TURN_DRIVE) * along) * (1 - LOAD_DRAG * strain);
     }
     const slowing = Math.abs(speedTo) < Math.abs(this.speed) || speedTo * this.speed < 0;
     this.speed = approach(this.speed, speedTo, (slowing ? BRAKE_ACCEL : DRIVE_ACCEL / (1 + strain)) * DT);
@@ -191,12 +196,14 @@ export class Sim {
     const move = (this.speed * DT) / steps;
     const turn = (this.spin * DT) / steps;
     let travelled = 0;
+    let jammed = false;
     for (let i = 0; i < steps; i++) {
       const from = this.pose();
       const moved = this.nudge(from, move, turn, hold)
         || (turn !== 0 && move !== 0 && (this.nudge(from, move, 0, hold) || this.nudge(from, 0, turn, hold)));
       if (!moved) {
         this.blocked = true;
+        jammed = true;
         break;
       }
       travelled += (this.x - from.x) * this.hx + (this.z - from.z) * this.hz;
@@ -206,6 +213,8 @@ export class Sim {
       this.blocked = true;
       this.speed = travelled / DT;
     }
+    // Gems packed too tight to turn in: lift the blade and back out, if that is where the stick points.
+    if (jammed && along < -0.2) this.speed = -1;
     sweeper.occupy(this.pose(), stats, this.lifted);
   }
 

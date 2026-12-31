@@ -15,7 +15,9 @@ describe('loader', () => {
   it('accepts the shipped level, and its heaps are worth what the loader needs', () => {
     const level = loadLevel(slice);
     expect(level.pads.length).toBe(2);
-    expect(new Sim(level).started[0]).toBeGreaterThan(5000);
+    const sim = new Sim(level);
+    expect(sim.started[0]).toBeGreaterThan(5000);
+    expect(sim.money).toBe(0); // No heap may slide into the pit by itself.
   });
 
   it.each<[string, (d: Data) => void, string]>([

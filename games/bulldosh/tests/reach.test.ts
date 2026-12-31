@@ -19,19 +19,33 @@ function fetch(sim: Sim): boolean {
   const px = pit.x + pit.w / 2;
   const pz = pit.z + pit.d / 2;
   /** A place to push from, on the far side of the gem from the pit, if the dozer fits there. */
-  const behind = (g: { x: number; z: number }) => {
+  const behind = (g: { x: number; z: number }, off: number) => {
     const d = Math.sqrt((px - g.x) ** 2 + (pz - g.z) ** 2);
-    const x = g.x - ((px - g.x) / d) * 11;
-    const z = g.z - ((pz - g.z) / d) * 11;
+    const x = g.x - ((px - g.x) / d) * off;
+    const z = g.z - ((pz - g.z) / d) * off;
     return x > 0 && z > 0 && x < w && z < h && stand[cell(sim, x, z)] ? { x, z } : null;
   };
   for (let tries = 0; tries < 25; tries++) {
     const g = find(sim);
     if (!g) return true;
-    const back = behind(g);
+    // Vary each attempt a little, as a person would, or it can repeat the same near miss for ever.
+    const back = behind(g, 10 + (tries % 5) * 1.5);
     if (back) {
       driveTo(sim, back.x, back.z, 1, 500);
       driveTo(sim, px, pz, 1.5, 700);
+      continue;
+    }
+    if (tries % 3 === 2) {
+      // No way behind it: shove it along the edge to somewhere easier, trying a different direction each time.
+      for (let i = 0; i < 16; i++) {
+        const a = ((i * 7 + tries) * Math.PI) / 8;
+        const [x, z] = [Math.cos(a) * 10, Math.sin(a) * 10];
+        const free = (px2: number, pz2: number) => px2 > 0 && pz2 > 0 && px2 < w && pz2 < h && !!stand[cell(sim, px2, pz2)];
+        if (!free(g.x - x, g.z - z) || !free(g.x + x, g.z + z)) continue;
+        driveTo(sim, g.x - x, g.z - z, 1, 500);
+        driveTo(sim, g.x + x, g.z + z, 1, 500);
+        break;
+      }
       continue;
     }
     let near = -1;
@@ -45,8 +59,9 @@ function fetch(sim: Sim): boolean {
       }
     });
     driveTo(sim, (near % w) + 0.5, Math.floor(near / w) + 0.5, 0.7, 700);
+    const way = (tries & 1 ? -12 : 12) * (1 + (tries % 3)); // Circling one way may only press it into the corner, so try both.
     for (let i = 0; i < 260; i++) {
-      sim.step({ x: Math.round(-sim.hz * 12), z: Math.round(sim.hx * 12) });
+      sim.step({ x: Math.round(-sim.hz * way), z: Math.round(sim.hx * way) });
       const now = find(sim);
       if (!now) return true;
       const ahead = (now.x - sim.x) * sim.hx + (now.z - sim.z) * sim.hz;

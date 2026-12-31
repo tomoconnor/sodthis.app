@@ -16,8 +16,8 @@ The name, art, characters, palette and layout are not reused.
 ## Rules I had to guess (tell me if any are wrong)
 
 1. **The pit has a grille over it.** Gems fall through; the dozer drives straight across and cannot fall in.
-2. **Pulling the stick backwards reverses** while the dozer swings round. The blade lifts in reverse, so it never drags
-   gems back. This also means you can always get out.
+2. **The dozer always drives towards the stick.** Pulling back swings it round, blade down, bringing the load. It backs
+   up, blade lifted, only when gems are packed too tight to turn in. This also means you can always get out.
 3. **Capacity is blade height.** Gems stacked above it slide along the blade and off the ends.
 4. **Too heavy for the engine** means the dozer slows to a crawl and also holds a lower heap, so it sheds gems.
 5. **Reversing or turning into gems** shoves them aside, never along. Only the blade can carry.
@@ -27,6 +27,15 @@ The name, art, characters, palette and layout are not reused.
 9. **Upgrades apply at once.** There is no choosing between owned blades.
 10. **All gems are there from the start.** Nothing respawns, which is what makes the game finite.
 11. **The ending** is a last purchase in area five, not clearing every gem.
+
+## Changed after playing it
+
+- **Much faster**, with quicker acceleration and turning, and little slowdown under load. It felt sluggish.
+- **No reversing in normal play.** It felt odd, and lifting the blade dropped the whole load on every turnaround.
+- **Heaps grip the blade in turns**, so most of the load comes round too.
+- **Spill rolls off the front corners** of the blade. It used to reappear beside the tracks.
+- **The wider blade is also taller, with an engine to match**, so it always earns more and is never slower.
+  `tests/feel.test.ts` checks this with a simple driver.
 
 ## Sim
 

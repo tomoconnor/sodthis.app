@@ -22,18 +22,20 @@ export const WING_THICK = 1.2;
 export const WING_BASE = 2.4;
 
 /** Chance that a gem at the trailing edge of the heap is dragged round when the dozer turns, rather than left behind. */
-export const TURN_GRIP = 0.85;
+export const TURN_GRIP = 0.97;
 
 // Handling.
-export const TURN_RATE = 2.7; // radians per second
-export const TURN_ACCEL = 17;
-export const TURN_GAIN = 7;
-export const DRIVE_ACCEL = 34; // cells per second, per second
-export const BRAKE_ACCEL = 55;
-export const REVERSE_SPEED = 0.5; // share of top speed
+export const TURN_RATE = 4.2; // radians per second
+export const TURN_ACCEL = 38;
+export const TURN_GAIN = 9;
+export const DRIVE_ACCEL = 85; // cells per second, per second
+export const BRAKE_ACCEL = 110;
+export const REVERSE_SPEED = 0.4; // share of top speed
+/** Share of top speed kept while pointing at right angles to the stick, so that turns are arcs and not pivots. */
+export const TURN_DRIVE = 0.3;
 /** Share of speed lost when pushing everything the engine can manage. */
-export const LOAD_DRAG = 0.55;
-export const LOAD_TURN_DRAG = 0.35;
+export const LOAD_DRAG = 0.25;
+export const LOAD_TURN_DRAG = 0.15;
 
 /** Most any part of the dozer may move before gems are swept again. */
 export const SUBSTEP = 0.5;

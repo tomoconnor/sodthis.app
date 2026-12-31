@@ -64,9 +64,22 @@ describe('blade sweep', () => {
     }
   });
 
-  it('lifts in reverse and leaves the heap where it is', () => {
+  it('swings right round with most of its load when the stick is pulled back', () => {
     const sim = bed();
-    run(sim, UP, 70);
+    while (sim.z > 52) sim.step(UP);
+    const before = sim.load;
+    expect(before).toBeGreaterThan(40);
+    for (let i = 0; i < 200 && sim.hz < 0.995; i++) {
+      sim.step(DOWN);
+      expect(sim.lifted).toBe(false);
+    }
+    expect(sim.hz).toBeGreaterThan(0.99);
+    expect(sim.load).toBeGreaterThan(before * 0.7);
+  });
+
+  it('lifts the blade when backing out, and leaves the heap where it is', () => {
+    const sim = bed();
+    for (let i = 0; i < 300 && sim.z > 80; i++) sim.step(UP);
     run(sim, STILL, 30);
     const load = sim.load;
     expect(load).toBeGreaterThan(40);
@@ -77,9 +90,10 @@ describe('blade sweep', () => {
     };
     const front = sim.z - BLADE_REACH;
     const before = ahead();
-    run(sim, DOWN, 20);
+    sim.speed = -1; // As when jammed.
+    run(sim, DOWN, 5);
     expect(sim.lifted).toBe(true);
-    expect(sim.z).toBeGreaterThan(front + BLADE_REACH + 1);
+    expect(sim.z).toBeGreaterThan(front + BLADE_REACH + 0.3);
     expect(ahead()).toBeGreaterThan(before * 0.85);
   });
 });
@@ -138,15 +152,25 @@ describe('spilling', () => {
     }
   });
 
-  it('keeps a good part of its load through a right-angle turn, but not all', () => {
+  it('keeps most of its load through a right-angle turn', () => {
     const sim = new Sim(level(120, 120, { start: { x: 40, z: 105 }, pits: [{ id: 'pit', x: 8, z: 108, w: 4, d: 4 }] }));
     for (let z = 80; z < 95; z++) for (let x = 20; x < 60; x++) sim.field.put(cell(sim, x, z), 0, 3);
     while (sim.z > 65) sim.step(UP);
     const before = sim.load;
     run(sim, { x: 64, z: 0 }, 90);
     expect(sim.hx).toBeGreaterThan(0.99);
-    expect(sim.load).toBeGreaterThan(before * 0.35);
-    expect(sim.load).toBeLessThan(before);
+    expect(sim.load).toBeGreaterThan(before * 0.7);
+  });
+
+  it('comes out of a heap much taller than the blade with a full load', () => {
+    const deep = (rows: number): number => {
+      const sim = new Sim(level(60, 110, { start: { x: 31, z: 95 }, dozer: { ...DOZER, power: 200 }, pits: [{ id: 'pit', x: 8, z: 98, w: 4, d: 4 }] }));
+      for (let z = 65; z < 80; z++) for (let x = 8; x < 54; x++) sim.field.put(cell(sim, x, z), 0, rows);
+      for (let i = 0; i < 3000 && sim.z > 38; i++) sim.step(UP);
+      expect(sim.z).toBeLessThan(39);
+      return sim.load;
+    };
+    expect(deep(12)).toBeGreaterThan(deep(4) * 0.85);
   });
 
   it('a weak engine carries fewer heavy gems, and goes slower', () => {
