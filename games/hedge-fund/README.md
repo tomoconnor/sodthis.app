@@ -7,7 +7,7 @@ better ones, and stop the gnome horde before it reaches you. No ads, accounts, p
 
 ## Run
 
-Needs Node 22 or 24 (Vitest does not support odd-numbered releases such as 23, though it has worked there).
+Needs Node 22, 24 or 26; last tested on 26.15.1 (Vitest does not support odd-numbered releases such as 23, though it has worked there).
 
 ```
 npm install
