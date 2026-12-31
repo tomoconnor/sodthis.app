@@ -5,6 +5,7 @@ import { type Command, type Happening, type ItemKind, ITEMS, type Level, Sim } f
 export const RAW = {
   id: 'test',
   name: 'Test',
+  story: 'A test.',
   seed: 1,
   map: [
     '#############',

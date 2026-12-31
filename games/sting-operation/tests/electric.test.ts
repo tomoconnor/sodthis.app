@@ -11,10 +11,11 @@ describe('desk fan', () => {
       const sim = quiet();
       fit(sim, 'fan', 0);
       sim.step([{ do: 'turn', spot: 0, way }]);
-      for (let i = 0; i < 80; i++) sim.step();
+      // Long enough to turn round, and clear of the tick when wasps think again.
+      for (let i = 0; i < 100; i++) sim.step();
       const w = wasp(sim, 5, y);
       // The same way in for both, so that only the wind differs.
-      w.path = [sim.room.cell(5, y), sim.room.cell(5, y + 1)];
+      w.path = [0, 1, 2, 3].map((d) => sim.room.cell(5, y + d));
       for (let i = 0; i < 12; i++) sim.step();
       return w.vx;
     };

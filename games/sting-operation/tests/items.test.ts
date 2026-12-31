@@ -128,3 +128,34 @@ describe('spray bottle', () => {
       for (const t of tiers) expect(t.slow > 0, kind).toBe(kind === 'spray');
   });
 });
+
+describe('dodging', () => {
+  const misses = (nerves: number, fear: number, kind: 'worker' | 'hornet' = 'worker') => {
+    const sim = quiet({ nerves });
+    fit(sim, 'icing', 0);
+    const w = tough(sim, 5.5, 4, 1e6, kind);
+    let dodged = 0;
+    for (let i = 0; i < 900; i++) {
+      sim.danger.fill(fear);
+      Object.assign(w, { x: 5.5, y: 4 });
+      sim.step();
+      dodged += sim.happened.filter((h) => h.is === 'dodged').length;
+    }
+    return dodged;
+  };
+  it('happens only to frightened wasps, on levels where they are jumpy, and never to hornets', () => {
+    expect(misses(80, 2)).toBeGreaterThan(15);
+    expect(misses(80, 0)).toBe(0);
+    expect(misses(0, 2)).toBe(0);
+    expect(misses(80, 2, 'hornet')).toBe(0);
+  });
+  it('is no help against things that hit an area', () => {
+    const sim = quiet({ nerves: 100 });
+    fit(sim, 'newspaper', 0);
+    const w = tough(sim, 4, 4);
+    until(sim, () => {
+      sim.danger.fill(3);
+      return w.health < 1000;
+    });
+  });
+});

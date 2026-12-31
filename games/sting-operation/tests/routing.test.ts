@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL } from '../src/content';
+import { LEVELS } from '../src/content';
 import { NO_WAY, Room, Sim, WALL } from '../src/sim';
 import { level, place, quiet, until } from './helpers';
+
+const LEVEL = LEVELS[1];
 
 const doorway = (sim: Sim, way: readonly number[]): string => {
   const c = way.find((n) => Math.floor(sim.room.y(n)) === 5)!;

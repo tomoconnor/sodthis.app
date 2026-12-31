@@ -20,6 +20,7 @@ const spots = Array.from({ length: 40 }, (_, i) => [2 + (i % 10) * 3, [4, 10, 26
 const level = loadLevel({
   id: 'bench',
   name: 'Bench',
+  story: 'A test.',
   seed: 1,
   map,
   cake: [34, 36],

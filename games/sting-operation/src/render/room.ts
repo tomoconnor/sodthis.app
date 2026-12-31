@@ -11,8 +11,8 @@ const noise = (a: number, b: number): number => {
 
 const FLOOR_COLOUR = 0x56707c;
 
-/** The wrecked bakery: floor, walls, units, the cake stand, nests and mess. None of it moves. */
-export function roomModel(level: Level): THREE.Mesh {
+/** The bakery: floor, walls, units, the cake stand, nests and mess. Less of a wreck with every repair. None of it moves. */
+export function roomModel(level: Level, repairs: number): THREE.Mesh {
   const { w, h, height } = level;
   const parts: THREE.Mesh[] = [];
   const add = (...m: THREE.Mesh[]) => parts.push(...m);
@@ -30,7 +30,7 @@ export function roomModel(level: Level): THREE.Mesh {
       if (kind === WALL) {
         const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
         // Broken along the top, except round the outside.
-        const tall = TOPS[WALL] - (edge ? 0 : 0.1 + n * 0.45);
+        const tall = TOPS[WALL] - (edge ? 0 : (0.1 + n * 0.45) * (1 - repairs / 14));
         add(box(1, tall, 1, x + 0.5, tall / 2, y + 0.5, edge ? 0x54424f : 0x7a5f70));
         if (edge) add(box(1.02, 0.12, 1.02, x + 0.5, tall + 0.05, y + 0.5, 0x6b5565));
         continue;
@@ -97,7 +97,7 @@ export function roomModel(level: Level): THREE.Mesh {
   const clear = (x: number, y: number) =>
     at(Math.floor(x), Math.floor(y)) === FLOOR &&
     [...level.spots, ...level.nests].every((s) => Math.abs(s.x - x) > 1.3 || Math.abs(s.y - y) > 1.3);
-  for (let i = 0; i < 44; i++) {
+  for (let i = 0; i < 44 - repairs * 3; i++) {
     const x = 1 + noise(i, 1) * (w - 2);
     const y = 1 + noise(i, 2) * (h - 2);
     if (!clear(x, y)) continue;

@@ -1,0 +1,225 @@
+{
+  "id": "pantry",
+  "name": "The pantry",
+  "story": "The flour is ruined, the jam is evidence, and somebody has left a shotgun in the salt.",
+  "seed": 3,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..ww......ww..#",
+    "#..ww..tt..ww..#",
+    "#......tt......#",
+    "#..............#",
+    "###..######..###",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#....ww..ww....#",
+    "#....ww..ww....#",
+    "#..............#",
+    "#......ww......#",
+    "#......ww......#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    16
+  ],
+  "nests": [
+    [
+      2,
+      1
+    ],
+    [
+      13,
+      1
+    ]
+  ],
+  "spots": [
+    [
+      5,
+      3
+    ],
+    [
+      10,
+      3
+    ],
+    [
+      3,
+      5
+    ],
+    [
+      11,
+      5
+    ],
+    [
+      7,
+      6
+    ],
+    [
+      2,
+      11
+    ],
+    [
+      13,
+      11
+    ],
+    [
+      5,
+      13
+    ],
+    [
+      9,
+      13
+    ],
+    [
+      2,
+      16
+    ],
+    [
+      13,
+      16
+    ],
+    [
+      4,
+      19
+    ],
+    [
+      11,
+      19
+    ]
+  ],
+  "items": [
+    "spray",
+    "shotgun",
+    "icing",
+    "newspaper",
+    "jar",
+    "candle"
+  ],
+  "crumbs": 140,
+  "bonus": 25,
+  "power": 0,
+  "pay": 100,
+  "nerves": 0,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 6,
+        "after": 60,
+        "every": 110
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 9,
+        "after": 60,
+        "every": 90
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 8,
+        "after": 60,
+        "every": 85
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 6,
+        "after": 700,
+        "every": 85
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 2,
+        "after": 30,
+        "every": 90
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 12,
+        "after": 400,
+        "every": 75
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 5,
+        "after": 900,
+        "every": 80
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 10,
+        "after": 60,
+        "every": 65
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 10,
+        "after": 400,
+        "every": 65
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 3,
+        "after": 30,
+        "every": 60
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 14,
+        "after": 300,
+        "every": 55
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 12,
+        "after": 800,
+        "every": 55
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 16,
+        "after": 60,
+        "every": 48
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 16,
+        "after": 500,
+        "every": 48
+      }
+    ]
+  ]
+}

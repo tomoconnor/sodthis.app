@@ -1,7 +1,8 @@
 import './style.css';
 import { Sounds } from './audio/sounds';
 import { vibrate } from './audio/vibrate';
-import { LEVEL } from './content';
+import { bakery, newsOf } from './bakery';
+import { LEVELS } from './content';
 import { type Look, type Plan, View } from './render/view';
 import { Saves } from './save';
 import {
@@ -17,7 +18,7 @@ import {
   statsOf,
   WAYS,
 } from './sim';
-import { MEET, type Option, Panel, type Topic, Ui } from './ui';
+import { chooser, element, MEET, novelties, type Option, Panel, type Topic, Ui } from './ui';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('Missing #app');
@@ -40,7 +41,15 @@ function start(root: HTMLElement): void {
   const view = new View(root);
   const device = window.matchMedia('(prefers-reduced-motion: reduce)');
   const still = (): boolean => settings.still ?? device.matches;
-  let sim = new Sim(LEVEL);
+  const ids = LEVELS.map((l) => l.id);
+  const wins = (): boolean[] => ids.map((id) => id in saves.best);
+  /** The first level still to win, or the last one. */
+  const upNext = (): number => {
+    const i = wins().indexOf(false);
+    return i < 0 ? LEVELS.length - 1 : i;
+  };
+  let at = upNext();
+  let sim = new Sim(LEVELS[at]);
   let paused = true;
   let fast = false;
   let queue: Command[] = [];
@@ -55,6 +64,8 @@ function start(root: HTMLElement): void {
   let routes: Forecast | null = null;
   let usual: Forecast | null = null;
   let turned = false;
+  /** Shots dodged since the page opened. */
+  let dodges = 0;
   let owed = 0;
   let last = performance.now();
   let drawn = 0;
@@ -63,7 +74,7 @@ function start(root: HTMLElement): void {
   let lesson = Object.keys(saves.best).length > 0 ? 3 : 0;
   const debug = new URLSearchParams(location.search).has('debug');
 
-  view.load(sim);
+  view.load(sim, wins().filter(Boolean).length);
   view.setSimple(settings.simple);
 
   const ways = (f: Forecast | null): string => JSON.stringify(f);
@@ -113,7 +124,7 @@ function start(root: HTMLElement): void {
     return best;
   };
 
-  const ui = new Ui(root, LEVEL.items, {
+  const ui = new Ui(root, {
     pick: (kind) => {
       const again = item === kind && moving === null;
       clear();
@@ -183,6 +194,7 @@ function start(root: HTMLElement): void {
     },
     pause: () => pause(),
   });
+  ui.stock(sim.level.items);
   const panel = new Panel(root);
 
   view.canvas.addEventListener('pointerdown', (e) => {
@@ -204,22 +216,22 @@ function start(root: HTMLElement): void {
       vibrate(20);
       return;
     }
-    const at = nearestSpot(x, y, TAP, item !== null);
+    const near2 = nearestSpot(x, y, TAP, item !== null);
     if (item) {
-      if (at === null) return;
-      if (at === spot) confirm();
+      if (near2 === null) return;
+      if (near2 === spot) confirm();
       else {
-        spot = at;
+        spot = near2;
         predict();
       }
       return;
     }
-    const it = at === null ? undefined : sim.placed.get(at);
+    const it = near2 === null ? undefined : sim.placed.get(near2);
     if (it && it.held > 0 && it.held >= statsOf(it).holds) {
-      queue.push({ do: 'empty', spot: at! });
+      queue.push({ do: 'empty', spot: near2! });
       return;
     }
-    selected = it && at !== selected ? at : null;
+    selected = it && near2 !== selected ? near2 : null;
   });
 
   const setPaused = (on: boolean): void => {
@@ -228,17 +240,84 @@ function start(root: HTMLElement): void {
     drawUntil = performance.now() + SETTLE_MS;
     if (!on) panel.close();
   };
-  const restart = (): void => {
-    sim = new Sim(LEVEL);
-    view.load(sim);
+  const load = (i: number): void => {
+    at = i;
+    sim = new Sim(LEVELS[i]);
+    view.load(sim, wins().filter(Boolean).length);
+    ui.stock(sim.level.items);
     queue = [];
     fast = false;
     clear();
+    ui.quiet();
+    resize();
+  };
+  const restart = (): void => {
+    load(at);
     setPaused(false);
-    if (lesson < 2) {
+    if (at === 0 && lesson < 2) {
       lesson = 0;
       ui.say('Drag the icing gun on to a white square, near the yellow arrows.', 60);
     }
+  };
+  /** The one line of story, and whatever is new. */
+  const begin = (i: number): void => {
+    load(i);
+    setPaused(true);
+    const { name, story, tip, items } = sim.level;
+    const before = i === 0 ? items : LEVELS[i - 1].items;
+    const fresh = items.filter((k) => !before.includes(k));
+    const extra = novelties(fresh);
+    if (tip) element('p', 'tip', extra, tip);
+    panel.show(
+      `${i + 1}. ${name}`,
+      [story],
+      [
+        {
+          text: () => 'Start',
+          act: () => {
+            restart();
+            introduce();
+          },
+        },
+        { text: () => 'All levels', act: home },
+      ],
+      '',
+      extra,
+    );
+  };
+  const home = (): void => {
+    setPaused(true);
+    const won = wins();
+    const next = upNext();
+    const done = !won.includes(false);
+    panel.show(
+      'Sting Operation',
+      [
+        won.includes(true)
+          ? done
+            ? 'The bakery is open. The wasps have been asked to queue.'
+            : newsOf(won.lastIndexOf(true))
+          : 'The bakery is wrecked, but one cake made it. The wasps have noticed. Lose all 8 slices and it is over.',
+      ],
+      [
+        {
+          text: () => (won.includes(true) ? (done ? 'Play the last level again' : `Level ${next + 1}`) : 'Play'),
+          act: () => begin(next),
+        },
+        ...toggles,
+      ],
+      bakery(won),
+      won.includes(true)
+        ? chooser(
+            LEVELS.map((l, i) => ({
+              name: l.name,
+              best: saves.best[l.id],
+              open: saves.open(ids, i),
+              go: () => begin(i),
+            })),
+          )
+        : undefined,
+    );
   };
   const toggles: readonly Option[] = [
     {
@@ -272,45 +351,71 @@ function start(root: HTMLElement): void {
     panel.show(
       'Paused',
       [],
-      [{ text: () => 'Carry on', act: () => setPaused(false) }, { text: () => 'Restart', act: restart }, ...toggles],
+      [
+        { text: () => 'Carry on', act: () => setPaused(false) },
+        { text: () => 'Restart', act: restart },
+        { text: () => 'All levels', act: home },
+        ...toggles,
+      ],
     );
   };
   const finish = (won: boolean): void => {
     const left = sim.safe;
-    const record = won && saves.won(LEVEL.id, left);
+    const { id, waves } = sim.level;
+    const first = won && !(id in saves.best);
+    const record = won && saves.won(id, left);
     clear();
     setPaused(true);
-    const again: Option = { text: () => 'Play again', act: restart };
-    if (won)
-      panel.show(
-        left === SLICES ? 'Not one slice lost' : 'Still got cake',
-        [
-          `${left} of ${SLICES} slices left. ${sim.killed} wasps dealt with.${record ? ' Your best yet.' : ` Your best is ${saves.best[LEVEL.id]}.`}`,
-          'This is the only level so far.',
-        ],
-        [again, ...toggles],
-      );
-    else
+    const again: Option = { text: () => (won ? 'Play it again' : 'Try again'), act: restart };
+    const list: Option = { text: () => 'All levels', act: home };
+    if (!won) {
       panel.show(
         'They had the lot',
-        [`You got to wave ${sim.wave} of ${LEVEL.waves.length}. ${sim.killed} wasps did not make it home.`],
-        [{ text: () => 'Try again', act: restart }, ...toggles],
+        [`You got to wave ${sim.wave} of ${waves.length}. ${sim.killed} wasps did not make it home.`],
+        [again, list, ...toggles],
       );
+      return;
+    }
+    const score = `${left} of ${SLICES} slices left. ${sim.killed} wasps dealt with.${first ? '' : record ? ' Your best yet.' : ` Your best is ${saves.best[id]}.`}`;
+    if (at === LEVELS.length - 1) {
+      panel.show(
+        'Open for business',
+        [
+          score,
+          'The queen is gone. The roof is on. The cake is in the window, with a price on it.',
+          'It has been there eleven days. Nobody wants it. It is a very old cake.',
+        ],
+        [list, again],
+        bakery(wins()),
+      );
+      return;
+    }
+    panel.show(
+      left === SLICES ? 'Not one slice lost' : 'Still got cake',
+      [score, newsOf(at)],
+      [{ text: () => `Level ${at + 2}`, act: () => begin(at + 1) }, again, list],
+      bakery(wins()),
+    );
   };
 
-  /** Introduces whatever the next wave brings that has not been seen in this level before. */
+  /** Introduces whatever the next wave brings for the first time: a wasp in the game, or a nest in this level. */
   const introduce = (): void => {
-    const { waves, nests, w } = sim.level;
+    const { waves, nests, w, h } = sim.level;
     const next = waves[sim.wave];
     const before = waves.slice(0, sim.wave).flat();
-    const wasp = next.find((g) => !before.some((b) => b.wasp === g.wasp))?.wasp;
-    const nest = next.find((g) => !before.some((b) => b.nest === g.nest))?.nest;
+    const met = [...LEVELS.slice(0, at).flatMap((l) => l.waves.flat()), ...before];
+    const wasp = next.find((g) => !met.some((b) => b.wasp === g.wasp))?.wasp;
+    const nest = sim.wave === 0 ? undefined : next.find((g) => !before.some((b) => b.nest === g.nest))?.nest;
     const go: Option = { text: () => 'Got it', act: () => setPaused(false) };
-    if (wasp) {
+    // Workers need no introduction: the first card of the game is about them.
+    if (wasp && wasp !== 'worker') {
       setPaused(true);
       panel.show(MEET[wasp].title, [MEET[wasp].text], [go], MEET[wasp].picture);
     } else if (nest !== undefined) {
-      const side = nests[nest].x < w / 3 ? 'on the left' : nests[nest].x > (w * 2) / 3 ? 'on the right' : 'at the top';
+      const { x, y } = nests[nest];
+      const across = x < w / 3 ? 'left' : x > (w * 2) / 3 ? 'right' : '';
+      const down = y < h / 3 ? 'top' : y > (h * 2) / 3 ? 'bottom' : '';
+      const side = down ? `at the ${down}${across ? ` ${across}` : ''}` : `on the ${across}`;
       setPaused(true);
       panel.show(
         'Another nest',
@@ -342,7 +447,9 @@ function start(root: HTMLElement): void {
         ui.say('Tap the dropped slice to put it back!', 5);
       }
     } else if (h.is === 'stolen') vibrate(80);
-    else if (h.is === 'strain') ui.say('Too much power! Switch something off, or the fuse will blow.', 4);
+    else if (h.is === 'dodged') {
+      if (dodges++ === 0) ui.say('They are dodging! Try something that hits an area.', 4);
+    } else if (h.is === 'strain') ui.say('Too much power! Switch something off, or the fuse will blow.', 4);
     else if (h.is === 'tripped') {
       vibrate(120);
       ui.say('The fuse has blown. Tap the fuse box.', 6);
@@ -353,8 +460,8 @@ function start(root: HTMLElement): void {
       );
     else if (h.is === 'cleared') {
       predict();
-      if (sim.wave > 1) introduce();
-      if (sim.wave === 1)
+      introduce();
+      if (sim.wave === 1 && at === 0)
         ui.say('Red spikes: wasps died here, so others stay away. Moving things is free between waves.', 9);
     } else if (h.is === 'won' || h.is === 'lost') finish(h.is === 'won');
   };
@@ -429,17 +536,16 @@ function start(root: HTMLElement): void {
           return sim;
         },
         view,
+        load: (i: number) => {
+          load(i);
+          setPaused(false);
+        },
+        home,
+        finish,
         do: (c: Command) => queue.push(c),
       },
     });
-  panel.show(
-    'Sting Operation',
-    [
-      'The bakery is wrecked, but one cake made it. The wasps have noticed.',
-      'Put defences where they fly. If a wasp dies carrying cake, tap the slice to put it back. Lose all 8 and it is over.',
-    ],
-    [{ text: () => 'Play', act: restart }, ...toggles],
-  );
+  home();
   requestAnimationFrame(frame);
 }
 

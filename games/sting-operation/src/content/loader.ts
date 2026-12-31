@@ -81,6 +81,8 @@ export function loadLevel(raw: unknown): Level {
   const level: Level = {
     id,
     name,
+    story: typeof raw.story === 'string' && raw.story ? raw.story : fail('needs a story'),
+    tip: typeof raw.tip === 'string' ? raw.tip : '',
     w,
     h,
     height,
@@ -91,6 +93,8 @@ export function loadLevel(raw: unknown): Level {
     crumbs: whole(raw.crumbs, 'crumbs', 0),
     bonus: whole(raw.bonus, 'bonus', 0),
     power: whole(raw.power ?? 0, 'power', 0),
+    pay: whole(raw.pay ?? 100, 'pay', 1),
+    nerves: whole(raw.nerves ?? 0, 'nerves', 0),
     waves,
     seed: whole(raw.seed, 'seed', 0),
   };

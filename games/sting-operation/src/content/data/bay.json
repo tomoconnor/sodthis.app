@@ -1,0 +1,277 @@
+{
+  "id": "bay",
+  "name": "The loading bay",
+  "story": "A delivery has arrived. It is wasps.",
+  "seed": 10,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..ww......ww..#",
+    "#..ww......ww..#",
+    "#..............#",
+    "###...####...###",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#.....tt.......#",
+    "#.....tt.......#",
+    "#..............#",
+    "#..ww......ww..#",
+    "#..ww......ww..#",
+    "#..............#",
+    "###..#....#..###",
+    "#..............#",
+    "#......ww......#",
+    "#......ww......#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    18
+  ],
+  "nests": [
+    [
+      7,
+      1
+    ],
+    [
+      1,
+      10
+    ],
+    [
+      14,
+      10
+    ]
+  ],
+  "spots": [
+    [
+      3,
+      3
+    ],
+    [
+      11,
+      3
+    ],
+    [
+      7,
+      4
+    ],
+    [
+      3,
+      8
+    ],
+    [
+      12,
+      8
+    ],
+    [
+      6,
+      10
+    ],
+    [
+      3,
+      13
+    ],
+    [
+      7,
+      13
+    ],
+    [
+      11,
+      13
+    ],
+    [
+      3,
+      18
+    ],
+    [
+      12,
+      18
+    ],
+    [
+      5,
+      21
+    ],
+    [
+      10,
+      21
+    ],
+    [
+      6,
+      16
+    ]
+  ],
+  "items": [
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun",
+    "fan",
+    "spud",
+    "toaster",
+    "kettle",
+    "microwave",
+    "zapper",
+    "pin"
+  ],
+  "crumbs": 320,
+  "bonus": 40,
+  "power": 8,
+  "pay": 75,
+  "nerves": 85,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 8,
+        "after": 60,
+        "every": 62
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 4,
+        "after": 300,
+        "every": 74
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 12,
+        "after": 60,
+        "every": 46
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 12,
+        "after": 200,
+        "every": 46
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 5,
+        "after": 60,
+        "every": 140
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 16,
+        "after": 200,
+        "every": 40
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 6,
+        "after": 30,
+        "every": 41
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 18,
+        "after": 200,
+        "every": 41
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 16,
+        "after": 300,
+        "every": 37
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 2,
+        "count": 10,
+        "after": 60,
+        "every": 102
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 31,
+        "after": 200,
+        "every": 26
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 7,
+        "after": 30,
+        "every": 32
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 32,
+        "after": 200,
+        "every": 24
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 32,
+        "after": 260,
+        "every": 24
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 9,
+        "after": 500,
+        "every": 104
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 23,
+        "after": 60,
+        "every": 68
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 42,
+        "after": 200,
+        "every": 20
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 42,
+        "after": 300,
+        "every": 20
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 16,
+        "after": 500,
+        "every": 45
+      }
+    ]
+  ]
+}

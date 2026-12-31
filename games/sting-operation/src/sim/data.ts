@@ -109,7 +109,7 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
     'Icing gun',
     'Quick and accurate, but weak.',
     50,
-    { range: 4.4, damage: 1, reload: 17, fear: 0.55, turn: 0.13, speed: 13 },
+    { range: 4.4, damage: 1, reload: 17, fear: 0.75, turn: 0.13, speed: 13 },
     [
       { name: 'Bigger bag', text: 'Fires faster.', price: 40, to: { reload: 12 } },
       { name: 'Star nozzle', text: 'Three streams at once.', price: 90, to: { pellets: 3, spread: 0.2 } },
@@ -120,7 +120,7 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
     'Newspaper',
     'Slow and short. Hits hard, and hits wasps close together.',
     40,
-    { range: 2.1, damage: 5, reload: 78, fear: 0.3, turn: 0.16, windup: 14, splash: 0.95 },
+    { range: 2.1, damage: 5, reload: 78, fear: 0.25, turn: 0.16, windup: 14, splash: 0.95 },
     [
       { name: 'Tighter roll', text: 'Swings faster.', price: 30, to: { reload: 54 } },
       { name: 'Broadsheet', text: 'Hits everything in front of it.', price: 80, to: { splash: 1.7, range: 2.4 } },
@@ -130,15 +130,15 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
   jar: item(
     'Jam jar',
     'Wasps with a sweet tooth fly in and stay. Tap it to empty when full.',
-    25,
-    { range: 2.6, holds: 4, fear: 0.1 },
+    20,
+    { range: 2.8, holds: 5, fear: 0.1 },
     [
-      { name: 'Bigger jar', text: 'Holds 7.', price: 25, to: { holds: 7 } },
+      { name: 'Bigger jar', text: 'Holds 9.', price: 20, to: { holds: 9 } },
       { name: 'Chutney', text: 'Smells much further.', price: 55, to: { range: 4.6 } },
       { name: 'Trapdoor lid', text: 'Slowly empties itself.', price: 55, to: { drain: 150 } },
     ],
   ),
-  candle: item('Candle', 'Does no harm, but wasps would rather go round it.', 20, { range: 3.2, strength: 2.4 }, [
+  candle: item('Candle', 'Does no harm, but wasps would rather go round it.', 15, { range: 3.2, strength: 2.6 }, [
     { name: 'Second wick', text: 'Reaches further.', price: 20, to: { range: 4.2 } },
     { name: 'Storm lantern', text: 'Strong enough to shut a doorway.', price: 45, to: { strength: 4 } },
     { name: 'Incense', text: 'Also makes them forget danger nearby.', price: 45, to: { calm: 0.07 } },
@@ -147,16 +147,16 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
     'Salt shotgun',
     'Short range and a wide spread. Knocks wasps back.',
     60,
-    { range: 3, damage: 1.2, reload: 80, fear: 0.6, turn: 0.1, speed: 12, pellets: 6, spread: 0.45, push: 4 },
+    { range: 3.2, damage: 1.6, reload: 72, fear: 0.75, turn: 0.1, speed: 12, pellets: 7, spread: 0.42, push: 3.5 },
     [
-      { name: 'More salt', text: 'Two more grains a shot.', price: 45, to: { pellets: 9 } },
+      { name: 'More salt', text: 'Two more grains a shot.', price: 45, to: { pellets: 10 } },
       {
         name: 'Rock salt',
         text: 'Tighter, longer and harder.',
         price: 95,
-        to: { spread: 0.2, range: 4.2, push: 7, damage: 1.6 },
+        to: { spread: 0.2, range: 4.2, push: 5, damage: 2.2 },
       },
-      { name: 'Double barrel', text: 'Two blasts, then a longer reload.', price: 95, to: { burst: 1, reload: 105 } },
+      { name: 'Double barrel', text: 'Two blasts, then a longer reload.', price: 95, to: { burst: 1, reload: 92 } },
     ],
   ),
   spray: item(
@@ -173,11 +173,11 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
   fan: item(
     'Desk fan',
     'Blows wasps and steam the way you point it. They brace after a while.',
-    45,
-    { range: 5, push: 0.34, spread: 0.3, watts: 2, turn: 0.05 },
+    30,
+    { range: 6, push: 0.48, spread: 0.3, watts: 2, turn: 0.05 },
     [
-      { name: 'Faster blades', text: 'Blows harder.', price: 35, to: { push: 0.46 } },
-      { name: 'Tower fan', text: 'Long and narrow.', price: 80, to: { range: 9, spread: 0.12, push: 0.5 } },
+      { name: 'Faster blades', text: 'Blows harder.', price: 35, to: { push: 0.62 } },
+      { name: 'Tower fan', text: 'Long and narrow.', price: 80, to: { range: 9, spread: 0.12, push: 0.72 } },
       { name: 'Oscillating', text: 'Sweeps from side to side.', price: 80, to: { sweep: 0.02, spread: 0.4 } },
     ],
   ),
@@ -185,9 +185,9 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
     'Spud gun',
     'Slow and long range. One heavy hit.',
     90,
-    { range: 7.5, damage: 15, reload: 135, fear: 0.7, turn: 0.045, speed: 11 },
+    { range: 6.5, damage: 15, reload: 165, fear: 1, turn: 0.04, speed: 10 },
     [
-      { name: 'Longer pipe', text: 'Shoots further and reloads faster.', price: 60, to: { range: 9, reload: 110 } },
+      { name: 'Longer pipe', text: 'Shoots further and reloads faster.', price: 60, to: { range: 7.5, reload: 140 } },
       {
         name: 'King Edward',
         text: 'Harder, and makes them drop the cake.',
@@ -200,15 +200,15 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
   toaster: item(
     'Toaster mortar',
     'Lobs toast over anything. Hits a patch, but misses fast wasps. Electric.',
-    85,
-    { range: 6.5, damage: 6, reload: 150, fear: 0.6, turn: 0.06, speed: 6.5, splash: 1.4, watts: 3 },
+    95,
+    { range: 6.5, damage: 8, reload: 150, fear: 0.5, turn: 0.06, speed: 6.5, splash: 1.35, watts: 3 },
     [
       { name: 'Thick sliced', text: 'Hits a bigger patch.', price: 55, to: { splash: 1.8 } },
       {
         name: 'Four-slice',
         text: 'Four small landings in a line.',
         price: 110,
-        to: { pellets: 4, splash: 1.3, damage: 5 },
+        to: { pellets: 4, splash: 1.4, damage: 7 },
       },
       { name: 'Crumpet', text: 'The landing burns for a while.', price: 110, to: { burns: 210 } },
     ],
@@ -216,58 +216,58 @@ export const ITEMS: Readonly<Record<ItemKind, Item>> = {
   kettle: item(
     'Kettle',
     'Boils, then lets out steam. It hides the cake, and wasps lose their way in it. Electric.',
-    55,
-    { range: 2.6, reload: 300, windup: 150, steam: 0.09, watts: 3 },
+    40,
+    { range: 3, reload: 230, windup: 200, steam: 0.13, watts: 3 },
     [
-      { name: 'Quick boil', text: 'Boils faster.', price: 40, to: { reload: 190 } },
+      { name: 'Quick boil', text: 'Boils faster.', price: 40, to: { reload: 130 } },
       {
         name: 'Whistling kettle',
         text: 'Startles wasps away each time it boils.',
         price: 85,
         to: { push: 9, range: 4 },
       },
-      { name: 'Tea urn', text: 'A longer, wider cloud.', price: 85, to: { windup: 290, steam: 0.16, range: 3.6 } },
+      { name: 'Tea urn', text: 'A longer, wider cloud.', price: 85, to: { windup: 330, steam: 0.2, range: 3.8 } },
     ],
   ),
   microwave: item(
     'Microwave',
     'Heats every wasp in front of it until they pop. Point it well: it recharges slowly. Electric.',
-    110,
-    { range: 5, damage: 0.085, reload: 540, windup: 170, fear: 0.35, spread: 0.45, turn: 0.05, watts: 4 },
+    80,
+    { range: 6, damage: 0.16, reload: 400, windup: 180, fear: 0.2, spread: 0.45, turn: 0.05, watts: 4 },
     [
-      { name: 'More watts', text: 'Recharges faster.', price: 70, to: { reload: 360 } },
+      { name: 'More watts', text: 'Recharges faster.', price: 70, to: { reload: 270 } },
       {
         name: 'Turntable',
         text: 'Turns slowly all the way round, and heats for longer.',
         price: 130,
         to: { sweep: 0.013, windup: 420 },
       },
-      { name: 'Defrost', text: 'Weaker, but never stops.', price: 130, to: { reload: 0, damage: 0.045 } },
+      { name: 'Defrost', text: 'Weaker, but never stops.', price: 130, to: { reload: 0, damage: 0.08 } },
     ],
   ),
   zapper: item(
     'Bug zapper',
     'Hurts everything near it a little. Wasps soon learn to keep away. Electric.',
-    60,
-    { range: 2.4, damage: 1, reload: 32, fear: 0.5, watts: 2 },
+    50,
+    { range: 2.6, damage: 1.5, reload: 32, fear: 0.5, watts: 2 },
     [
-      { name: 'New tubes', text: 'Hurts more.', price: 45, to: { damage: 1.7 } },
+      { name: 'New tubes', text: 'Hurts more.', price: 45, to: { damage: 2.3 } },
       { name: 'Blue light', text: 'Pretty. They hardly learn to avoid it.', price: 85, to: { fear: 0.06 } },
       {
         name: 'Arc',
         text: 'Jumps far, to two wasps at a time. Uses more power.',
         price: 85,
-        to: { damage: 3, range: 4.4, bounce: 1, watts: 4 },
+        to: { damage: 4, range: 4.6, bounce: 1, watts: 4 },
       },
     ],
   ),
   pin: item(
     'Rolling pin launcher',
     'Flattens a whole line of wasps, then takes an age to reload.',
-    170,
-    { range: 9, damage: 18, reload: 400, fear: 0.9, turn: 0.04, speed: 9, splash: 0.9 },
+    150,
+    { range: 9, damage: 20, reload: 330, fear: 1, turn: 0.04, speed: 9, splash: 0.9 },
     [
-      { name: 'Stronger spring', text: 'Reloads faster.', price: 90, to: { reload: 290 } },
+      { name: 'Stronger spring', text: 'Reloads faster.', price: 90, to: { reload: 240 } },
       {
         name: 'Marble pin',
         text: 'Heavier, and goes through walls.',

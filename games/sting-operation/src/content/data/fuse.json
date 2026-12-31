@@ -1,0 +1,257 @@
+{
+  "id": "fuse",
+  "name": "The fuse cupboard",
+  "story": "The electrician looked at the wiring, laughed for some time, and left. There is a limit now.",
+  "tip": "The meter shows the power in use. Go over the limit for three seconds and the fuse blows, so switch things off that you do not need.",
+  "seed": 8,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..ww..##..ww..#",
+    "#..ww..##..ww..#",
+    "#..............#",
+    "##............##",
+    "#..............#",
+    "#......ww......#",
+    "#......ww......#",
+    "#..............#",
+    "##............##",
+    "#..............#",
+    "#..ww..##..ww..#",
+    "#..ww..##..ww..#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    10
+  ],
+  "nests": [
+    [
+      8,
+      1
+    ],
+    [
+      7,
+      20
+    ]
+  ],
+  "spots": [
+    [
+      3,
+      3
+    ],
+    [
+      11,
+      3
+    ],
+    [
+      3,
+      5
+    ],
+    [
+      11,
+      5
+    ],
+    [
+      6,
+      8
+    ],
+    [
+      2,
+      10
+    ],
+    [
+      13,
+      10
+    ],
+    [
+      8,
+      13
+    ],
+    [
+      3,
+      15
+    ],
+    [
+      11,
+      15
+    ],
+    [
+      4,
+      18
+    ],
+    [
+      10,
+      18
+    ],
+    [
+      9,
+      10
+    ],
+    [
+      4,
+      11
+    ]
+  ],
+  "items": [
+    "microwave",
+    "zapper",
+    "toaster",
+    "kettle",
+    "fan",
+    "spud",
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun"
+  ],
+  "crumbs": 410,
+  "bonus": 45,
+  "power": 7,
+  "pay": 62,
+  "nerves": 97,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 6,
+        "after": 60,
+        "every": 95
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 6,
+        "after": 60,
+        "every": 91
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 4,
+        "after": 300,
+        "every": 97
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 2,
+        "after": 60,
+        "every": 328
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 10,
+        "after": 200,
+        "every": 66
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 3,
+        "after": 30,
+        "every": 60
+      },
+      {
+        "wasp": "drunk",
+        "nest": 1,
+        "count": 8,
+        "after": 200,
+        "every": 80
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 12,
+        "after": 400,
+        "every": 55
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 7,
+        "after": 60,
+        "every": 131
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 22,
+        "after": 200,
+        "every": 34
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 5,
+        "after": 30,
+        "every": 44
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 27,
+        "after": 200,
+        "every": 28
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 7,
+        "after": 500,
+        "every": 114
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 10,
+        "after": 600,
+        "every": 52
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 39,
+        "after": 60,
+        "every": 23
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 33,
+        "after": 300,
+        "every": 25
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 14,
+        "after": 400,
+        "every": 91
+      }
+    ]
+  ]
+}

@@ -1,0 +1,219 @@
+{
+  "id": "cold",
+  "name": "The cold store",
+  "story": "The power is back, which is more than can be said for the trifle. The wasps found it first.",
+  "seed": 4,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..ww..........#",
+    "#..ww.......ww.#",
+    "#...........ww.#",
+    "#..............#",
+    "#..##########..#",
+    "#..............#",
+    "#......tt......#",
+    "#......tt......#",
+    "#..............#",
+    "######....######",
+    "#..............#",
+    "#..ww......ww..#",
+    "#..ww......ww..#",
+    "#..............#",
+    "#......ww......#",
+    "#......ww......#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    17
+  ],
+  "nests": [
+    [
+      11,
+      1
+    ]
+  ],
+  "spots": [
+    [
+      3,
+      3
+    ],
+    [
+      8,
+      3
+    ],
+    [
+      12,
+      4
+    ],
+    [
+      2,
+      9
+    ],
+    [
+      7,
+      9
+    ],
+    [
+      13,
+      9
+    ],
+    [
+      3,
+      14
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      17
+    ],
+    [
+      13,
+      17
+    ],
+    [
+      5,
+      20
+    ],
+    [
+      10,
+      20
+    ]
+  ],
+  "items": [
+    "fan",
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun"
+  ],
+  "crumbs": 150,
+  "bonus": 25,
+  "power": 0,
+  "pay": 100,
+  "nerves": 0,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 5,
+        "after": 60,
+        "every": 121
+      }
+    ],
+    [
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 4,
+        "after": 60,
+        "every": 148
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 4,
+        "after": 500,
+        "every": 108
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 10,
+        "after": 60,
+        "every": 73
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 3,
+        "after": 300,
+        "every": 147
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 2,
+        "after": 30,
+        "every": 101
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 10,
+        "after": 300,
+        "every": 79
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 17,
+        "after": 60,
+        "every": 44
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 7,
+        "after": 200,
+        "every": 94
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 4,
+        "after": 30,
+        "every": 59
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 17,
+        "after": 250,
+        "every": 54
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 10,
+        "after": 700,
+        "every": 44
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 30,
+        "after": 60,
+        "every": 31
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 16,
+        "after": 200,
+        "every": 59
+      }
+    ]
+  ]
+}

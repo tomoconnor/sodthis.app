@@ -55,6 +55,10 @@ export interface Group {
 export interface Level {
   readonly id: string;
   readonly name: string;
+  /** One line, said before it starts. */
+  readonly story: string;
+  /** A new rule to explain. */
+  readonly tip: string;
   readonly w: number;
   readonly h: number;
   readonly height: Uint8Array;
@@ -70,6 +74,10 @@ export interface Level {
   readonly bonus: number;
   /** How much electricity the bakery can stand, or 0 if there is no limit. */
   readonly power: number;
+  /** What a kill pays, as a percentage of the usual. */
+  readonly pay: number;
+  /** How likely a wasp is to dodge a shot where it is most afraid, in percent. */
+  readonly nerves: number;
   readonly waves: readonly (readonly Group[])[];
   readonly seed: number;
 }
@@ -94,7 +102,11 @@ export type Phase = 'build' | 'wave' | 'won' | 'lost';
 
 /** Things worth seeing or hearing. The sim never reads them back. */
 export type Happening =
-  | { readonly is: 'swing' | 'hit' | 'placed' | 'emptied' | 'upgraded'; readonly x: number; readonly y: number }
+  | {
+      readonly is: 'swing' | 'hit' | 'dodged' | 'placed' | 'emptied' | 'upgraded';
+      readonly x: number;
+      readonly y: number;
+    }
   | { readonly is: 'shot'; readonly item: ItemKind; readonly x: number; readonly y: number }
   | { readonly is: 'spray'; readonly x: number; readonly y: number; readonly from: number; readonly reach: number }
   | {

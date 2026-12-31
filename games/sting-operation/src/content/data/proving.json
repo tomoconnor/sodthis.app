@@ -1,0 +1,256 @@
+{
+  "id": "proving",
+  "name": "The proving room",
+  "story": "You found the kettle. Things are looking up. Do not look up.",
+  "seed": 6,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#.tt........tt.#",
+    "#.tt........tt.#",
+    "#.....tttt.....#",
+    "#.....tttt.....#",
+    "#..............#",
+    "#..............#",
+    "###..##..##..###",
+    "#..............#",
+    "#..tt..ww..tt..#",
+    "#..tt..ww..tt..#",
+    "#..............#",
+    "#..............#",
+    "#....tt..tt....#",
+    "#....tt..tt....#",
+    "#..............#",
+    "#......ww......#",
+    "#......ww......#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    18
+  ],
+  "nests": [
+    [
+      8,
+      1
+    ],
+    [
+      1,
+      10
+    ]
+  ],
+  "spots": [
+    [
+      2,
+      3
+    ],
+    [
+      7,
+      3
+    ],
+    [
+      12,
+      3
+    ],
+    [
+      6,
+      5
+    ],
+    [
+      8,
+      5
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      13,
+      7
+    ],
+    [
+      3,
+      11
+    ],
+    [
+      7,
+      11
+    ],
+    [
+      11,
+      11
+    ],
+    [
+      2,
+      14
+    ],
+    [
+      13,
+      14
+    ],
+    [
+      3,
+      20
+    ],
+    [
+      12,
+      20
+    ],
+    [
+      1,
+      12
+    ],
+    [
+      4,
+      13
+    ]
+  ],
+  "items": [
+    "toaster",
+    "kettle",
+    "spud",
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun",
+    "fan"
+  ],
+  "crumbs": 210,
+  "bonus": 30,
+  "power": 0,
+  "pay": 36,
+  "nerves": 90,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 14,
+        "after": 60,
+        "every": 54
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 12,
+        "after": 60,
+        "every": 53
+      },
+      {
+        "wasp": "drunk",
+        "nest": 1,
+        "count": 10,
+        "after": 300,
+        "every": 70
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 4,
+        "after": 30,
+        "every": 64
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 6,
+        "after": 200,
+        "every": 143
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 18,
+        "after": 300,
+        "every": 36
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 41,
+        "after": 60,
+        "every": 23
+      },
+      {
+        "wasp": "drunk",
+        "nest": 1,
+        "count": 17,
+        "after": 400,
+        "every": 44
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 46,
+        "after": 60,
+        "every": 20
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 11,
+        "after": 300,
+        "every": 88
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 9,
+        "after": 30,
+        "every": 38
+      },
+      {
+        "wasp": "drunk",
+        "nest": 1,
+        "count": 51,
+        "after": 200,
+        "every": 23
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 47,
+        "after": 400,
+        "every": 19
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 94,
+        "after": 60,
+        "every": 13
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 61,
+        "after": 400,
+        "every": 18
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 19,
+        "after": 200,
+        "every": 72
+      }
+    ]
+  ]
+}

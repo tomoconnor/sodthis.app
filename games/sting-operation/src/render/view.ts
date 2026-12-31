@@ -208,7 +208,7 @@ export class View {
     this.scene.add(this.ring);
   }
 
-  load(sim: Sim): void {
+  load(sim: Sim, repairs: number): void {
     if (this.room) {
       this.scene.remove(this.room);
       this.room.geometry.dispose();
@@ -219,7 +219,7 @@ export class View {
     this.was.clear();
     this.flashes.length = 0;
     this.sim = sim;
-    this.room = roomModel(sim.level);
+    this.room = roomModel(sim.level, repairs);
     this.scene.add(this.room);
     const { w, h } = sim.level;
     this.sun.target.position.set(w / 2, 0, h / 2);
@@ -302,7 +302,8 @@ export class View {
   }
 
   happen(h: Happening, still: boolean): void {
-    if (h.is === 'hit') {
+    if (h.is === 'dodged') this.bits.fire(h.x, 1.6, h.y, 0xffffff, still ? 1 : 2, 1.5);
+    else if (h.is === 'hit') {
       for (const w of this.sim.wasps) if (w.x === h.x && w.y === h.y) this.was.get(w.id)!.hit = 0.12;
       this.bits.fire(h.x, 1.4, h.y, 0xffb3c6, still ? 0 : 3, 2);
     } else if (h.is === 'death')

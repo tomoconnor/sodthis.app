@@ -159,9 +159,12 @@ const HELD_TICKS = 300;
 const BRACE_TICKS = 360;
 /** Steam this thick loses a wasp, and hurts this much a tick. */
 const LOST_IN = 0.3;
-const SCALD = 0.012;
+const SCALD = 0.018;
 const SWAY_TICKS = 24;
-const CHIP_DAMAGE = 5;
+/** Danger this high makes a wasp as jumpy as the level allows, and it jumps this hard. */
+const DODGE_FEAR = 2;
+const DODGE = 3.5;
+const CHIP_DAMAGE = 3;
 const EMBER_DAMAGE = 0.045;
 /** How close dropped slices must be to count as one lot, to a queen. */
 const LOT = 2.5;
@@ -926,7 +929,7 @@ export class Sim {
     w.health = 0;
     this.killed++;
     if (by) by.kills++;
-    const { pay } = WASPS[w.kind];
+    const pay = Math.max(1, Math.round((WASPS[w.kind].pay * this.level.pay) / 100));
     this.crumbs += pay;
     this.happened.push({ is: 'death', x: w.x, y: w.y, wasp: w.kind, pay, trapped });
     this.letGo(w);
@@ -1121,6 +1124,16 @@ export class Sim {
   private strike(i: number, w: Wasp): boolean {
     const { shots } = this;
     const v = far(shots.vx[i], shots.vy[i]);
+    const { bold } = WASPS[w.kind];
+    const fear = bold ? 0 : Math.min(1, this.danger[this.room.cell(w.x, w.y)] / DODGE_FEAR);
+    // Draws a number only when it matters, so that calm levels are unchanged.
+    if (fear > 0 && this.level.nerves > 0 && this.rng.next() * 100 < fear * this.level.nerves) {
+      shots.hit[i] = w.id;
+      const side = this.rng.next() < 0.5 ? DODGE : -DODGE;
+      this.shove(w, (-shots.vy[i] / v) * side, (shots.vx[i] / v) * side);
+      this.happened.push({ is: 'dodged', x: w.x, y: w.y });
+      return false;
+    }
     this.shove(w, (shots.vx[i] / v) * shots.push[i], (shots.vy[i] / v) * shots.push[i]);
     this.hurt(w, shots.damage[i], this.placed.get(shots.from[i]));
     shots.hit[i] = w.id;

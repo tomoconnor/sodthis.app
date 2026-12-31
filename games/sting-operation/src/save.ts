@@ -32,6 +32,11 @@ export class Saves {
       for (const [id, n] of Object.entries(best)) if (Number.isInteger(n) && n >= 1 && n <= SLICES) this.best[id] = n;
   }
 
+  /** Whether a level can be played: the first, any already won, and the one after a win. */
+  open(ids: readonly string[], i: number): boolean {
+    return i === 0 || ids[i] in this.best || ids[i - 1] in this.best;
+  }
+
   /** Returns true if it beats what was there. */
   won(id: string, left: number): boolean {
     if (left <= (this.best[id] ?? 0)) return false;

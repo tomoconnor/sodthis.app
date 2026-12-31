@@ -11,6 +11,8 @@
     "test": "vitest run",
     "bench": "vite build --ssr tools/bench.ts --outDir node_modules/.tools --logLevel error && node node_modules/.tools/bench.js",
     "balance": "vite build --ssr tools/balance.ts --outDir node_modules/.tools/balance --logLevel error && node node_modules/.tools/balance/balance.js",
+    "tastes": "vite build --ssr tools/tastes.ts --outDir node_modules/.tools/tastes --logLevel error && node node_modules/.tools/tastes/tastes.js",
+    "worth": "vite build --ssr tools/worth.ts --outDir node_modules/.tools/worth --logLevel error && node node_modules/.tools/worth/worth.js",
     "record": "vite build --ssr tools/record.ts --outDir node_modules/.tools/record --logLevel error && node node_modules/.tools/record/record.js",
     "build": "npm run typecheck && vite build",
     "check": "npm run typecheck && npm test && vite build"

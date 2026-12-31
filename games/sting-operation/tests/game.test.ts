@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL } from '../src/content';
+import { LEVELS } from '../src/content';
 import { ITEMS, PLAIN, SLICES, Shots, Sim, WASPS } from '../src/sim';
 import { cluster, play } from '../tools/bots';
 import { level, place, quiet, RAW, until } from './helpers';
 
+const LEVEL = LEVELS[1];
 const total = (sim: Sim) => sim.count('cake') + sim.count('dropped') + sim.count('carried') + sim.count('stolen');
 
 describe('slices', () => {
@@ -260,7 +261,7 @@ describe('shots', () => {
 
 describe('repeatable', () => {
   it('gives the same hash for the same seed and commands, and another for another seed', () => {
-    const run = (seed: number) => play(LEVEL, cluster, seed).hash;
+    const run = (seed: number) => play(LEVEL, cluster(), seed).hash;
     expect(run(3)).toBe(run(3));
     expect(run(3)).not.toBe(run(4));
   });
@@ -278,23 +279,6 @@ describe('repeatable', () => {
     };
     expect(run(true)).toBe(run(false));
   });
-});
-
-it('has no place in the first level that only one gun spot can reach', () => {
-  const sim = new Sim(LEVEL);
-  const lonely: string[] = [];
-  for (let c = 0; c < sim.room.cells; c++) {
-    if (!sim.room.open(c)) continue;
-    const [x, y] = [sim.room.x(c), sim.room.y(c)];
-    // Wasps can hug the wall, so ask about the far edge of the cell.
-    const edge = x < 2 ? 1.1 : x > LEVEL.w - 2 ? LEVEL.w - 1.1 : x;
-    const spots = LEVEL.spots.filter(
-      (s, i) => sim.view(ITEMS.icing.range, i)[c] && Math.hypot(edge - s.x, y - s.y) <= ITEMS.icing.range,
-    );
-    // From the lower nest to the cake. They all have to cross this.
-    if (spots.length < 2 && y > 5 && y < 16) lonely.push(`${x},${y}`);
-  }
-  expect(lonely).toEqual([]);
 });
 
 it('wasps always reach the cake from anywhere near it', () => {

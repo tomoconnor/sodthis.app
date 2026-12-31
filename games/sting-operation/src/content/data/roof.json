@@ -1,0 +1,294 @@
+{
+  "id": "roof",
+  "name": "The roof space",
+  "story": "There are four nests up here and one of them has a doormat.",
+  "seed": 11,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#....tttt......#",
+    "#....tttt......#",
+    "#..............#",
+    "###..##..##..###",
+    "#..............#",
+    "#..ww..ww..ww..#",
+    "#..ww..ww..ww..#",
+    "#..............#",
+    "###..##..##..###",
+    "#..............#",
+    "#......tttt....#",
+    "#......tttt....#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    10
+  ],
+  "nests": [
+    [
+      1,
+      1
+    ],
+    [
+      14,
+      1
+    ],
+    [
+      1,
+      20
+    ],
+    [
+      14,
+      20
+    ]
+  ],
+  "spots": [
+    [
+      5,
+      3
+    ],
+    [
+      10,
+      3
+    ],
+    [
+      2,
+      5
+    ],
+    [
+      5,
+      5
+    ],
+    [
+      7,
+      5
+    ],
+    [
+      13,
+      5
+    ],
+    [
+      3,
+      10
+    ],
+    [
+      11,
+      10
+    ],
+    [
+      2,
+      15
+    ],
+    [
+      7,
+      15
+    ],
+    [
+      9,
+      15
+    ],
+    [
+      13,
+      15
+    ],
+    [
+      5,
+      18
+    ],
+    [
+      10,
+      18
+    ],
+    [
+      5,
+      9
+    ],
+    [
+      9,
+      9
+    ]
+  ],
+  "items": [
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun",
+    "fan",
+    "spud",
+    "toaster",
+    "kettle",
+    "microwave",
+    "zapper",
+    "pin"
+  ],
+  "crumbs": 560,
+  "bonus": 55,
+  "power": 9,
+  "pay": 75,
+  "nerves": 95,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 6,
+        "after": 60,
+        "every": 83
+      },
+      {
+        "wasp": "worker",
+        "nest": 3,
+        "count": 4,
+        "after": 300,
+        "every": 95
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 9,
+        "after": 60,
+        "every": 63
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 7,
+        "after": 300,
+        "every": 74
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 4,
+        "after": 30,
+        "every": 48
+      },
+      {
+        "wasp": "drunk",
+        "nest": 3,
+        "count": 11,
+        "after": 200,
+        "every": 67
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 11,
+        "after": 300,
+        "every": 57
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 2,
+        "count": 10,
+        "after": 60,
+        "every": 101
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 25,
+        "after": 200,
+        "every": 28
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 34,
+        "after": 60,
+        "every": 23
+      },
+      {
+        "wasp": "worker",
+        "nest": 3,
+        "count": 34,
+        "after": 200,
+        "every": 23
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 7,
+        "after": 400,
+        "every": 114
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 2,
+        "count": 8,
+        "after": 30,
+        "every": 31
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 19,
+        "after": 200,
+        "every": 73
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 31,
+        "after": 300,
+        "every": 29
+      },
+      {
+        "wasp": "worker",
+        "nest": 3,
+        "count": 22,
+        "after": 400,
+        "every": 31
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 52,
+        "after": 60,
+        "every": 17
+      },
+      {
+        "wasp": "worker",
+        "nest": 3,
+        "count": 52,
+        "after": 200,
+        "every": 17
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 14,
+        "after": 300,
+        "every": 79
+      },
+      {
+        "wasp": "hornet",
+        "nest": 2,
+        "count": 14,
+        "after": 500,
+        "every": 79
+      }
+    ]
+  ]
+}

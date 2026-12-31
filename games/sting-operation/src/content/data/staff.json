@@ -1,0 +1,253 @@
+{
+  "id": "staff",
+  "name": "The staff kitchen",
+  "story": "There is a sign above the microwave. It says not to do what you are about to do.",
+  "seed": 7,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#####..##..#####",
+    "#..............#",
+    "#.....ww.......#",
+    "#.....ww.......#",
+    "#..............#",
+    "#..####..####..#",
+    "#..............#",
+    "#......tt......#",
+    "#......tt......#",
+    "#..............#",
+    "####...##...####",
+    "#..............#",
+    "#..ww..ww..ww..#",
+    "#..ww..ww..ww..#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    17
+  ],
+  "nests": [
+    [
+      1,
+      1
+    ],
+    [
+      14,
+      1
+    ]
+  ],
+  "spots": [
+    [
+      4,
+      3
+    ],
+    [
+      11,
+      3
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      13,
+      7
+    ],
+    [
+      2,
+      12
+    ],
+    [
+      7,
+      12
+    ],
+    [
+      13,
+      12
+    ],
+    [
+      3,
+      17
+    ],
+    [
+      11,
+      17
+    ],
+    [
+      5,
+      20
+    ],
+    [
+      10,
+      20
+    ],
+    [
+      9,
+      6
+    ]
+  ],
+  "items": [
+    "microwave",
+    "zapper",
+    "toaster",
+    "kettle",
+    "spud",
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun",
+    "fan"
+  ],
+  "crumbs": 230,
+  "bonus": 30,
+  "power": 0,
+  "pay": 42,
+  "nerves": 95,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 13,
+        "after": 60,
+        "every": 51
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 8,
+        "after": 300,
+        "every": 60
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 25,
+        "after": 60,
+        "every": 34
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 5,
+        "after": 300,
+        "every": 152
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 7,
+        "after": 30,
+        "every": 41
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 26,
+        "after": 200,
+        "every": 31
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 26,
+        "after": 400,
+        "every": 28
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 39,
+        "after": 60,
+        "every": 24
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 11,
+        "after": 200,
+        "every": 95
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 63,
+        "after": 60,
+        "every": 16
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 19,
+        "after": 300,
+        "every": 41
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 11,
+        "after": 30,
+        "every": 28
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 24,
+        "after": 200,
+        "every": 63
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 38,
+        "after": 300,
+        "every": 25
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 90,
+        "after": 60,
+        "every": 13
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 60,
+        "after": 300,
+        "every": 18
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 24,
+        "after": 600,
+        "every": 57
+      }
+    ]
+  ]
+}

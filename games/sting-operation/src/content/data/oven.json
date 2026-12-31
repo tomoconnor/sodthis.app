@@ -1,0 +1,243 @@
+{
+  "id": "oven",
+  "name": "The oven room",
+  "story": "Hornets. Nobody ordered hornets. A greengrocer has lent you something for them.",
+  "tip": "Wasps are jumpy from now on. Where many have been shot, the rest learn to dodge. They cannot dodge anything that hits an area.",
+  "seed": 5,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#.......ww.....#",
+    "#.......ww.....#",
+    "#..............#",
+    "#..tt..........#",
+    "#..tt....####..#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..####...tt...#",
+    "#.........tt...#",
+    "#..............#",
+    "#.....ww.......#",
+    "#.....ww.......#",
+    "#..........ww..#",
+    "#..........ww..#",
+    "#..............#",
+    "#.......ww.....#",
+    "#.......ww.....#",
+    "################"
+  ],
+  "cake": [
+    11,
+    17
+  ],
+  "nests": [
+    [
+      4,
+      1
+    ],
+    [
+      14,
+      9
+    ]
+  ],
+  "spots": [
+    [
+      8,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      12,
+      4
+    ],
+    [
+      3,
+      6
+    ],
+    [
+      6,
+      10
+    ],
+    [
+      10,
+      12
+    ],
+    [
+      2,
+      15
+    ],
+    [
+      6,
+      15
+    ],
+    [
+      13,
+      15
+    ],
+    [
+      4,
+      18
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      13,
+      11
+    ],
+    [
+      10,
+      8
+    ]
+  ],
+  "items": [
+    "spud",
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun",
+    "fan"
+  ],
+  "crumbs": 190,
+  "bonus": 30,
+  "power": 0,
+  "pay": 85,
+  "nerves": 75,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 8,
+        "after": 60,
+        "every": 87
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 2,
+        "after": 60,
+        "every": 330
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 7,
+        "after": 200,
+        "every": 88
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 14,
+        "after": 60,
+        "every": 55
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 2,
+        "after": 400,
+        "every": 299
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 3,
+        "after": 30,
+        "every": 73
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 5,
+        "after": 200,
+        "every": 183
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 9,
+        "after": 400,
+        "every": 64
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 26,
+        "after": 60,
+        "every": 36
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 5,
+        "after": 200,
+        "every": 153
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 6,
+        "after": 30,
+        "every": 48
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 23,
+        "after": 200,
+        "every": 36
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 9,
+        "after": 300,
+        "every": 112
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 9,
+        "after": 700,
+        "every": 64
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 39,
+        "after": 60,
+        "every": 26
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 16,
+        "after": 200,
+        "every": 83
+      }
+    ]
+  ]
+}

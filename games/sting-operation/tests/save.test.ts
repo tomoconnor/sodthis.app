@@ -37,3 +37,11 @@ it('copes with no storage at all', () => {
   expect(saves.won('slice', 3)).toBe(true);
   expect(saves.best).toEqual({ slice: 3 });
 });
+
+it('opens the first level, any already won, and the one after a win', () => {
+  const saves = store().open();
+  const open = () => ['a', 'b', 'c', 'd'].map((_, i, ids) => saves.open(ids, i));
+  expect(open()).toEqual([true, false, false, false]);
+  saves.won('b', 3);
+  expect(open()).toEqual([true, true, true, false]);
+});

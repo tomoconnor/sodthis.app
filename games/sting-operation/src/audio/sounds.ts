@@ -113,6 +113,9 @@ export class Sounds {
       case 'spray':
         if (this.ready('spray', 0.1)) this.puff(5200, 0.18, 0.2);
         break;
+      case 'dodged':
+        if (this.ready('dodged', 0.08)) this.tone('sine', 900, 1500, 0.06, 0.05);
+        break;
       case 'burst':
         if (!this.ready('burst', 0.05)) break;
         this.puff(380, 0.2, 0.5);

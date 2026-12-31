@@ -1,0 +1,273 @@
+{
+  "id": "queen",
+  "name": "The ballroom",
+  "story": "The bakery has a ballroom. Nobody has ever said why. She is in it.",
+  "seed": 12,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#......ww......#",
+    "#......ww......#",
+    "#..............#",
+    "#..##..##..##..#",
+    "#..............#",
+    "#.ww........ww.#",
+    "#.ww........ww.#",
+    "#..............#",
+    "#..............#",
+    "#....##..##....#",
+    "#..............#",
+    "#......ww......#",
+    "#......ww......#",
+    "#..............#",
+    "#..ww..ww..ww..#",
+    "#..ww..ww..ww..#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    18
+  ],
+  "nests": [
+    [
+      7,
+      1
+    ],
+    [
+      1,
+      11
+    ],
+    [
+      14,
+      11
+    ]
+  ],
+  "spots": [
+    [
+      3,
+      3
+    ],
+    [
+      12,
+      3
+    ],
+    [
+      7,
+      4
+    ],
+    [
+      2,
+      9
+    ],
+    [
+      12,
+      9
+    ],
+    [
+      7,
+      10
+    ],
+    [
+      3,
+      15
+    ],
+    [
+      7,
+      15
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      18
+    ],
+    [
+      11,
+      18
+    ],
+    [
+      5,
+      21
+    ],
+    [
+      10,
+      21
+    ]
+  ],
+  "items": [
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun",
+    "fan",
+    "spud",
+    "toaster",
+    "kettle",
+    "microwave",
+    "zapper",
+    "pin"
+  ],
+  "crumbs": 380,
+  "bonus": 50,
+  "power": 9,
+  "pay": 100,
+  "nerves": 95,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 8,
+        "after": 60,
+        "every": 62
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 9,
+        "after": 60,
+        "every": 52
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 9,
+        "after": 200,
+        "every": 52
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 2,
+        "after": 400,
+        "every": 222
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 4,
+        "after": 30,
+        "every": 47
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 14,
+        "after": 200,
+        "every": 47
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 11,
+        "after": 300,
+        "every": 45
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 9,
+        "after": 60,
+        "every": 114
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 19,
+        "after": 200,
+        "every": 33
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 29,
+        "after": 60,
+        "every": 24
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 20,
+        "after": 200,
+        "every": 32
+      },
+      {
+        "wasp": "hornet",
+        "nest": 2,
+        "count": 6,
+        "after": 400,
+        "every": 132
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 5,
+        "after": 30,
+        "every": 38
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 15,
+        "after": 200,
+        "every": 81
+      },
+      {
+        "wasp": "drunk",
+        "nest": 2,
+        "count": 26,
+        "after": 300,
+        "every": 32
+      }
+    ],
+    [
+      {
+        "wasp": "queen",
+        "nest": 0,
+        "count": 1,
+        "after": 60,
+        "every": 1
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 29,
+        "after": 300,
+        "every": 40
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 29,
+        "after": 500,
+        "every": 40
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 10,
+        "after": 900,
+        "every": 134
+      }
+    ]
+  ]
+}

@@ -1,0 +1,276 @@
+{
+  "id": "gallery",
+  "name": "The long corridor",
+  "story": "They have been queuing. It would be rude not to roll something down it.",
+  "seed": 9,
+  "map": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..#..ww....#..#",
+    "#..#..ww....#..#",
+    "#..#........#..#",
+    "#..#........#..#",
+    "#..#...ww...#..#",
+    "#..#...ww...#..#",
+    "#..#........#..#",
+    "#..#........#..#",
+    "#..#..tt....#..#",
+    "#..#..tt....#..#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#...ww....ww...#",
+    "#...ww....ww...#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cake": [
+    7,
+    9
+  ],
+  "nests": [
+    [
+      3,
+      1
+    ],
+    [
+      12,
+      1
+    ],
+    [
+      7,
+      21
+    ]
+  ],
+  "spots": [
+    [
+      7,
+      3
+    ],
+    [
+      6,
+      5
+    ],
+    [
+      5,
+      8
+    ],
+    [
+      10,
+      11
+    ],
+    [
+      6,
+      13
+    ],
+    [
+      2,
+      16
+    ],
+    [
+      13,
+      16
+    ],
+    [
+      4,
+      18
+    ],
+    [
+      10,
+      18
+    ],
+    [
+      2,
+      21
+    ],
+    [
+      13,
+      21
+    ],
+    [
+      1,
+      6
+    ],
+    [
+      13,
+      6
+    ],
+    [
+      1,
+      11
+    ],
+    [
+      13,
+      11
+    ],
+    [
+      10,
+      6
+    ],
+    [
+      9,
+      14
+    ],
+    [
+      4,
+      12
+    ],
+    [
+      11,
+      3
+    ]
+  ],
+  "items": [
+    "pin",
+    "spud",
+    "icing",
+    "newspaper",
+    "jar",
+    "candle",
+    "spray",
+    "shotgun",
+    "fan",
+    "toaster",
+    "kettle",
+    "microwave",
+    "zapper"
+  ],
+  "crumbs": 400,
+  "bonus": 45,
+  "power": 8,
+  "pay": 90,
+  "nerves": 90,
+  "waves": [
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 8,
+        "after": 60,
+        "every": 66
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 13,
+        "after": 60,
+        "every": 47
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 2,
+        "after": 200,
+        "every": 262
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 0,
+        "count": 3,
+        "after": 30,
+        "every": 59
+      },
+      {
+        "wasp": "drunk",
+        "nest": 0,
+        "count": 11,
+        "after": 200,
+        "every": 59
+      },
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 9,
+        "after": 300,
+        "every": 53
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 26,
+        "after": 60,
+        "every": 26
+      },
+      {
+        "wasp": "hornet",
+        "nest": 1,
+        "count": 3,
+        "after": 300,
+        "every": 174
+      }
+    ],
+    [
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 10,
+        "after": 60,
+        "every": 106
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 14,
+        "after": 200,
+        "every": 46
+      }
+    ],
+    [
+      {
+        "wasp": "scout",
+        "nest": 1,
+        "count": 4,
+        "after": 30,
+        "every": 38
+      },
+      {
+        "wasp": "worker",
+        "nest": 0,
+        "count": 22,
+        "after": 200,
+        "every": 28
+      },
+      {
+        "wasp": "drunk",
+        "nest": 2,
+        "count": 15,
+        "after": 300,
+        "every": 47
+      }
+    ],
+    [
+      {
+        "wasp": "worker",
+        "nest": 1,
+        "count": 36,
+        "after": 60,
+        "every": 21
+      },
+      {
+        "wasp": "worker",
+        "nest": 2,
+        "count": 29,
+        "after": 300,
+        "every": 27
+      },
+      {
+        "wasp": "hornet",
+        "nest": 0,
+        "count": 14,
+        "after": 300,
+        "every": 89
+      }
+    ]
+  ]
+}

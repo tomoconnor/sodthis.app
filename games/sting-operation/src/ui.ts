@@ -27,7 +27,7 @@ export const element = <K extends keyof HTMLElementTagNameMap>(
 };
 
 const svg = (body: string): string => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
-const ICONS: Readonly<Record<ItemKind, string>> = {
+export const ICONS: Readonly<Record<ItemKind, string>> = {
   icing: svg(
     '<path fill="#f08aa4" d="M8 15l22 5v8L8 33z"/><path fill="#fff0d8" d="M4 13h6v22H4z"/><path fill="#c9d3d8" d="M30 20l12 2v4l-12 2z"/>',
   ),
@@ -166,7 +166,6 @@ export class Ui {
 
   constructor(
     root: HTMLElement,
-    items: readonly ItemKind[],
     private readonly act: Actions,
   ) {
     this.bar = element('header', 'bar', root);
@@ -185,8 +184,16 @@ export class Ui {
     this.dock = element('footer', 'dock', root);
     this.strip = element('div', 'strip', this.dock);
     this.shelf = element('div', 'shop', this.dock);
-    for (const item of items) this.shop.set(item, this.shopButton(this.shelf, item));
     this.steps = element('div', 'shop', this.dock);
+  }
+
+  /** What this level sells. */
+  stock(items: readonly ItemKind[]): void {
+    this.shelf.textContent = '';
+    this.shelf.scrollLeft = 0;
+    this.shop.clear();
+    for (const item of items) this.shop.set(item, this.shopButton(this.shelf, item));
+    this.drawn = '';
   }
 
   private shopButton(parent: HTMLElement, item: ItemKind): HTMLButtonElement {
@@ -418,6 +425,45 @@ export class Ui {
   }
 }
 
+/** Rows with a picture, a name and what it does, for things on sale for the first time. */
+export function novelties(items: readonly ItemKind[]): HTMLElement {
+  const list = document.createElement('div');
+  list.className = 'new';
+  for (const k of items) {
+    const row = element('div', '', list);
+    row.innerHTML = ICONS[k];
+    const words = element('p', '', row);
+    element('b', '', words, `${ITEMS[k].name}. `);
+    words.append(ITEMS[k].about);
+  }
+  return list;
+}
+
+export interface Choice {
+  readonly name: string;
+  readonly best: number | undefined;
+  readonly open: boolean;
+  readonly go: () => void;
+}
+
+/** The numbered buttons for choosing a level. */
+export function chooser(levels: readonly Choice[]): HTMLElement {
+  const grid = document.createElement('div');
+  grid.className = 'levels';
+  levels.forEach(({ name, best, open, go }, i) => {
+    const b = element('button', best ? 'won' : '', grid);
+    element('b', '', b, String(i + 1));
+    element('span', '', b, best ? `${best}/${SLICES}` : open ? 'new' : 'shut');
+    b.disabled = !open;
+    b.setAttribute(
+      'aria-label',
+      `Level ${i + 1}, ${name}. ${best ? `Best: ${best} slices left` : open ? 'Not won yet' : 'Locked'}`,
+    );
+    b.addEventListener('click', go);
+  });
+  return grid;
+}
+
 export interface Option {
   readonly text: () => string;
   readonly act: () => void;
@@ -445,11 +491,12 @@ export class Panel {
   }
 
   /** The first option is the main one. Labels are read again after each tap. */
-  show(title: string, lines: readonly string[], options: readonly Option[], picture = ''): void {
+  show(title: string, lines: readonly string[], options: readonly Option[], picture = '', extra?: HTMLElement): void {
     this.card.innerHTML = picture;
     this.card.setAttribute('aria-label', title);
     element('h1', '', this.card, title);
     for (const line of lines) element('p', '', this.card, line);
+    if (extra) this.card.append(extra);
     const buttons = options.map(({ text, act }, i) => {
       const b = element('button', i === 0 ? 'main' : '', this.card, text());
       b.addEventListener('click', () => {
@@ -462,6 +509,7 @@ export class Panel {
     });
     this.card.append(siteLinks());
     this.root.hidden = false;
+    this.root.scrollTop = 0;
     buttons[0]?.focus({ preventScroll: true });
   }
 }
