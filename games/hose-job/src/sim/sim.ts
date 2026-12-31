@@ -263,9 +263,11 @@ export class Sim {
   }
 
   private hit(brick: number, x: number, y: number): void {
-    if (!breakable(this.level.bricks[brick]) || this.hp[brick] === 0) return;
-    this.listener.hit?.(brick, x, y);
-    this.damage(brick, this.effect('double') ? 2 : 1);
+    if (!breakable(this.level.bricks[brick])) this.listener.clank?.();
+    else if (this.hp[brick] > 0) {
+      this.damage(brick, this.effect('double') ? 2 : 1);
+      this.listener.hit?.(brick, x, y);
+    }
   }
 
   private damage(first: number, amount: number): void {

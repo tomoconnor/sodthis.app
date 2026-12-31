@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
+import { LOOKS } from '../src/render/burning';
 import { playShot, Sim, type LevelDef, type Shot } from '../src/sim';
 
 interface Solution {
@@ -42,6 +43,47 @@ it('in the first level, the obvious shot breaks the wrong door and loses', () =>
     expect(sim.volleysLeft).toBeGreaterThan(0);
     expect([sim.stands(wrong), sim.stands(right)]).toEqual([false, true]);
   }
+});
+
+it('has at least ten levels, with unique ids, in file order', () => {
+  expect(LEVELS.length).toBeGreaterThanOrEqual(10);
+  expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
+  expect(solutions).toHaveLength(LEVELS.length);
+});
+
+it('introduces at most one new kind of brick or pickup per level', () => {
+  const seen = new Set<string>(['brick', 'door']);
+  for (const l of LEVELS) {
+    const fresh = new Set([...l.bricks, ...l.pickups].map((t) => t.kind as string).filter((k) => !seen.has(k)));
+    expect([l.id, fresh.size <= 1]).toEqual([l.id, true]);
+    fresh.forEach((k) => seen.add(k));
+  }
+  expect([...seen].sort()).toEqual(['bomb', 'brick', 'deflector', 'door', 'double', 'oneway', 'pierce', 'split', 'steel']);
+});
+
+it('has art for everything that is on fire, and never the same thing twice', () => {
+  const looks = LEVELS.map((l) => l.fire.look);
+  for (const look of looks) expect(Object.keys(LOOKS)).toContain(look);
+  expect(new Set(looks).size).toBe(looks.length);
+});
+
+it('each pickup matters: the saved solution fails without it', () => {
+  for (const l of LEVELS.filter((level) => level.pickups.length > 0)) {
+    const shots = solutions.find((s) => s.level === l.id)!.shots;
+    expect([l.id, play({ ...l, pickups: [] }, shots).phase === 'won']).toEqual([l.id, false]);
+  }
+});
+
+it('two tanks and redirecting both take more than one volley', () => {
+  for (const id of ['piano', 'engine']) {
+    const level = LEVELS.find((l) => l.id === id)!;
+    for (let aim = -424; aim <= 424; aim += 8) expect(play(level, [{ aim }]).phase).not.toBe('won');
+  }
+});
+
+it('in the last level, opening the tank first loses', () => {
+  const level = LEVELS.find((l) => l.id === 'engine')!;
+  expect(play(level, [{ aim: 282 }, { aim: 282 }]).phase).toBe('lost');
 });
 
 it('the first level uses numbered bricks and doors only', () => {

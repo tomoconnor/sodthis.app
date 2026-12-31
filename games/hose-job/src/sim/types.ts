@@ -60,6 +60,8 @@ export type Phase = 'aim' | 'volley' | 'won' | 'lost';
 /** Told about things as they happen. Must not change the sim. */
 export interface SimListener {
   hit?(brick: number, x: number, y: number): void;
+  /** A bounce off something that never breaks. */
+  clank?(): void;
   broke?(brick: number): void;
   pickup?(index: number): void;
 }

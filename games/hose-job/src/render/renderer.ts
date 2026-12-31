@@ -1,8 +1,9 @@
 import { aimVelocity, BALL_RADIUS, FULL, SUB, type Sim } from '../sim';
-import { drawHatchback } from './hatchback';
+import { drawBrick, drawPickup } from './bricks';
+import { drawBurning, LOOKS, type Look } from './burning';
+import { Particles } from './particles';
 
 const FLASH_MS = 130;
-const FONT = '800 1px system-ui, -apple-system, "Segoe UI", sans-serif';
 const MAX_DPR = 2.5;
 
 /** Draws the sim. Reads it, never changes it. */
@@ -17,14 +18,38 @@ export class Renderer {
   private left = 0;
   private top = 0;
   private dpr = 1;
+  private readonly particles = new Particles();
+  private readonly look: Look;
+  private lastDraw = 0;
+  private lastUsed = 0;
+  /** No flashing, shards or steam, and flames that stand still. */
+  calm = false;
+  /** How much water was falling, and being used by the fire, in the last frame: 0 to 1. For the sound. */
+  rush = 0;
+  hiss = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly sim: Sim) {
     this.g = canvas.getContext('2d')!;
     this.flashAt = new Float64Array(sim.level.bricks.length).fill(-Infinity);
+    this.look = LOOKS[sim.level.fire.look] ?? LOOKS.hatchback;
   }
 
   flash(brick: number): void {
     this.flashAt[brick] = performance.now();
+  }
+
+  shatter(brick: number): void {
+    if (this.calm) return;
+    const { x, y, w, h, kind } = this.sim.level.bricks[brick];
+    const colors = kind === 'door' ? ['#c23a3a', '#8f2430', '#ffd3a8'] : kind === 'bomb' ? ['#ffb52e', '#e2562a', '#23262f'] : ['#626b85', '#7b85a2'];
+    this.particles.shatter(x, y, w, h, colors);
+  }
+
+  /** Forgets effects in progress, after an undo or restart. */
+  settle(): void {
+    this.particles.clear();
+    this.flashAt.fill(-Infinity);
+    this.lastUsed = this.sim.water.used;
   }
 
   resize(): void {
@@ -57,6 +82,8 @@ export class Renderer {
   draw(now: number, between: number, aim: number | null): void {
     const { g, sim, scale } = this;
     const { cols, rows } = sim.level;
+    const dt = Math.min(0.1, Math.max(0, now - this.lastDraw) / 1000);
+    this.lastDraw = now;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#141a2c';
     g.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -72,10 +99,13 @@ export class Renderer {
     g.globalAlpha = 0.4;
     this.burning(now);
     g.globalAlpha = 1;
+    this.pickups(now);
     this.updateBricks();
     g.drawImage(this.bricks, 0, 0);
     this.flashes(now);
     g.scale(scale, scale);
+    this.steam();
+    this.particles.draw(g, dt);
     if (aim !== null) this.aimLine(aim);
     this.balls(between);
     this.launcher(aim ?? sim.aim);
@@ -98,37 +128,39 @@ export class Renderer {
   }
 
   private burning(now: number): void {
-    const { g, scale, sim } = this;
+    const { g, scale, sim, look } = this;
     const { x, y, w, h, need } = sim.level.fire;
     const heat = 1 - sim.water.used / need;
-    const unit = Math.min((w * scale) / 104, (h * scale) / 70);
+    const unit = Math.min((w * scale * 0.96) / look.w, (h * scale * 0.86) / look.h);
     g.save();
-    g.translate((x + w / 2) * scale - 50 * unit, (y + h) * scale - 50 * unit);
+    g.translate((x + w / 2) * scale - (look.w / 2) * unit, (y + h) * scale - look.h * unit);
     g.scale(unit, unit);
-    if (heat > 0) this.flames(now, heat, [[18, 20, 1], [62, 26, 1.1]], ['#d8472b', '#f2802b']);
-    drawHatchback(g);
-    if (heat > 0) this.flames(now + 700, heat, [[33, 40, 1.05], [50, 34, 0.8], [80, 32, 0.9]], ['#ee6a26', '#ffb52e', '#fff0a6']);
+    drawBurning(g, look, heat, this.calm ? null : now);
     g.restore();
   }
 
-  private flames(now: number, heat: number, at: readonly (readonly [number, number, number])[], colors: readonly string[]): void {
-    const { g } = this;
-    const size = 0.35 + 0.65 * heat;
-    at.forEach(([x, base, big], i) => {
-      colors.forEach((color, k) => {
-        const s = big * size * (1 - k * 0.3);
-        const sway = Math.sin(now / 170 + i * 2.1 + k) * 3 * s;
-        const tall = (34 + 5 * Math.sin(now / 120 + i * 1.7)) * s;
-        const wide = 11 * s;
-        g.fillStyle = color;
-        g.beginPath();
-        g.moveTo(x - wide, base - 4 * s);
-        g.quadraticCurveTo(x - wide * 0.9, base - tall * 0.5, x + sway, base - tall);
-        g.quadraticCurveTo(x + wide * 0.4, base - tall * 0.65, x + wide * 0.6 + sway * 0.4, base - tall * 0.6);
-        g.quadraticCurveTo(x + wide * 1.2, base - tall * 0.25, x + wide, base - 4 * s);
-        g.quadraticCurveTo(x, base + 5 * s, x - wide, base - 4 * s);
-        g.fill();
-      });
+  private steam(): void {
+    const { used } = this.sim.water;
+    const { x, y, w, h } = this.sim.level.fire;
+    const gained = Math.max(0, used - this.lastUsed) / FULL;
+    this.lastUsed = used;
+    this.hiss = Math.min(1, gained / 3);
+    if (this.calm) return;
+    for (let n = Math.min(2, gained / 2); n > Math.random(); n--) {
+      this.particles.steam(x + Math.random() * w, y + h * (0.2 + 0.5 * Math.random()));
+    }
+  }
+
+  private pickups(now: number): void {
+    const { g, sim, scale } = this;
+    sim.level.pickups.forEach((p, i) => {
+      if (sim.pickups[i] === 2) return;
+      const active = sim.pickups[i] === 1;
+      const size = active && !this.calm ? scale * (1.05 + 0.06 * Math.sin(now / 90)) : scale;
+      g.save();
+      g.translate(p.x * scale, p.y * scale);
+      drawPickup(g, p.kind, active, size);
+      g.restore();
     });
   }
 
@@ -140,6 +172,7 @@ export class Renderer {
     const surfaces: number[] = [];
     const mist: number[] = [];
     const spray: number[] = [];
+    let fallingCells = 0;
     g.fillStyle = '#35b6c9';
     for (let x = 0; x < w; x++) {
       let bottom = -1;
@@ -157,6 +190,7 @@ export class Renderer {
           continue;
         }
         // Falling water fills its cell, fainter where it is thin; still water stands on the floor of it.
+        if (falling[i]) fallingCells++;
         if (falling[i] && vol[i] < FULL * 0.6) {
           flush(false);
           (vol[i] < FULL * 0.2 ? mist : spray).push(x * px, y * px);
@@ -170,6 +204,7 @@ export class Renderer {
       }
       flush(false);
     }
+    this.rush = Math.min(1, fallingCells / 260);
     for (const [cells, alpha] of [[mist, 0.3], [spray, 0.65]] as const) {
       g.globalAlpha = alpha;
       for (let i = 0; i < cells.length; i += 2) g.fillRect(cells[i], cells[i + 1], px, px);
@@ -185,54 +220,14 @@ export class Renderer {
     sim.level.bricks.forEach((brick, i) => {
       if (this.shown[i] === sim.hp[i]) return;
       this.shown[i] = sim.hp[i];
-      const x = brick.x * s;
-      const y = brick.y * s;
-      const w = brick.w * s;
-      const h = brick.h * s;
-      b.clearRect(x, y, w, h);
-      if (!sim.stands(i)) return;
-      const gap = Math.max(1, Math.round(s * 0.03));
-      const door = brick.kind === 'door';
-      b.save();
-      b.beginPath();
-      b.roundRect(x + gap, y + gap, w - gap * 2, h - gap * 2, s * 0.1);
-      b.clip();
-      b.fillStyle = door ? '#c23a3a' : '#626b85';
-      b.fillRect(x, y, w, h);
-      if (door) {
-        // Stripes, so doors do not depend on colour alone.
-        b.strokeStyle = '#8f2430';
-        b.lineWidth = s * 0.2;
-        for (let d = -h; d < w; d += s * 0.5) {
-          b.beginPath();
-          b.moveTo(x + d, y + h);
-          b.lineTo(x + d + h, y);
-          b.stroke();
-        }
-        b.strokeStyle = '#ffd3a8';
-        b.lineWidth = s * 0.12;
-        b.strokeRect(x + gap, y + gap, w - gap * 2, h - gap * 2);
-      } else {
-        b.fillStyle = '#7b85a2';
-        b.fillRect(x, y, w, s * 0.1);
-        b.fillStyle = '#4c546c';
-        b.fillRect(x, y + h - s * 0.12, w, s * 0.12);
-      }
-      b.restore();
-      b.font = FONT.replace('1px', `${Math.round(s * (door ? 0.62 : 0.4))}px`);
-      b.textAlign = 'center';
-      b.textBaseline = 'middle';
-      b.lineJoin = 'round';
-      b.lineWidth = s * 0.12;
-      b.strokeStyle = door ? '#5e1420' : '#3a4157';
-      b.fillStyle = '#ffffff';
-      b.strokeText(String(sim.hp[i]), x + w / 2, y + h / 2 + s * 0.03);
-      b.fillText(String(sim.hp[i]), x + w / 2, y + h / 2 + s * 0.03);
+      b.clearRect(brick.x * s, brick.y * s, brick.w * s, brick.h * s);
+      if (sim.stands(i)) drawBrick(b, brick, sim.hp[i], s);
     });
   }
 
   private flashes(now: number): void {
     const { g, sim, scale } = this;
+    if (this.calm) return;
     sim.level.bricks.forEach((b, i) => {
       const left = 1 - (now - this.flashAt[i]) / FLASH_MS;
       if (left <= 0 || !sim.stands(i)) return;
@@ -262,13 +257,25 @@ export class Renderer {
 
   private balls(between: number): void {
     const { g, sim } = this;
-    g.fillStyle = '#fff4cf';
+    const strong = sim.effect('double');
+    g.fillStyle = sim.effect('pierce') ? '#8ff0c8' : strong ? '#ffc04d' : '#fff4cf';
     g.beginPath();
     for (const b of sim.balls) {
       const x = b.px + (b.x - b.px) * between;
       const y = b.py + (b.y - b.py) * between;
       g.moveTo(x + BALL_RADIUS, y);
       g.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
+    }
+    g.fill();
+    if (!strong) return;
+    // A dark core, so doubled balls differ in more than colour.
+    g.fillStyle = '#7a3b00';
+    g.beginPath();
+    for (const b of sim.balls) {
+      const x = b.px + (b.x - b.px) * between;
+      const y = b.py + (b.y - b.py) * between;
+      g.moveTo(x + 0.08, y);
+      g.arc(x, y, 0.08, 0, Math.PI * 2);
     }
     g.fill();
   }

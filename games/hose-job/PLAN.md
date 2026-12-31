@@ -41,6 +41,11 @@ The name, logo, palette, art and layout are not reused.
   A mouse still points directly.
 - **Water runs over the burning thing and pools round it** instead of vanishing at the edge of the fire's box.
 
+- **All levels are open from the start.** Wins are only ticked off.
+- **A level's saved solution must still win with every shot up to 5 aim steps out**, and must fail without its pickup.
+- **Soft Serve has only ten balls.** Splitting an aimed stream scattered it too much to be fair, so its fork sits in a
+  closed room where every ball finds it, and the doubling is what wins.
+
 ## Sim
 
 - 60 ticks a second. One unit is one brick. `src/sim` compiles without DOM types.
